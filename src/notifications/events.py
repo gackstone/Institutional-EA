@@ -235,6 +235,9 @@ class TradeSetupEvent(BaseNotificationEvent):
     three_point_grade: str = ""
     entry_model: str = ""
     draw_on_liquidity: str = ""
+    block_type: str = ""
+    time_quality: str = ""
+    target_type: str = ""
 
     def __post_init__(self) -> None:
         self.event_type = NotificationEventType.TRADE_SETUP

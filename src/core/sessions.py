@@ -532,6 +532,34 @@ class TradingSessionEngine:
             "context": "NY_MACRO",
             "source_video": "keepssy_fx-20261126-0010",
         },
+        "cbdr": {
+            "enabled": True,
+            "start_ny": "14:00",
+            "end_ny": "20:00",
+            "context": "CBDR",
+            "source_video": "keepssy_fx-0001_1",
+        },
+        "asian_range": {
+            "enabled": True,
+            "start_ny": "20:00",
+            "end_ny": "00:00",
+            "context": "ASIAN_RANGE",
+            "source_video": "keepssy_fx-0006_1",
+        },
+        "london_killzone": {
+            "enabled": True,
+            "start_ny": "02:00",
+            "end_ny": "05:00",
+            "context": "LONDON_KILLZONE",
+            "source_video": "keepssy_fx-0003_1, keepssy_fx-0006_1",
+        },
+        "daily_rollover_gap": {
+            "enabled": True,
+            "start_ny": "17:00",
+            "end_ny": "18:00",
+            "context": "NDOG_GAP",
+            "source_video": "keepssy_fx-0007_1",
+        },
     }
 
     @staticmethod
@@ -605,22 +633,35 @@ class TradingSessionEngine:
         for name, spec in windows_cfg.items():
             if not spec.get("enabled", True):
                 continue
+            if "start_ny" not in spec or "end_ny" not in spec:
+                continue
             start_t = self._parse_hhmm(spec["start_ny"])
             end_t = self._parse_hhmm(spec["end_ny"])
-            # Inclusive start, exclusive end (e.g. 10:00:00 .. 10:59:59 is inside 10:00-11:00)
-            if start_t <= ny_t < end_t:
+            # Support both intraday (start < end) and midnight-crossing (e.g. 20:00-00:00)
+            if start_t < end_t:
+                in_win = start_t <= ny_t < end_t
+                end_date = ny_dt.date()
+            else:
+                in_win = ny_t >= start_t or ny_t < end_t
+                end_date = ny_dt.date() + timedelta(days=1) if ny_t >= start_t else ny_dt.date()
+            if in_win:
                 active_windows.append(name)
                 ctx = str(spec.get("context") or "NONE")
                 if ctx not in active_contexts:
                     active_contexts.append(ctx)
-                end_ny = datetime.combine(ny_dt.date(), end_t, tzinfo=ny_tz)
+                end_ny = datetime.combine(end_date, end_t, tzinfo=ny_tz)
                 window_ends_utc[name] = end_ny.astimezone(timezone.utc)
 
         is_silver_bullet = any(w.startswith("silver_bullet_") for w in active_windows)
         is_ny_macro = any(w.startswith("ny_macro_") for w in active_windows)
         is_ny_killzone = "ny_killzone" in active_windows
+        is_london_killzone = "london_killzone" in active_windows
+        is_cbdr = "cbdr" in active_windows
+        is_asian_range = "asian_range" in active_windows
+        is_daily_rollover_gap = "daily_rollover_gap" in active_windows
+        is_weekly_profile_window = ny_dt.weekday() in (0, 1, 2)  # Mon-Wed NY
 
-        # Priority context: NY_MACRO > SILVER_BULLET > NY_KILLZONE > NONE
+        # Priority context: NY_MACRO > SILVER_BULLET > NY_KILLZONE > LONDON_KILLZONE > NONE
         primary_context = "NONE"
         if is_ny_macro:
             primary_context = "NY_MACRO"
@@ -628,6 +669,8 @@ class TradingSessionEngine:
             primary_context = "SILVER_BULLET"
         elif is_ny_killzone:
             primary_context = "NY_KILLZONE"
+        elif is_london_killzone:
+            primary_context = "LONDON_KILLZONE"
 
         return {
             "ny_time": ny_dt,
@@ -640,6 +683,11 @@ class TradingSessionEngine:
             "is_silver_bullet": is_silver_bullet,
             "is_ny_macro": is_ny_macro,
             "is_ny_killzone": is_ny_killzone,
+            "is_london_killzone": is_london_killzone,
+            "is_cbdr": is_cbdr,
+            "is_asian_range": is_asian_range,
+            "is_daily_rollover_gap": is_daily_rollover_gap,
+            "is_weekly_profile_window": is_weekly_profile_window,
             "window_ends_utc": window_ends_utc,
         }
 

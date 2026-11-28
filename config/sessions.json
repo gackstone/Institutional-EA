@@ -162,6 +162,47 @@
       "end_ny": "11:10",
       "context": "NY_MACRO",
       "source_video": "keepssy_fx-20261126-0010"
+    },
+    "cbdr": {
+      "enabled": true,
+      "start_ny": "14:00",
+      "end_ny": "20:00",
+      "context": "CBDR",
+      "source_video": "keepssy_fx-0001_1"
+    },
+    "asian_range": {
+      "enabled": true,
+      "start_ny": "20:00",
+      "end_ny": "00:00",
+      "context": "ASIAN_RANGE",
+      "source_video": "keepssy_fx-0006_1"
+    },
+    "london_killzone": {
+      "enabled": true,
+      "start_ny": "02:00",
+      "end_ny": "05:00",
+      "context": "LONDON_KILLZONE",
+      "source_video": "keepssy_fx-0003_1, keepssy_fx-0006_1"
+    },
+    "daily_rollover_gap": {
+      "enabled": true,
+      "start_ny": "17:00",
+      "end_ny": "18:00",
+      "context": "NDOG_GAP",
+      "source_video": "keepssy_fx-0007_1"
+    },
+    "week_open_gap": {
+      "enabled": true,
+      "friday_close_ny": "17:00",
+      "sunday_open_ny": "18:00",
+      "context": "NWOG_GAP",
+      "source_video": "keepssy_fx-0008_1"
+    },
+    "weekly_profile_window": {
+      "enabled": true,
+      "weekdays_ny": [0, 1, 2],
+      "context": "WEEKLY_PROFILE",
+      "source_video": "keepssy_fx-0009_1"
     }
   },
   "filter_spread_max_pips": 3.0

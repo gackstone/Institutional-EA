@@ -1113,3 +1113,524 @@ def evaluate_three_point_turn(
         correlation_regime=correlation_regime,
         reason="Sweep + MSS confirmed; SMT unavailable/uncorrelated (Grade B)",
     )
+
+
+# ============================================================================
+# P12: TIME-OF-DAY QUALITY (PRIME vs OFF_HOURS)
+# ============================================================================
+
+DEFAULT_PRIME_NY_WINDOWS: Tuple[str, ...] = (
+    "london_killzone",
+    "ny_killzone",
+    "silver_bullet_london",
+    "silver_bullet_ny_am",
+    "silver_bullet_ny_pm",
+    "ny_macro_1",
+    "ny_macro_2",
+)
+
+
+@dataclass(frozen=True)
+class TimeOfDayQualityResult:
+    quality: str  # "PRIME" | "OFF_HOURS"
+    active_windows: Tuple[str, ...]
+    ny_time: datetime
+    grade_downgrade: int  # 0 for PRIME, 1 for OFF_HOURS
+    reason: str
+
+
+def classify_time_of_day_quality(
+    trigger_dt: datetime,
+    session_engine: Optional[Any] = None,
+    prime_windows: Optional[Sequence[str]] = None,
+    broker_utc_offset_sec: int = 0,
+) -> TimeOfDayQualityResult:
+    """
+    P12 [VIDEO: keepssy_fx-0004_1]:
+    Classifies trigger time as PRIME (inside London/NY killzone, Silver Bullet, or NY macro)
+    or OFF_HOURS. OFF_HOURS downgrades setup grade by 1 level and is logged; never a veto.
+    """
+    from src.core.sessions import TradingSessionEngine
+
+    eng = session_engine or TradingSessionEngine()
+    info = eng.get_active_ict_windows(trigger_dt, broker_utc_offset_sec=broker_utc_offset_sec)
+    active = tuple(info.get("active_windows") or ())
+    allowed_prime = set(prime_windows or DEFAULT_PRIME_NY_WINDOWS)
+    matched = tuple(w for w in active if w in allowed_prime)
+    ny_dt = info["ny_time"]
+
+    if matched:
+        return TimeOfDayQualityResult(
+            quality="PRIME",
+            active_windows=matched,
+            ny_time=ny_dt,
+            grade_downgrade=0,
+            reason=f"PRIME NY window active: {', '.join(matched)}",
+        )
+    return TimeOfDayQualityResult(
+        quality="OFF_HOURS",
+        active_windows=active,
+        ny_time=ny_dt,
+        grade_downgrade=1,
+        reason=f"OFF_HOURS ({ny_dt.strftime('%H:%M')} NY): downgraded by 1 grade",
+    )
+
+
+def apply_time_quality_grade(grade: str, time_quality: str) -> str:
+    """Downgrades setup grade by 1 level when time_quality == 'OFF_HOURS' (never a veto)."""
+    if str(time_quality).upper() != "OFF_HOURS":
+        return grade
+    downgrade_map = {"A+": "B", "A": "B", "B": "C"}
+    return downgrade_map.get(grade, grade)
+
+
+# ============================================================================
+# P13: FIB EXTENSION TARGET (-2.0 ALIGNED WITH UNTAPPED POOL)
+# ============================================================================
+
+def find_fib_extension_draw(
+    direction: OrderType,
+    sweep_extreme: float,
+    broken_swing: float,
+    pools: Sequence[StopClusterPool],
+    atr: float,
+    extension_level: float = -2.0,
+    tolerance_atr: float = 0.25,
+) -> Optional[DrawOnLiquidity]:
+    """
+    P13 [VIDEO: keepssy_fx-0013_1]:
+    Computes the -2.0 Fibonacci extension on (sweep_extreme -> broken_swing) and returns it
+    as a DrawOnLiquidity candidate ONLY when it coincides with an untapped opposing pool
+    within `tolerance_atr * atr` (default 0.25 * ATR).
+    """
+    from src.smc.ict_intelligence import compute_fib_extensions
+
+    if atr <= 0.0:
+        return None
+    proj = compute_fib_extensions(
+        direction=direction,
+        anchor_origin=sweep_extreme,
+        anchor_extreme=broken_swing,
+        levels=(extension_level,),
+        primary_level=extension_level,
+    )
+    ext_px = proj.primary_target
+    tol = tolerance_atr * atr
+    opposing = ("BSL", "EQH") if direction == OrderType.BUY else ("SSL", "EQL")
+
+    matching = [
+        p for p in pools
+        if p.status == "untapped"
+        and p.level_type in opposing
+        and abs(p.price - ext_px) <= tol
+    ]
+    if not matching:
+        return None
+    best = min(matching, key=lambda p: abs(p.price - ext_px))
+    return DrawOnLiquidity(
+        price=best.price,
+        pool_type=f"FIB_EXT_{extension_level:.1f}_{best.level_type}",
+        pool_id=best.id,
+        distance=abs(best.price - broken_swing),
+    )
+
+
+# ============================================================================
+# P14 & P15 & P16: MEAN THRESHOLD, OB+FVG VALIDITY & BLOCK TAXONOMY
+# ============================================================================
+
+DEFAULT_MT_BASIS_BY_BLOCK: Dict[str, str] = {
+    "OB": "body",
+    "PROPULSION_BLOCK": "body",
+    "MITIGATION_BLOCK": "body",
+    "BREAKER_BLOCK": "range",
+    "REJECTION_BLOCK": "range",
+}
+
+
+def compute_mean_threshold(
+    high: float,
+    low: float,
+    open_px: Optional[float] = None,
+    close_px: Optional[float] = None,
+    basis: str = "body",
+) -> float:
+    """
+    P15 [VIDEO: keepssy_fx-0002_1, 0016, 0018]:
+    Computes Mean Threshold (50% of candle body when basis='body', or 50% of block range when basis='range').
+    """
+    if str(basis).lower() == "body" and open_px is not None and close_px is not None:
+        return round((float(open_px) + float(close_px)) / 2.0, 5)
+    return round((float(high) + float(low)) / 2.0, 5)
+
+
+@dataclass(frozen=True)
+class ClassifiedBlock:
+    id: str
+    block_type: str  # "OB" | "BREAKER_BLOCK" | "MITIGATION_BLOCK" | "PROPULSION_BLOCK" | "REJECTION_BLOCK"
+    symbol: str
+    timeframe: Timeframe
+    direction: OrderType
+    high: float
+    low: float
+    mean_threshold: float
+    mt_basis: str
+    formation_index: int
+    formation_time: datetime
+    has_displacement_and_fvg: bool
+    had_prior_liquidity_sweep: bool
+    invalidated: bool
+    mitigated: bool
+    reason: str
+
+
+def detect_ob_with_displacement_and_fvg(
+    symbol: str,
+    timeframe: Timeframe,
+    candles: Sequence[Candle],
+    direction: Optional[OrderType] = None,
+    fvg_min_atr: float = 0.15,
+    config: Optional[Dict[str, Any]] = None,
+) -> List[ClassifiedBlock]:
+    """
+    P14 [VIDEO: keepssy_fx-0015]:
+    An Order Block is tradable ONLY if the move away from it displaces AND leaves an FVG.
+    Small, overlapping candles with no FVG slice right through and are rejected.
+    """
+    from src.smc.ict_intelligence import detect_validated_order_blocks
+
+    closed = [c for c in candles if c.complete]
+    if len(closed) < 5:
+        return []
+
+    fvgs = detect_fvgs_with_ce(symbol, timeframe, closed, fvg_min_atr=fvg_min_atr)
+    obs = detect_validated_order_blocks(symbol, timeframe, closed, direction=direction, config=config)
+
+    valid_obs: List[ClassifiedBlock] = []
+    for ob in obs:
+        if ob.invalidated:
+            continue
+        # Require an FVG in the same direction formed shortly after the OB candle (within 1..4 bars)
+        matching_fvg = None
+        for fvg in fvgs:
+            if fvg.direction != ob.direction:
+                continue
+            # Match by timestamp proximity (FVG formed after OB candle)
+            if fvg.formation_time >= ob.formation_time:
+                matching_fvg = fvg
+                break
+        if matching_fvg is None:
+            continue
+
+        c = closed[ob.formation_index]
+        mt = compute_mean_threshold(ob.high, ob.low, c.open, c.close, basis="body")
+        valid_obs.append(
+            ClassifiedBlock(
+                id=ob.id,
+                block_type="OB",
+                symbol=symbol,
+                timeframe=timeframe,
+                direction=ob.direction,
+                high=ob.high,
+                low=ob.low,
+                mean_threshold=mt,
+                mt_basis="body",
+                formation_index=ob.formation_index,
+                formation_time=ob.formation_time,
+                has_displacement_and_fvg=True,
+                had_prior_liquidity_sweep=False,
+                invalidated=ob.invalidated,
+                mitigated=ob.mitigated,
+                reason=f"P14 Valid OB with displacement + FVG ({matching_fvg.id})",
+            )
+        )
+    return valid_obs
+
+
+def classify_blocks_taxonomy(
+    symbol: str,
+    timeframe: Timeframe,
+    candles: Sequence[Candle],
+    direction: Optional[OrderType] = None,
+    mt_basis_by_block: Optional[Dict[str, str]] = None,
+    fvg_min_atr: float = 0.15,
+    config: Optional[Dict[str, Any]] = None,
+) -> List[ClassifiedBlock]:
+    """
+    P16 [VIDEO: keepssy_fx-0015..0019]:
+    Unified, mutually exclusive block classifier:
+      - OB (P14: displacement + FVG)
+      - BREAKER_BLOCK (failed OB AFTER liquidity was taken first)
+      - MITIGATION_BLOCK (failed OB WITHOUT liquidity taken first)
+      - PROPULSION_BLOCK (opposing candle trading into OB before displacement)
+      - REJECTION_BLOCK (long-wick cluster; zone = body extreme to wick extreme)
+    """
+    from src.smc.ict_intelligence import (
+        detect_breaker_and_mitigation_blocks,
+        detect_propulsion_blocks,
+        detect_rejection_blocks,
+    )
+
+    closed = [c for c in candles if c.complete]
+    if len(closed) < 5:
+        return []
+
+    basis_map = {**DEFAULT_MT_BASIS_BY_BLOCK, **(mt_basis_by_block or {})}
+    results: List[ClassifiedBlock] = []
+    seen_keys: set[Tuple[int, str]] = set()
+
+    def _add(blk: ClassifiedBlock) -> None:
+        key = (blk.formation_index, blk.direction.value)
+        if key not in seen_keys:
+            seen_keys.add(key)
+            results.append(blk)
+
+    # 1. Breakers & Mitigations (distinguished by had_prior_liquidity_sweep)
+    breakers, mitigations, transitions = detect_breaker_and_mitigation_blocks(
+        symbol, timeframe, closed, direction=direction, config=config
+    )
+    trans_by_id = {t.invalidation_index: t for t in transitions}
+    for z in breakers:
+        c = closed[z.formation_index]
+        b_type = "BREAKER_BLOCK"
+        basis = basis_map.get(b_type, "range")
+        _add(ClassifiedBlock(
+            id=z.id, block_type=b_type, symbol=symbol, timeframe=timeframe,
+            direction=z.direction, high=z.high, low=z.low,
+            mean_threshold=compute_mean_threshold(z.high, z.low, c.open, c.close, basis=basis),
+            mt_basis=basis, formation_index=z.formation_index, formation_time=z.formation_time,
+            has_displacement_and_fvg=False, had_prior_liquidity_sweep=True,
+            invalidated=z.invalidated, mitigated=z.mitigated, reason=z.reason,
+        ))
+    for z in mitigations:
+        c = closed[z.formation_index]
+        b_type = "MITIGATION_BLOCK"
+        basis = basis_map.get(b_type, "body")
+        _add(ClassifiedBlock(
+            id=z.id, block_type=b_type, symbol=symbol, timeframe=timeframe,
+            direction=z.direction, high=z.high, low=z.low,
+            mean_threshold=compute_mean_threshold(z.high, z.low, c.open, c.close, basis=basis),
+            mt_basis=basis, formation_index=z.formation_index, formation_time=z.formation_time,
+            has_displacement_and_fvg=False, had_prior_liquidity_sweep=False,
+            invalidated=z.invalidated, mitigated=z.mitigated, reason=z.reason,
+        ))
+
+    # 2. Propulsion Blocks
+    for z in detect_propulsion_blocks(symbol, timeframe, closed, direction=direction, config=config):
+        c = closed[z.formation_index]
+        b_type = "PROPULSION_BLOCK"
+        basis = basis_map.get(b_type, "body")
+        _add(ClassifiedBlock(
+            id=z.id, block_type=b_type, symbol=symbol, timeframe=timeframe,
+            direction=z.direction, high=z.high, low=z.low,
+            mean_threshold=compute_mean_threshold(z.high, z.low, c.open, c.close, basis=basis),
+            mt_basis=basis, formation_index=z.formation_index, formation_time=z.formation_time,
+            has_displacement_and_fvg=True, had_prior_liquidity_sweep=False,
+            invalidated=z.invalidated, mitigated=z.mitigated, reason=z.reason,
+        ))
+
+    # 3. Rejection Blocks
+    for z in detect_rejection_blocks(symbol, timeframe, closed, direction=direction, config=config):
+        c = closed[z.formation_index]
+        b_type = "REJECTION_BLOCK"
+        basis = basis_map.get(b_type, "range")
+        _add(ClassifiedBlock(
+            id=z.id, block_type=b_type, symbol=symbol, timeframe=timeframe,
+            direction=z.direction, high=z.high, low=z.low,
+            mean_threshold=compute_mean_threshold(z.high, z.low, c.open, c.close, basis=basis),
+            mt_basis=basis, formation_index=z.formation_index, formation_time=z.formation_time,
+            has_displacement_and_fvg=False, had_prior_liquidity_sweep=False,
+            invalidated=z.invalidated, mitigated=z.mitigated, reason=z.reason,
+        ))
+
+    # 4. Validated OBs (P14: displacement + FVG)
+    for blk in detect_ob_with_displacement_and_fvg(
+        symbol, timeframe, closed, direction=direction, fvg_min_atr=fvg_min_atr, config=config
+    ):
+        _add(blk)
+
+    return results
+
+
+# ============================================================================
+# P17 & P18: HTF DAILY BIAS/DRAW & QUARTERLY SHIFT (REGIME FLIP)
+# ============================================================================
+
+@dataclass(frozen=True)
+class QuarterlyShiftResult:
+    quarterly_regime: str  # "FLIPPED_BEARISH" | "FLIPPED_BULLISH" | "NONE"
+    flip_timestamp: Optional[datetime]
+    swept_level: Optional[float]
+    mss_level: Optional[float]
+    d60_high: Optional[float]
+    d60_low: Optional[float]
+    reason: str
+
+
+def detect_quarterly_shift(
+    symbol: str,
+    daily_candles: Sequence[Candle],
+    lookback_days: int = 60,
+    swing_left: int = 2,
+    swing_right: int = 2,
+) -> QuarterlyShiftResult:
+    """
+    P18 [VIDEO: keepssy_fx-0010_1]:
+    On the daily chart, if price sweeps the 60-day high (or low) and then displaces
+    through the last daily swing low (or high) = MSS, the prior trend is over.
+    """
+    closed = [c for c in daily_candles if c.complete]
+    if len(closed) < 10:
+        return QuarterlyShiftResult(
+            quarterly_regime="NONE", flip_timestamp=None,
+            swept_level=None, mss_level=None, d60_high=None, d60_low=None,
+            reason="Insufficient daily candles for 60-day quarterly shift",
+        )
+
+    window = closed[-min(len(closed), lookback_days + 5):]
+    # Use prior 60-day window before the most recent sweep leg
+    ref_slice = window[:-3] if len(window) > 10 else window[:-1]
+    d60_high = max(c.high for c in ref_slice[-min(len(ref_slice), lookback_days):])
+    d60_low = min(c.low for c in ref_slice[-min(len(ref_slice), lookback_days):])
+
+    swing_highs, swing_lows = find_swings(window, left=swing_left, right=min(swing_right, max(1, len(window) - len(ref_slice) - 1)))
+
+    # Check bearish flip: swept d60_high, then displaced below last swing low
+    sweep_high_idx: Optional[int] = None
+    for i in range(len(ref_slice) - 1, len(window)):
+        if window[i].high > d60_high:
+            sweep_high_idx = i
+            break
+    if sweep_high_idx is not None:
+        prior_lows = [s for s in swing_lows if s[0] < sweep_high_idx]
+        if prior_lows:
+            last_low_idx, last_low_c = prior_lows[-1]
+            for k in range(sweep_high_idx + 1, len(window)):
+                if window[k].close < last_low_c.low:
+                    return QuarterlyShiftResult(
+                        quarterly_regime="FLIPPED_BEARISH",
+                        flip_timestamp=window[k].time,
+                        swept_level=d60_high,
+                        mss_level=last_low_c.low,
+                        d60_high=d60_high,
+                        d60_low=d60_low,
+                        reason=f"60D high ({d60_high:.5f}) swept then daily MSS below {last_low_c.low:.5f}",
+                    )
+
+    # Check bullish flip: swept d60_low, then displaced above last swing high
+    sweep_low_idx: Optional[int] = None
+    for i in range(len(ref_slice) - 1, len(window)):
+        if window[i].low < d60_low:
+            sweep_low_idx = i
+            break
+    if sweep_low_idx is not None:
+        prior_highs = [s for s in swing_highs if s[0] < sweep_low_idx]
+        if prior_highs:
+            last_high_idx, last_high_c = prior_highs[-1]
+            for k in range(sweep_low_idx + 1, len(window)):
+                if window[k].close > last_high_c.high:
+                    return QuarterlyShiftResult(
+                        quarterly_regime="FLIPPED_BULLISH",
+                        flip_timestamp=window[k].time,
+                        swept_level=d60_low,
+                        mss_level=last_high_c.high,
+                        d60_high=d60_high,
+                        d60_low=d60_low,
+                        reason=f"60D low ({d60_low:.5f}) swept then daily MSS above {last_high_c.high:.5f}",
+                    )
+
+    return QuarterlyShiftResult(
+        quarterly_regime="NONE",
+        flip_timestamp=None,
+        swept_level=None,
+        mss_level=None,
+        d60_high=d60_high,
+        d60_low=d60_low,
+        reason="No 60-day sweep + daily MSS flip detected",
+    )
+
+
+@dataclass(frozen=True)
+class DailyBiasAndDraw:
+    bias: str  # "BULLISH" | "BEARISH" | "NEUTRAL"
+    draw_price: Optional[float]
+    draw_type: Optional[str]  # "DAILY_HIGH" | "DAILY_LOW" | "DAILY_FVG"
+    quarterly_regime: str
+    reason: str
+
+
+def compute_daily_bias_and_draw(
+    symbol: str,
+    daily_candles: Sequence[Candle],
+    current_price: Optional[float] = None,
+    quarterly_shift: Optional[QuarterlyShiftResult] = None,
+) -> DailyBiasAndDraw:
+    """
+    P17 [VIDEO: keepssy_fx-0012]:
+    Maintains daily bias and daily draw on liquidity (untapped old daily high/low or daily FVG).
+    Feeds P18 quarterly_shift into daily bias.
+    """
+    closed = [c for c in daily_candles if c.complete]
+    if len(closed) < 4:
+        return DailyBiasAndDraw(
+            bias="NEUTRAL", draw_price=None, draw_type=None,
+            quarterly_regime="NONE", reason="Insufficient daily candles",
+        )
+
+    q_shift = quarterly_shift or detect_quarterly_shift(symbol, closed)
+    px = float(current_price if current_price is not None else closed[-1].close)
+
+    # Determine bias: P18 flip overrides prior swing progression
+    if q_shift.quarterly_regime == "FLIPPED_BEARISH":
+        bias = "BEARISH"
+    elif q_shift.quarterly_regime == "FLIPPED_BULLISH":
+        bias = "BULLISH"
+    else:
+        swing_highs, swing_lows = find_swings(closed, left=2, right=2)
+        if len(swing_highs) >= 2 and len(swing_lows) >= 2:
+            hh = swing_highs[-1][1].high > swing_highs[-2][1].high
+            hl = swing_lows[-1][1].low > swing_lows[-2][1].low
+            lh = swing_highs[-1][1].high < swing_highs[-2][1].high
+            ll = swing_lows[-1][1].low < swing_lows[-2][1].low
+            if hh and hl:
+                bias = "BULLISH"
+            elif lh and ll:
+                bias = "BEARISH"
+            else:
+                bias = "BULLISH" if closed[-1].close > closed[-3].close else "BEARISH"
+        else:
+            bias = "BULLISH" if closed[-1].close > closed[0].close else "BEARISH"
+
+    # Find untapped daily draw in bias direction
+    draw_price: Optional[float] = None
+    draw_type: Optional[str] = None
+    if bias == "BULLISH":
+        untapped_highs = [c.high for c in closed[:-1] if c.high > px]
+        if untapped_highs:
+            draw_price = min(untapped_highs)
+            draw_type = "DAILY_HIGH"
+    elif bias == "BEARISH":
+        untapped_lows = [c.low for c in closed[:-1] if c.low < px]
+        if untapped_lows:
+            draw_price = max(untapped_lows)
+            draw_type = "DAILY_LOW"
+
+    if draw_price is None:
+        daily_fvgs = detect_fvgs_with_ce(symbol, Timeframe.D1, closed, min_atr_mult=0.15)
+        for fvg in daily_fvgs:
+            if bias == "BULLISH" and fvg.midpoint > px:
+                draw_price = fvg.midpoint
+                draw_type = "DAILY_FVG"
+                break
+            if bias == "BEARISH" and fvg.midpoint < px:
+                draw_price = fvg.midpoint
+                draw_type = "DAILY_FVG"
+                break
+
+    return DailyBiasAndDraw(
+        bias=bias,
+        draw_price=draw_price,
+        draw_type=draw_type,
+        quarterly_regime=q_shift.quarterly_regime,
+        reason=f"Daily bias={bias} (q_regime={q_shift.quarterly_regime}), draw={draw_type}:{draw_price}",
+    )

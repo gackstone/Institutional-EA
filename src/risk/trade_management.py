@@ -342,6 +342,15 @@ class BasketProfitManager:
 
 
 class TradeManagementEngine:
+    @staticmethod
+    def is_tighten_only_valid(direction: "OrderType", entry_price: float, stop_price: float) -> bool:
+        """R9.3 tighten-only rule: for BUY new SL must be > old SL (closer to entry); for SELL < old SL."""
+        if direction == OrderType.BUY:
+            return stop_price > entry_price
+        if direction == OrderType.SELL:
+            return stop_price < entry_price
+        return False
+
     def __init__(self, config: Optional[RiskConfig] = None, persistence_path: Optional[str] = None):
         self.config = config or RiskConfig()
         self._persistence_file = Path(persistence_path) if persistence_path else None

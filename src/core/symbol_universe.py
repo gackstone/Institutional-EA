@@ -389,8 +389,13 @@ def get_symbol_universe() -> SpecializedSymbolUniverse:
     global _SPECIALIZED_UNIVERSE
     return _SPECIALIZED_UNIVERSE
 
+# Alias for backward compatibility
+SymbolUniverse = SpecializedSymbolUniverse
+
 
 def is_symbol_permitted(symbol: str) -> bool:
     """Quick helper function to check whether a broker/raw symbol resolves to an allowed instrument."""
     global _SPECIALIZED_UNIVERSE
     return _SPECIALIZED_UNIVERSE.is_approved(symbol)
+
+

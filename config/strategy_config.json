@@ -183,7 +183,18 @@
       "S7_STACKED_BREAKER_IFVG": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false },
       "S8_OTE_STOP_HUNT_BOS": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "ote_entry_level": 0.705 },
       "S9_HIDDEN_DEMAND_SUPPLY": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false },
-      "S10_SESSION_SWEEP_REVERSAL": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false }
+      "S10_SESSION_SWEEP_REVERSAL": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false },
+      "S11_CBDR_SD_REVERSAL": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S12_LONDON_JUDAS_TIMED": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S13_NDOG": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S14_NWOG": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S15_WEEKLY_PROFILE": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": true, "execution_mode": "DEMO_EXECUTE" },
+      "S16_QUARTERLY_SHIFT": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": true, "execution_mode": "SHADOW" },
+      "S17_BLOCK_RETEST": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S18_POST_NEWS_EQL_SWEEP": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S19_STACKED_BREAKER_FVG_CE": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S20_OTE_EQH_EQL": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "ote_entry_level": 0.705, "htf_align": false, "execution_mode": "DEMO_EXECUTE" },
+      "S21_KESTREL_BREAKOUT": { "enabled": true, "min_rr": 2.0, "allow_b_grade": false, "partial_pct": 0.5, "cancel_on_window_end": false, "htf_align": false, "execution_mode": "SHADOW" }
     }
   },
   "ict_intelligence": {

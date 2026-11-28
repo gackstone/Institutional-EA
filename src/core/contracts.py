@@ -228,6 +228,7 @@ class SetupType(str, Enum):
     SMC_MODEL_2_BOS_FVG = "SMC_MODEL_2_BOS_FVG"
     SMC_MODEL_3_OB_RETEST = "SMC_MODEL_3_OB_RETEST"
     SMC_MODEL_4_CHOCH = "SMC_MODEL_4_CHOCH"
+    BREAKOUT = "BREAKOUT"
 
 
 @dataclass(frozen=True)
@@ -563,10 +564,15 @@ class SignalCandidate:
     smt_status: str = "UNKNOWN"  # CONFIRMED | FAILED | UNKNOWN
     three_point_grade: str = "NONE"  # A+ | B | INVALID | NONE
     draw_on_liquidity: Optional[Dict[str, Any]] = None  # {"price": float, "type": str, "pool_id": str}
-    entry_model: str = "NONE"  # CE | OTE | IFVG_RETEST | BREAKER_OVERLAP | LTF_OB_LIMIT | NONE
+    entry_model: str = "NONE"  # CE | OTE | IFVG_RETEST | BREAKER_OVERLAP | LTF_OB_LIMIT | MT | BREAKOUT | NONE
     invalidation_price: Optional[float] = None
     provenance: List[str] = field(default_factory=list)
     confluence_breakdown: Dict[str, float] = field(default_factory=dict)
+    # Part 2 video-skills metadata (100% additive, backward-compatible)
+    block_type: str = "NONE"  # OB | BREAKER_BLOCK | MITIGATION_BLOCK | PROPULSION_BLOCK | REJECTION_BLOCK | NONE
+    time_quality: str = "PRIME"  # PRIME | OFF_HOURS
+    htf_bias: str = "NEUTRAL"  # BULLISH | BEARISH | NEUTRAL
+    quarterly_regime: str = "NONE"  # FLIPPED_BEARISH | FLIPPED_BULLISH | NONE
 
 
 @dataclass

@@ -262,6 +262,76 @@ class SessionLiquidityEngine:
         morning_high = max(c.high for c in morning_bars) if morning_bars else None
         morning_low = min(c.low for c in morning_bars) if morning_bars else None
 
+        # Part 2 NY-local extended key levels (DST-safe via America/New_York)
+        ref_ny = ref_utc.astimezone(ny_tz)
+        ny_today = ref_ny.date()
+        ny_prev_day = ny_today - timedelta(days=1)
+
+        # CBDR (14:00-20:00 NY on prior NY day, or current NY day if past 20:00)
+        cbdr_day = ny_today if ref_ny.hour >= 20 else ny_prev_day
+        cbdr_bars = [
+            c for c in intraday_candles
+            if _to_utc(c.time).astimezone(ny_tz).date() == cbdr_day
+            and 14 <= _to_utc(c.time).astimezone(ny_tz).hour < 20
+        ]
+        cbdr_high = max(c.high for c in cbdr_bars) if cbdr_bars else None
+        cbdr_low = min(c.low for c in cbdr_bars) if cbdr_bars else None
+
+        # NY Asian range (20:00-00:00 NY on prior NY evening)
+        ny_asia_bars = [
+            c for c in intraday_candles
+            if _to_utc(c.time).astimezone(ny_tz).date() == ny_prev_day
+            and _to_utc(c.time).astimezone(ny_tz).hour >= 20
+        ]
+        asian_ny_high = max(c.high for c in ny_asia_bars) if ny_asia_bars else None
+        asian_ny_low = min(c.low for c in ny_asia_bars) if ny_asia_bars else None
+
+        # NDOG: prior 17:00 NY close -> 18:00 NY reopen (detect from candle timestamps, not broker day boundary)
+        prior_day_close: Optional[float] = None
+        new_day_open: Optional[float] = None
+        sorted_bars = sorted(intraday_candles, key=lambda c: _to_utc(c.time))
+        for idx in range(len(sorted_bars) - 1):
+            t_cur = _to_utc(sorted_bars[idx].time).astimezone(ny_tz)
+            t_nxt = _to_utc(sorted_bars[idx + 1].time).astimezone(ny_tz)
+            # Last bar before/at 17:00 NY followed by bar at/after 18:00 NY (or >= 50 min gap crossing 17:00-18:00)
+            gap_mins = (t_nxt - t_cur).total_seconds() / 60.0
+            if (t_cur.hour < 17 or (t_cur.hour == 16)) and t_nxt.hour >= 18 and t_cur.date() == t_nxt.date():
+                prior_day_close = sorted_bars[idx].close
+                new_day_open = sorted_bars[idx + 1].open
+            elif gap_mins >= 50 and t_cur.hour in (16, 17) and t_nxt.hour >= 18:
+                prior_day_close = sorted_bars[idx].close
+                new_day_open = sorted_bars[idx + 1].open
+
+        # NWOG: Friday close -> Sunday open
+        friday_close: Optional[float] = None
+        sunday_open: Optional[float] = None
+        for idx in range(len(sorted_bars) - 1):
+            t_cur = _to_utc(sorted_bars[idx].time).astimezone(ny_tz)
+            t_nxt = _to_utc(sorted_bars[idx + 1].time).astimezone(ny_tz)
+            if t_cur.weekday() == 4 and t_nxt.weekday() in (6, 0):  # Friday -> Sunday/Monday
+                friday_close = sorted_bars[idx].close
+                sunday_open = sorted_bars[idx + 1].open
+
+        # Monday H/L and Tuesday H/L of the current NY week
+        week_start = ny_today - timedelta(days=ny_today.weekday())
+        mon_date = week_start
+        tue_date = week_start + timedelta(days=1)
+        mon_bars = [c for c in intraday_candles if _to_utc(c.time).astimezone(ny_tz).date() == mon_date]
+        tue_bars = [c for c in intraday_candles if _to_utc(c.time).astimezone(ny_tz).date() == tue_date]
+        monday_high = max(c.high for c in mon_bars) if mon_bars else None
+        monday_low = min(c.low for c in mon_bars) if mon_bars else None
+        tuesday_high = max(c.high for c in tue_bars) if tue_bars else None
+        tuesday_low = min(c.low for c in tue_bars) if tue_bars else None
+
+        # 60-day High/Low (daily)
+        d60_high: Optional[float] = None
+        d60_low: Optional[float] = None
+        if daily_candles:
+            d_slice = daily_candles[-60:]
+            if d_slice:
+                d60_high = max(c.high for c in d_slice)
+                d60_low = min(c.low for c in d_slice)
+
         return SessionKeyLevels(
             symbol=symbol,
             date=target_day.isoformat(),
@@ -275,12 +345,26 @@ class SessionLiquidityEngine:
             pd_mid=pd_mid,
             morning_high=morning_high,
             morning_low=morning_low,
+            cbdr_high=cbdr_high,
+            cbdr_low=cbdr_low,
+            asian_ny_high=asian_ny_high,
+            asian_ny_low=asian_ny_low,
+            prior_day_close=prior_day_close,
+            new_day_open=new_day_open,
+            friday_close=friday_close,
+            sunday_open=sunday_open,
+            monday_high=monday_high,
+            monday_low=monday_low,
+            tuesday_high=tuesday_high,
+            tuesday_low=tuesday_low,
+            d60_high=d60_high,
+            d60_low=d60_low,
         )
 
 
 @dataclass(frozen=True)
 class SessionKeyLevels:
-    """Session and previous-day key reference levels [VIDEO: scriptedge_-20261114-0001]."""
+    """Session and previous-day key reference levels [VIDEO: scriptedge_-20261114-0001, keepssy_fx Part 2]."""
 
     symbol: str
     date: str
@@ -294,6 +378,21 @@ class SessionKeyLevels:
     pd_mid: Optional[float] = None
     morning_high: Optional[float] = None
     morning_low: Optional[float] = None
+    # Part 2 additions
+    cbdr_high: Optional[float] = None
+    cbdr_low: Optional[float] = None
+    asian_ny_high: Optional[float] = None
+    asian_ny_low: Optional[float] = None
+    prior_day_close: Optional[float] = None
+    new_day_open: Optional[float] = None
+    friday_close: Optional[float] = None
+    sunday_open: Optional[float] = None
+    monday_high: Optional[float] = None
+    monday_low: Optional[float] = None
+    tuesday_high: Optional[float] = None
+    tuesday_low: Optional[float] = None
+    d60_high: Optional[float] = None
+    d60_low: Optional[float] = None
 
     def to_liquidity_zones(self, pip_size: float = 0.01) -> List[LiquidityZone]:
         """Converts populated key levels into LiquidityZone targets for P9/P10."""
@@ -302,6 +401,10 @@ class SessionKeyLevels:
         mapping = [
             ("ASIA_HIGH", "BSL", self.asian_high),
             ("ASIA_LOW", "SSL", self.asian_low),
+            ("ASIAN_NY_HIGH", "BSL", self.asian_ny_high),
+            ("ASIAN_NY_LOW", "SSL", self.asian_ny_low),
+            ("CBDR_HIGH", "BSL", self.cbdr_high),
+            ("CBDR_LOW", "SSL", self.cbdr_low),
             ("LONDON_HIGH", "BSL", self.london_high),
             ("LONDON_LOW", "SSL", self.london_low),
             ("PDH", "BSL", self.pdh),
@@ -309,7 +412,19 @@ class SessionKeyLevels:
             ("PD_MID", "PD_MID", self.pd_mid),
             ("MORNING_HIGH", "BSL", self.morning_high),
             ("MORNING_LOW", "SSL", self.morning_low),
+            ("MONDAY_HIGH", "BSL", self.monday_high),
+            ("MONDAY_LOW", "SSL", self.monday_low),
+            ("TUESDAY_HIGH", "BSL", self.tuesday_high),
+            ("TUESDAY_LOW", "SSL", self.tuesday_low),
+            ("D60_HIGH", "BSL", self.d60_high),
+            ("D60_LOW", "SSL", self.d60_low),
         ]
+        if self.prior_day_close is not None and self.new_day_open is not None:
+            ndog_ce = round((self.prior_day_close + self.new_day_open) / 2.0, 5)
+            mapping.append(("NDOG_CE", "NDOG_CE", ndog_ce))
+        if self.friday_close is not None and self.sunday_open is not None:
+            nwog_ce = round((self.friday_close + self.sunday_open) / 2.0, 5)
+            mapping.append(("NWOG_CE", "NWOG_CE", nwog_ce))
         zones: List[LiquidityZone] = []
         for tag, ltype, px in mapping:
             if px is None:

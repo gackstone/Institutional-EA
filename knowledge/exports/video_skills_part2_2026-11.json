@@ -1,0 +1,98 @@
+{
+  "export_version": "2026-11-part2",
+  "epistemic_notice": "Parameters come from on-screen captions and chart annotations only; spoken explanations were not available. Numeric thresholds are engineering starting defaults to calibrate by replay, not profitability claims. quant_launch-0001 does not state timeframe or exact definition of 'normal move'.",
+  "primitives": [
+    {
+      "id": "P12",
+      "name": "Time-of-Day Quality",
+      "definition": "Classify trigger time in America/New_York as PRIME (London/NY killzone, Silver Bullet, NY macro) or OFF_HOURS. OFF_HOURS downgrades setup grade by 1 level and is logged; never a veto.",
+      "invalidation": "None (downgrade only, not a global veto).",
+      "time_context": "America/New_York DST-safe via zoneinfo",
+      "parameters": {"prime_windows": ["london_killzone", "ny_killzone", "silver_bullet_london", "silver_bullet_ny_am", "silver_bullet_ny_pm", "ny_macro_1", "ny_macro_2"]},
+      "provenance": "[VIDEO: keepssy_fx-0004_1]"
+    },
+    {
+      "id": "P13",
+      "name": "Fib Extension Target (-2.0)",
+      "definition": "Draw fib on sweep-extreme to broken-swing leg and project -2.0 extension. Valid candidate TP only when coinciding with an untapped opposing BSL/SSL pool within tolerance.",
+      "invalidation": "No untapped pool within 0.25 * ATR of -2.0 extension.",
+      "time_context": "Any session",
+      "parameters": {"extension_level": -2.0, "tolerance_atr": 0.25},
+      "provenance": "[VIDEO: keepssy_fx-0013_1]"
+    },
+    {
+      "id": "P14",
+      "name": "Order-Block Validity (Displacement + FVG)",
+      "definition": "An OB is tradable only if the move away displaces AND leaves an FVG. Small overlapping candles without FVG slice right through.",
+      "invalidation": "Close through OB extreme or absence of adjacent FVG.",
+      "time_context": "Any session",
+      "parameters": {"fvg_min_atr": 0.15},
+      "provenance": "[VIDEO: keepssy_fx-0015]"
+    },
+    {
+      "id": "P15",
+      "name": "Mean Threshold (MT)",
+      "definition": "50% of candle body (or 50% of block range, configurable per block type) used as entry level for OBs, propulsion blocks, and mitigation blocks.",
+      "invalidation": "Close beyond block extreme.",
+      "time_context": "Any session",
+      "parameters": {"basis": {"OB": "body", "PROPULSION_BLOCK": "body", "MITIGATION_BLOCK": "body", "BREAKER_BLOCK": "range", "REJECTION_BLOCK": "range"}},
+      "provenance": "[VIDEO: keepssy_fx-0002_1, keepssy_fx-0016, keepssy_fx-0018]"
+    },
+    {
+      "id": "P16",
+      "name": "Mutually Exclusive Block Taxonomy",
+      "definition": "Classifies OB (P14), Breaker (failed OB AFTER prior liquidity sweep), Mitigation (failed OB WITHOUT prior liquidity sweep), Propulsion (candle trading into OB before displacement), and Rejection (long-wick cluster; zone = body extreme to wick extreme).",
+      "invalidation": "Close beyond block invalidation extreme.",
+      "time_context": "Any session",
+      "parameters": {"rejection_min_wick_ratio": 0.45},
+      "provenance": "[VIDEO: keepssy_fx-0015..0019, keepssy_fx-0011_1]"
+    },
+    {
+      "id": "P17",
+      "name": "HTF Daily Bias & Draw on Liquidity",
+      "definition": "Maintain daily bias and untapped daily draw (old daily H/L or daily FVG). 5M entries opposing daily bias are traps when htf_align=true.",
+      "invalidation": "P18 quarterly regime flip or daily MSS against bias.",
+      "time_context": "Daily + LTF alignment",
+      "parameters": {"htf_align": true},
+      "provenance": "[VIDEO: keepssy_fx-0012]"
+    },
+    {
+      "id": "P18",
+      "name": "Quarterly Shift (Regime Flip)",
+      "definition": "Daily sweep of 60-day high/low followed by displacement MSS through last daily swing flips quarterly_regime (FLIPPED_BEARISH/BULLISH) and feeds P17 daily bias.",
+      "invalidation": "MSS in opposite direction.",
+      "time_context": "Daily (60-day lookback)",
+      "parameters": {"lookback_days": 60},
+      "provenance": "[VIDEO: keepssy_fx-0010_1]"
+    },
+    {
+      "id": "P19",
+      "name": "Per-Setup Expectancy Scoreboard",
+      "definition": "Tracks trades, win rate, avg win/loss R, max DD in R, and cost-adjusted expectancy per (setup_id, direction). Auto-demotes to SHADOW after min_sample=30 if net expectancy < 0 until rolling recovery.",
+      "invalidation": "N/A (lifecycle governance).",
+      "time_context": "Rolling closed trades",
+      "parameters": {"min_sample": 30, "recovery_window": 30},
+      "provenance": "[VIDEO: quant_launch-0001]"
+    }
+  ],
+  "setups": [
+    {"id": "S11_CBDR_SD_REVERSAL", "name": "CBDR SD Projection", "entry": "FVG CE under/above +2/-2 SD", "stop": "Beyond swept SD extreme", "target": "SSL under CBDR low / BSL above CBDR high", "mirror": "Short at +2 SD, Long at -2 SD", "time_context": "CBDR 14:00-20:00 NY, tight <= 30th pct", "provenance": "[VIDEO: keepssy_fx-0001_1]"},
+    {"id": "S12_LONDON_JUDAS_TIMED", "name": "London Judas Swing (Timed)", "entry": "FVG CE after Asian H/L sweep + MSS", "stop": "Beyond Judas high/low", "target": "Opposite Asian range extreme", "mirror": "Variant A sweeps Asian High, Variant B sweeps Asian Low", "time_context": "Asian 20:00-00:00 NY, London 02:00-05:00 NY", "provenance": "[VIDEO: keepssy_fx-0003_1, keepssy_fx-0006_1]"},
+    {"id": "S13_NDOG", "name": "New Day Opening Gap", "entry": "FVG CE after NY tap of 17:00-18:00 gap CE + MSS", "stop": "Beyond low/high formed inside gap", "target": "Asian High / Asian Low", "mirror": "Up-gap long, Down-gap short", "time_context": "17:00 NY close -> 18:00 NY reopen", "provenance": "[VIDEO: keepssy_fx-0007_1]"},
+    {"id": "S14_NWOG", "name": "New Week Opening Gap", "entry": "FVG CE after Asian sweep + displacement", "stop": "Beyond sweep extreme", "target": "NWOG CE magnet", "mirror": "Sweep Asian low -> long to NWOG CE; sweep Asian high -> short to NWOG CE", "time_context": "Friday close -> Sunday open", "provenance": "[VIDEO: keepssy_fx-0008_1]"},
+    {"id": "S15_WEEKLY_PROFILE", "name": "Weekly Profile (Mon-Wed)", "entry": "15M FVG CE after Mon H/L sweep + MSS in P17/P18 direction", "stop": "Beyond Tue/Wed sweep extreme", "target": "Untapped BSL/SSL", "mirror": "Bullish week low Mon-Wed; Bearish week high Mon-Wed", "time_context": "Mon-Wed NY", "provenance": "[VIDEO: keepssy_fx-0009_1]"},
+    {"id": "S16_QUARTERLY_SHIFT", "name": "Quarterly Shift Trade (SHADOW default)", "entry": "MT of daily block in flipped direction after P18 flip", "stop": "Beyond block extreme", "target": "Next untapped 60D/daily pool", "mirror": "Bearish flip shorts; Bullish flip longs", "time_context": "Daily", "provenance": "[VIDEO: keepssy_fx-0010_1]"},
+    {"id": "S17_BLOCK_RETEST", "name": "Block Retest Entries", "entry": "P15 MT of OB+FVG, Breaker, Mitigation, Propulsion, or Rejection block", "stop": "Beyond block extreme", "target": "Nearest untapped pool (P10)", "mirror": "Bidirectional", "time_context": "Any session", "provenance": "[VIDEO: keepssy_fx-0015..0019]"},
+    {"id": "S18_POST_NEWS_EQL_SWEEP", "name": "Post-News EQL/EQH Sweep", "entry": "OB Mean Threshold (50% body) after spike closes + MSS", "stop": "Beyond sweep extreme", "target": "Opposing BSL/SSL", "mirror": "EQL dump long; EQH spike short", "time_context": "NY Killzone 07:00-10:00 NY; blocked during active news blackout", "provenance": "[VIDEO: keepssy_fx-0002_1]"},
+    {"id": "S19_STACKED_BREAKER_FVG_CE", "name": "Stacked Breaker + FVG CE Overlap", "entry": "FVG CE overlapping Breaker zone", "stop": "Beyond sweep high/low", "target": "Opposing untapped pool", "mirror": "Bidirectional", "time_context": "Any session", "provenance": "[VIDEO: keepssy_fx-0011_1]"},
+    {"id": "S20_OTE_EQH_EQL", "name": "OTE 70.5% with EQH/EQL Target", "entry": "70.5% fib inside FVG (max 1 re-entry per sweep)", "stop": "Beyond full sweep extreme", "target": "EQH / EQL / BSL / SSL", "mirror": "Bidirectional", "time_context": "Any session", "provenance": "[VIDEO: keepssy_fx-0005_1, keepssy_fx-0014]"},
+    {"id": "S21_KESTREL_BREAKOUT", "name": "Kestrel 185-Bar Breakout (SHADOW only)", "entry": "Close beyond 185-bar high/low", "stop": "ATR trailing stop (never 2% risk; uses existing risk caps)", "target": "5.3 x ATR(14) [unverified]", "mirror": "185-bar high BUY / 185-bar low SELL", "time_context": "M15 [unverified]", "provenance": "[VIDEO: quant_launch-0001]"}
+  ],
+  "failure_modes": [
+    {"id": "FM_0010_1", "name": "Dip-buying after a quarterly shift", "outcome": "Ends at -1.0R when buying old bullish OB after 60D sweep + daily MSS flip", "provenance": "[VIDEO: keepssy_fx-0010_1]"},
+    {"id": "FM_0015", "name": "Taking an Order Block with no FVG", "outcome": "Small overlapping candles with no FVG slice right through the OB", "provenance": "[VIDEO: keepssy_fx-0015]"},
+    {"id": "FM_0004_1", "name": "Trading the same setup off-hours", "outcome": "1 PM setup stalls while 9 AM setup reaches target; downgraded by P12", "provenance": "[VIDEO: keepssy_fx-0004_1]"},
+    {"id": "FM_0012", "name": "5M counter-trend traps", "outcome": "5M shorts in a daily uptrend act as liquidity traps against P17 daily draw", "provenance": "[VIDEO: keepssy_fx-0012]"},
+    {"id": "FM_0005_1", "name": "Stop placed inside a sweep zone", "outcome": "Stop-hunt takes out tight stops (-1.0R) before true move; place SL beyond full sweep low/high", "provenance": "[VIDEO: keepssy_fx-0005_1]"}
+  ]
+}
