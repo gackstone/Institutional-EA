@@ -1229,10 +1229,9 @@ def find_fib_extension_draw(
     best = min(matching, key=lambda p: abs(p.price - ext_px))
     return DrawOnLiquidity(
         price=best.price,
-        level_type=f"FIB_EXT_{extension_level:.1f}_{best.level_type}",
+        pool_type=f"FIB_EXT_{extension_level:.1f}_{best.level_type}",
         pool_id=best.id,
         distance=abs(best.price - broken_swing),
-        reason=f"P13 -2.0 fib ext ({ext_px:.5f}) aligned with untapped {best.level_type} ({best.price:.5f})",
     )
 
 
@@ -1304,7 +1303,7 @@ def detect_ob_with_displacement_and_fvg(
     if len(closed) < 5:
         return []
 
-    fvgs = detect_fvgs_with_ce(symbol, timeframe, closed, min_atr_mult=fvg_min_atr)
+    fvgs = detect_fvgs_with_ce(symbol, timeframe, closed, fvg_min_atr=fvg_min_atr)
     obs = detect_validated_order_blocks(symbol, timeframe, closed, direction=direction, config=config)
 
     valid_obs: List[ClassifiedBlock] = []
@@ -1494,7 +1493,7 @@ def detect_quarterly_shift(
     d60_high = max(c.high for c in ref_slice[-min(len(ref_slice), lookback_days):])
     d60_low = min(c.low for c in ref_slice[-min(len(ref_slice), lookback_days):])
 
-    swing_highs, swing_lows = find_swings(window, left=swing_left, right=swing_right)
+    swing_highs, swing_lows = find_swings(window, left=swing_left, right=min(swing_right, max(1, len(window) - len(ref_slice) - 1)))
 
     # Check bearish flip: swept d60_high, then displaced below last swing low
     sweep_high_idx: Optional[int] = None

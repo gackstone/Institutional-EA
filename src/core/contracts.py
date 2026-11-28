@@ -228,6 +228,7 @@ class SetupType(str, Enum):
     SMC_MODEL_2_BOS_FVG = "SMC_MODEL_2_BOS_FVG"
     SMC_MODEL_3_OB_RETEST = "SMC_MODEL_3_OB_RETEST"
     SMC_MODEL_4_CHOCH = "SMC_MODEL_4_CHOCH"
+    BREAKOUT = "BREAKOUT"
 
 
 @dataclass(frozen=True)

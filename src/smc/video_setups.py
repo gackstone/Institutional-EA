@@ -1289,7 +1289,7 @@ class VideoSetupEngine:
             sweep = detect_confirmed_sweep(
                 candles,
                 level_price=primary_sd,
-                level_type=f"{range_source}_SD",
+                level_type="BSL" if is_sell else "SSL",
                 min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
                 max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
             )
@@ -1431,7 +1431,7 @@ class VideoSetupEngine:
             ("VARIANT_B", asian_low, asian_high, "ASIAN_HIGH_BSL", OrderType.BUY),
         ):
             sweep = detect_confirmed_sweep(
-                candles, level_price=lvl, level_type="ASIAN_RANGE",
+                candles, level_price=lvl, level_type="BSL" if d == OrderType.SELL else "SSL",
                 min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
                 max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
             )
@@ -1511,7 +1511,7 @@ class VideoSetupEngine:
         if not mss:
             return None
 
-        gap_extreme = min(c.low for c in candles[tap_idx:mss.mss_index + 1]) if d == OrderType.BUY else max(c.high for c in candles[tap_idx:mss.mss_index + 1])
+        gap_extreme = min(c.low for c in candles[tap_idx:mss.break_index + 1]) if d == OrderType.BUY else max(c.high for c in candles[tap_idx:mss.break_index + 1])
         target_px = asian_high if (d == OrderType.BUY and asian_high is not None) else (asian_low if (d == OrderType.SELL and asian_low is not None) else None)
         if target_px is None:
             return None
@@ -1644,7 +1644,7 @@ class VideoSetupEngine:
 
         atr = compute_atr(candles, 14)
         sweep = detect_confirmed_sweep(
-            candles, level_price=lvl, level_type="MONDAY_EXTREME",
+            candles, level_price=lvl, level_type="SSL" if d == OrderType.BUY else "BSL",
             min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
             max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
         )
@@ -1843,7 +1843,7 @@ class VideoSetupEngine:
             if not mss:
                 continue
             # Entry = OB Mean Threshold (50% of body) of the last opposing candle before displacement
-            ob_c = candles[max(0, mss.mss_index - 1)]
+            ob_c = candles[max(0, mss.break_index - 1)]
             entry_mt = compute_mean_threshold(ob_c.high, ob_c.low, ob_c.open, ob_c.close, basis="body")
             draw = get_draw_on_liquidity(d, entry_mt, pools)
             smt_status, smt_src, regime = self._eval_smt(
