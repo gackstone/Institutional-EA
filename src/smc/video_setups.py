@@ -41,21 +41,31 @@ from src.core.contracts import (
 from src.core.sessions import TradingSessionEngine
 from src.smc.session_liquidity import SessionKeyLevels, SessionLiquidityEngine
 from src.smc.video_primitives import (
+    ClassifiedBlock,
     ConfirmedSweep,
+    DailyBiasAndDraw,
     DrawOnLiquidity,
     MssDisplacementResult,
+    QuarterlyShiftResult,
     StopClusterPool,
     ThreePointTurnResult,
+    apply_time_quality_grade,
+    classify_blocks_taxonomy,
+    classify_time_of_day_quality,
     compute_atr,
     compute_bos_anchored_ote,
+    compute_daily_bias_and_draw,
+    compute_mean_threshold,
     detect_confirmed_sweep,
     detect_equal_clusters,
     detect_flipped_breakers,
     detect_fvgs_with_ce,
     detect_ifvg_candidates,
     detect_mss_with_displacement,
+    detect_quarterly_shift,
     evaluate_smt_divergence_video,
     evaluate_three_point_turn,
+    find_fib_extension_draw,
     find_swings,
     get_draw_on_liquidity,
     validate_draw_on_liquidity,
@@ -75,7 +85,21 @@ SETUP_IDS = (
     "S8_OTE_STOP_HUNT_BOS",
     "S9_HIDDEN_DEMAND_SUPPLY",
     "S10_SESSION_SWEEP_REVERSAL",
+    # Part 2 Setups (S11-S21)
+    "S11_CBDR_SD_REVERSAL",
+    "S12_LONDON_JUDAS_TIMED",
+    "S13_NDOG",
+    "S14_NWOG",
+    "S15_WEEKLY_PROFILE",
+    "S16_QUARTERLY_SHIFT",
+    "S17_BLOCK_RETEST",
+    "S18_POST_NEWS_EQL_SWEEP",
+    "S19_STACKED_BREAKER_FVG_CE",
+    "S20_OTE_EQH_EQL",
+    "S21_KESTREL_BREAKOUT",
 )
+
+SHADOW_DEFAULT_SETUPS = ("S16_QUARTERLY_SHIFT", "S21_KESTREL_BREAKOUT")
 
 DEFAULT_VIDEO_SETUPS_CONFIG: Dict[str, Any] = {
     "enabled": True,
@@ -92,6 +116,8 @@ DEFAULT_VIDEO_SETUPS_CONFIG: Dict[str, Any] = {
     "min_pierce_atr": 0.05,
     "max_bars_to_reclaim": 3,
     "stop_buffer_atr": 0.05,
+    "cbdr_percentile_max": 30.0,  # Calibrate by replay: tight CBDR <= 30th pct
+    "max_reentries_per_sweep": 1,
     "setups": {
         sid: {
             "enabled": True,
@@ -100,6 +126,8 @@ DEFAULT_VIDEO_SETUPS_CONFIG: Dict[str, Any] = {
             "partial_pct": 0.50,
             "cancel_on_window_end": sid in ("S2_SILVER_BULLET", "S3_NY_MACRO"),
             "ote_entry_level": 0.705,
+            "htf_align": sid in ("S15_WEEKLY_PROFILE", "S16_QUARTERLY_SHIFT"),
+            "execution_mode": "SHADOW" if sid in SHADOW_DEFAULT_SETUPS else "DEMO_EXECUTE",
         }
         for sid in SETUP_IDS
     },
@@ -169,22 +197,34 @@ def score_video_setup(
     in_sd_zone: bool,
     pd_mid_target: bool,
     rr: float,
+    time_quality: str = "PRIME",
+    block_type: str = "NONE",
+    htf_aligned: bool = False,
+    quarterly_regime: str = "NONE",
+    gap_ce_aligned: bool = False,
+    expectancy_bonus: float = 0.0,
 ) -> Tuple[float, Dict[str, float]]:
     """
     Monotonic, explainable confluence scoring for video-derived setups.
     Returns (total_score_0_100, feature_contributions_dict).
     """
     breakdown: Dict[str, float] = {
-        "time_window": 18.0 if context in ("SILVER_BULLET", "NY_MACRO", "NY_KILLZONE", "JUDAS") else (10.0 if context != "NONE" else 4.0),
-        "three_point_grade": 30.0 if three_point_grade == "A+" else (15.0 if three_point_grade == "B" else 0.0),
-        "sweep_kind": 15.0 if sweep_kind == "SWEEP" else 5.0,
+        "time_window": 16.0 if context in ("SILVER_BULLET", "NY_MACRO", "NY_KILLZONE", "JUDAS", "LONDON_JUDAS", "CBDR_SD") else (10.0 if context != "NONE" else 4.0),
+        "time_quality": 4.0 if str(time_quality).upper() == "PRIME" else 0.0,
+        "three_point_grade": 28.0 if three_point_grade == "A+" else (14.0 if three_point_grade == "B" else 0.0),
+        "sweep_kind": 14.0 if sweep_kind == "SWEEP" else 5.0,
         "approach_score": round(min(10.0, max(0.0, approach_score / 10.0)), 2),
-        "breaker_ifvg_overlap": 12.0 if has_breaker_ifvg_overlap else 0.0,
-        "sd_zone_flag": 6.0 if in_sd_zone else 0.0,
-        "pd_mid_confluence": 4.0 if pd_mid_target else 0.0,
+        "breaker_ifvg_overlap": 10.0 if has_breaker_ifvg_overlap else 0.0,
+        "block_type_bonus": 4.0 if block_type not in ("NONE", "") else 0.0,
+        "htf_alignment": 5.0 if htf_aligned else 0.0,
+        "quarterly_regime_bonus": 3.0 if quarterly_regime in ("FLIPPED_BEARISH", "FLIPPED_BULLISH") else 0.0,
+        "sd_zone_flag": 4.0 if in_sd_zone else 0.0,
+        "gap_ce_confluence": 3.0 if gap_ce_aligned else 0.0,
+        "pd_mid_confluence": 3.0 if pd_mid_target else 0.0,
         "rr_quality": round(min(5.0, max(0.0, (rr - 1.5) * 2.5)), 2),
+        "expectancy_score": round(max(-5.0, min(5.0, expectancy_bonus)), 2),
     }
-    total = round(min(100.0, sum(breakdown.values())), 2)
+    total = round(max(0.0, min(100.0, sum(breakdown.values()))), 2)
     return total, breakdown
 
 
@@ -200,6 +240,7 @@ class VideoSetupEngine:
         session_engine: Optional[TradingSessionEngine] = None,
         session_liq_engine: Optional[SessionLiquidityEngine] = None,
         coordinator: Optional[InverseDirectionCoordinator] = None,
+        scoreboard: Optional[Any] = None,
     ):
         merged = dict(DEFAULT_VIDEO_SETUPS_CONFIG)
         if config:
@@ -213,7 +254,9 @@ class VideoSetupEngine:
         self.session_engine = session_engine or TradingSessionEngine()
         self.session_liq_engine = session_liq_engine or SessionLiquidityEngine()
         self.coordinator = coordinator or InverseDirectionCoordinator()
+        self.scoreboard = scoreboard
         self.skipped_events: List[Dict[str, Any]] = []
+        self._sweep_reentry_counts: Dict[str, int] = {}
 
     def _setup_cfg(self, setup_id: str) -> Dict[str, Any]:
         return self.cfg["setups"].get(setup_id, {})
@@ -254,10 +297,30 @@ class VideoSetupEngine:
         approach_score: float = 50.0,
         account_profile: str = "DEMO",
         extra_meta: Optional[Dict[str, Any]] = None,
+        block_type: str = "NONE",
+        time_quality: Optional[str] = None,
+        htf_bias: str = "NEUTRAL",
+        quarterly_regime: str = "NONE",
+        gap_ce_aligned: bool = False,
+        enforce_htf_align: Optional[bool] = None,
     ) -> Optional[SignalCandidate]:
         scfg = self._setup_cfg(setup_id)
         if not scfg.get("enabled", True):
             return None
+
+        # P17: HTF alignment check when enabled for this setup
+        htf_align_req = bool(scfg.get("htf_align", False) if enforce_htf_align is None else enforce_htf_align)
+        if htf_align_req and htf_bias in ("BULLISH", "BEARISH"):
+            expected_dir = OrderType.BUY if htf_bias == "BULLISH" else OrderType.SELL
+            if direction != expected_dir:
+                self._record_skip(setup_id, symbol, f"P17_COUNTER_HTF_BIAS: {direction.value} vs {htf_bias}")
+                return None
+
+        # P12: Time-of-day quality (PRIME vs OFF_HOURS; OFF_HOURS downgrades grade by 1, never a veto)
+        tq_str = time_quality or classify_time_of_day_quality(timestamp, session_engine=self.session_engine).quality
+        effective_grade = apply_time_quality_grade(turn.grade, tq_str)
+        if tq_str == "OFF_HOURS" and effective_grade != turn.grade:
+            logger.info("P12 %s %s OFF_HOURS downgrade: %s -> %s", setup_id, symbol, turn.grade, effective_grade)
 
         min_rr = float(
             self.cfg.get("default_min_rr_prop", 2.5)
@@ -279,24 +342,48 @@ class VideoSetupEngine:
 
         # P11 grade gate (A+ required by default; B allowed only if allow_b_grade=True)
         allow_b = bool(scfg.get("allow_b_grade", False))
-        if turn.grade == "INVALID" or (turn.grade == "B" and not allow_b):
-            self._record_skip(setup_id, symbol, f"GRADE_{turn.grade}: {turn.reason}")
+        if effective_grade == "INVALID" or (effective_grade == "B" and not allow_b):
+            self._record_skip(setup_id, symbol, f"GRADE_{effective_grade}: {turn.reason}")
             return None
+
+        htf_aligned_flag = (
+            (htf_bias == "BULLISH" and direction == OrderType.BUY)
+            or (htf_bias == "BEARISH" and direction == OrderType.SELL)
+        )
+        exp_bonus = 0.0
+        shadow_demoted = False
+        if self.scoreboard is not None:
+            sb_entry = self.scoreboard.get_entry(setup_id, direction.value)
+            shadow_demoted = self.scoreboard.is_shadow_demoted(setup_id, direction.value)
+            if sb_entry.trades >= 10:
+                exp_bonus = max(-5.0, min(5.0, sb_entry.cost_adjusted_expectancy_r * 10.0))
 
         score, breakdown = score_video_setup(
             context=context,
-            three_point_grade=turn.grade,
+            three_point_grade=effective_grade,
             sweep_kind=sweep_kind,
             approach_score=approach_score,
             has_breaker_ifvg_overlap=has_overlap,
             in_sd_zone=in_sd_zone,
             pd_mid_target=pd_mid_target,
             rr=rr,
+            time_quality=tq_str,
+            block_type=block_type,
+            htf_aligned=htf_aligned_flag,
+            quarterly_regime=quarterly_regime,
+            gap_ce_aligned=gap_ce_aligned,
+            expectancy_bonus=exp_bonus,
         )
 
-        # Execution routing: DEMO_EXECUTE for A+, SHADOW for lower grades or when SHADOW configured
+        # Execution routing: SHADOW for S16/S21/P19-demoted or non-A+; DEMO_EXECUTE only for A+ when configured
         cfg_mode = str(self.cfg.get("execution_mode_for_new_setups", "DEMO_EXECUTE")).upper()
-        exec_policy = "DEMO_EXECUTE" if (cfg_mode == "DEMO_EXECUTE" and turn.grade == "A+") else "SHADOW"
+        setup_mode = str(scfg.get("execution_mode", "DEMO_EXECUTE")).upper()
+        if shadow_demoted or setup_mode == "SHADOW" or cfg_mode == "SHADOW":
+            exec_policy = "SHADOW"
+        elif effective_grade == "A+":
+            exec_policy = "DEMO_EXECUTE"
+        else:
+            exec_policy = "SHADOW"
 
         meta = {
             "execution_policy": exec_policy,
@@ -304,6 +391,7 @@ class VideoSetupEngine:
             "cancel_on_window_end": bool(scfg.get("cancel_on_window_end", False)),
             "smt_source": turn.smt_source,
             "correlation_regime": turn.correlation_regime,
+            "shadow_demoted": shadow_demoted,
             **(extra_meta or {}),
         }
 
@@ -321,7 +409,7 @@ class VideoSetupEngine:
             timestamp=timestamp,
             status="APPROVED" if exec_policy == "DEMO_EXECUTE" else "SHADOW",
             reasons=[
-                f"{setup_id} ({context}) grade={turn.grade} entry={entry_model} RR={rr:.2f}",
+                f"{setup_id} ({context}) grade={effective_grade} tq={tq_str} entry={entry_model} RR={rr:.2f}",
                 f"Draw={draw.pool_type}@{draw.price:.5f}",
             ],
             fvg=fvg,
@@ -333,12 +421,16 @@ class VideoSetupEngine:
             context=context,
             sweep_kind=sweep_kind,
             smt_status=turn.smt_status,
-            three_point_grade=turn.grade,
+            three_point_grade=effective_grade,
             draw_on_liquidity={"price": draw.price, "type": draw.pool_type, "pool_id": draw.pool_id},
             entry_model=entry_model,
             invalidation_price=round(invalidation_price, 5),
             provenance=list(provenance),
             confluence_breakdown=breakdown,
+            block_type=block_type,
+            time_quality=tq_str,
+            htf_bias=htf_bias,
+            quarterly_regime=quarterly_regime,
         )
 
     def _eval_smt(
@@ -1151,3 +1243,741 @@ class VideoSetupEngine:
             if sig:
                 return sig
         return None
+
+    # ========================================================================
+    # PART 2 NAMED SETUPS (S11-S21)
+    # ========================================================================
+
+    def range_projection_model(
+        self,
+        *,
+        range_source: str,  # "CBDR" | "ASIAN"
+        setup_id: str,
+        context_name: str,
+        provenance: List[str],
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        range_high: float,
+        range_low: float,
+        sd_levels: Tuple[float, ...] = (1.0, 2.0, 3.0),
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        Shared RangeProjectionModel(range_source='CBDR'|'ASIAN') for S5 and S11.
+        Projects +1/+2/+3 SD above high and -1/-2/-3 SD below low; looks for
+        sweep + MSS + FVG under/above projection targeting opposing SSL/BSL.
+        """
+        if len(candles) < 8 or range_high <= range_low:
+            return None
+        rng = range_high - range_low
+        atr = compute_atr(candles, 14)
+
+        for d in (OrderType.SELL, OrderType.BUY):
+            is_sell = d == OrderType.SELL
+            zones = [
+                (range_high + k * rng) if is_sell else (range_low - k * rng)
+                for k in sd_levels
+            ]
+            # Primary SD target zone (+2 SD / -2 SD)
+            primary_sd = zones[1] if len(zones) > 1 else zones[0]
+            sweep = detect_confirmed_sweep(
+                candles,
+                level_price=primary_sd,
+                level_type=f"{range_source}_SD",
+                min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
+                max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
+            )
+            if not sweep:
+                continue
+            mss = detect_mss_with_displacement(
+                symbol, timeframe, candles, after_index=sweep.reclaim_index, direction=d,
+                fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+            )
+            if not mss:
+                continue
+            smt_status, smt_src, regime = self._eval_smt(
+                symbol, candles, d, sweep.pierce_index,
+                correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+            )
+            turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+            sl = compute_stop_with_buffer(d, sweep.sweep_extreme, spread_price, atr)
+            target_px = (range_low - 0.1 * rng) if is_sell else (range_high + 0.1 * rng)
+            target_type = f"{range_source}_SSL" if is_sell else f"{range_source}_BSL"
+            draw = DrawOnLiquidity(
+                price=target_px,
+                pool_type=target_type,
+                pool_id=f"{symbol}_{target_type}",
+                distance=abs(target_px - mss.ce_price),
+            )
+            sig = self._build_signal(
+                setup_id=setup_id,
+                symbol=symbol,
+                timeframe=timeframe,
+                direction=d,
+                entry_price=mss.ce_price,
+                stop_loss=sl,
+                draw=draw,
+                timestamp=candles[-1].time,
+                context=context_name,
+                sweep_kind=sweep.classification.kind,
+                turn=turn,
+                entry_model="CE",
+                invalidation_price=sweep.sweep_extreme,
+                provenance=provenance,
+                fvg=mss.fvg,
+                in_sd_zone=True,
+                approach_score=sweep.classification.score,
+                account_profile=account_profile,
+                extra_meta={"range_source": range_source, "sd_zone": primary_sd},
+            )
+            if sig:
+                return sig
+        return None
+
+    def detect_s11_cbdr_sd(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        cbdr_high: float,
+        cbdr_low: float,
+        prior_cbdr_ranges: Optional[Sequence[float]] = None,
+        percentile_max: Optional[float] = None,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S11 [VIDEO: keepssy_fx-0001_1]:
+        CBDR (14:00-20:00 NY) tight-range SD projection (+1/+2/+3 SD).
+        Rejects wide CBDR ranges above `cbdr_percentile_max` (default 30th pct, flagged to calibrate).
+        """
+        if cbdr_high <= cbdr_low:
+            return None
+        cur_range = cbdr_high - cbdr_low
+        pct_max = float(percentile_max if percentile_max is not None else self.cfg.get("cbdr_percentile_max", 30.0))
+        if prior_cbdr_ranges:
+            sorted_r = sorted(float(r) for r in prior_cbdr_ranges if r > 0)
+            if sorted_r:
+                idx = min(len(sorted_r) - 1, max(0, int((pct_max / 100.0) * (len(sorted_r) - 1))))
+                threshold = sorted_r[idx]
+                if cur_range > threshold:
+                    self._record_skip(
+                        "S11_CBDR_SD_REVERSAL", symbol,
+                        f"CBDR range {cur_range:.5f} > {pct_max:.0f}th pct threshold {threshold:.5f}",
+                    )
+                    return None
+
+        return self.range_projection_model(
+            range_source="CBDR",
+            setup_id="S11_CBDR_SD_REVERSAL",
+            context_name="CBDR_SD",
+            provenance=["keepssy_fx-0001_1"],
+            symbol=symbol,
+            timeframe=timeframe,
+            candles=candles,
+            range_high=cbdr_high,
+            range_low=cbdr_low,
+            sd_levels=(1.0, 2.0, 3.0),
+            correlated_symbol=correlated_symbol,
+            correlated_candles=correlated_candles,
+            inverse_pair=inverse_pair,
+            spread_price=spread_price,
+            pip_size=pip_size,
+            account_profile=account_profile,
+        )
+
+    def detect_s12_london_judas_timed(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        asian_high: float,
+        asian_low: float,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+        broker_utc_offset_sec: int = 0,
+    ) -> Optional[SignalCandidate]:
+        """
+        S12 [VIDEO: keepssy_fx-0003_1, keepssy_fx-0006_1]:
+        Timed London Judas Swing (Asian 20:00-00:00 NY, London Killzone 02:00-05:00 NY).
+        Variant A: sweeps Asian High -> MSS down -> FVG CE -> SSL under Asian Low.
+        Variant B: sweeps Asian Low -> MSS up -> FVG CE -> BSL above Asian High.
+        """
+        if len(candles) < 8:
+            return None
+        win_info = self.session_engine.get_active_ict_windows(
+            candles[-1].time, broker_utc_offset_sec=broker_utc_offset_sec
+        )
+        if not win_info.get("is_london_killzone", False):
+            return None
+        atr = compute_atr(candles, 14)
+
+        for variant, lvl, target, t_type, d in (
+            ("VARIANT_A", asian_high, asian_low, "ASIAN_LOW_SSL", OrderType.SELL),
+            ("VARIANT_B", asian_low, asian_high, "ASIAN_HIGH_BSL", OrderType.BUY),
+        ):
+            sweep = detect_confirmed_sweep(
+                candles, level_price=lvl, level_type="ASIAN_RANGE",
+                min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
+                max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
+            )
+            if not sweep:
+                continue
+            mss = detect_mss_with_displacement(
+                symbol, timeframe, candles, after_index=sweep.reclaim_index, direction=d,
+                fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+            )
+            if not mss:
+                continue
+            smt_status, smt_src, regime = self._eval_smt(
+                symbol, candles, d, sweep.pierce_index,
+                correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+            )
+            turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+            sl = compute_stop_with_buffer(d, sweep.sweep_extreme, spread_price, atr)
+            draw = DrawOnLiquidity(price=target, pool_type=t_type, pool_id=f"{symbol}_{t_type}", distance=abs(target - mss.ce_price))
+            sig = self._build_signal(
+                setup_id="S12_LONDON_JUDAS_TIMED",
+                symbol=symbol, timeframe=timeframe, direction=d,
+                entry_price=mss.ce_price, stop_loss=sl, draw=draw,
+                timestamp=candles[-1].time, context="LONDON_JUDAS",
+                sweep_kind=sweep.classification.kind, turn=turn,
+                entry_model="CE", invalidation_price=sweep.sweep_extreme,
+                provenance=["keepssy_fx-0003_1", "keepssy_fx-0006_1"],
+                fvg=mss.fvg, approach_score=sweep.classification.score,
+                account_profile=account_profile,
+                extra_meta={"judas_variant": variant},
+            )
+            if sig:
+                return sig
+        return None
+
+    def detect_s13_ndog(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        prior_day_close: float,
+        new_day_open: float,
+        asian_high: Optional[float] = None,
+        asian_low: Optional[float] = None,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S13 [VIDEO: keepssy_fx-0007_1]:
+        New Day Opening Gap (17:00 NY close -> 18:00 NY reopen).
+        Price taps gap CE in NY, breaks structure in gap direction, leaves FVG -> target Asian H/L.
+        """
+        if len(candles) < 8 or abs(new_day_open - prior_day_close) <= 1e-9:
+            return None
+        gap_ce = (prior_day_close + new_day_open) / 2.0
+        gap_high = max(prior_day_close, new_day_open)
+        gap_low = min(prior_day_close, new_day_open)
+        d = OrderType.BUY if new_day_open > prior_day_close else OrderType.SELL
+        atr = compute_atr(candles, 14)
+
+        # Find tap of gap CE
+        tap_idx: Optional[int] = None
+        for i in range(1, len(candles) - 3):
+            if candles[i].low <= gap_ce <= candles[i].high or (candles[i].low <= gap_high and candles[i].high >= gap_low):
+                tap_idx = i
+                break
+        if tap_idx is None:
+            return None
+
+        mss = detect_mss_with_displacement(
+            symbol, timeframe, candles, after_index=tap_idx, direction=d,
+            fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+        )
+        if not mss:
+            return None
+
+        gap_extreme = min(c.low for c in candles[tap_idx:mss.mss_index + 1]) if d == OrderType.BUY else max(c.high for c in candles[tap_idx:mss.mss_index + 1])
+        target_px = asian_high if (d == OrderType.BUY and asian_high is not None) else (asian_low if (d == OrderType.SELL and asian_low is not None) else None)
+        if target_px is None:
+            return None
+        target_type = "ASIAN_HIGH" if d == OrderType.BUY else "ASIAN_LOW"
+
+        smt_status, smt_src, regime = self._eval_smt(
+            symbol, candles, d, tap_idx,
+            correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+        )
+        turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+        sl = compute_stop_with_buffer(d, gap_extreme, spread_price, atr)
+        draw = DrawOnLiquidity(price=target_px, pool_type=target_type, pool_id=f"{symbol}_NDOG_{target_type}", distance=abs(target_px - mss.ce_price))
+        return self._build_signal(
+            setup_id="S13_NDOG",
+            symbol=symbol, timeframe=timeframe, direction=d,
+            entry_price=mss.ce_price, stop_loss=sl, draw=draw,
+            timestamp=candles[-1].time, context="NDOG",
+            sweep_kind="SWEEP", turn=turn, entry_model="CE",
+            invalidation_price=gap_extreme, provenance=["keepssy_fx-0007_1"],
+            fvg=mss.fvg, gap_ce_aligned=True, account_profile=account_profile,
+            extra_meta={"ndog_ce": gap_ce},
+        )
+
+    def detect_s14_nwog(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        friday_close: float,
+        sunday_open: float,
+        asian_low: Optional[float] = None,
+        asian_high: Optional[float] = None,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S14 [VIDEO: keepssy_fx-0008_1]:
+        New Week Opening Gap (Friday close -> Sunday open). NWOG CE acts as magnet target.
+        """
+        if len(candles) < 8 or abs(sunday_open - friday_close) <= 1e-9:
+            return None
+        nwog_ce = (friday_close + sunday_open) / 2.0
+        atr = compute_atr(candles, 14)
+
+        # Up-gap or down-gap magnet: sweep Asian low (for BUY toward NWOG CE above) or Asian high (for SELL toward NWOG CE below)
+        candidates: List[Tuple[OrderType, Optional[float], str]] = [
+            (OrderType.BUY, asian_low, "ASIAN_LOW"),
+            (OrderType.SELL, asian_high, "ASIAN_HIGH"),
+        ]
+        for d, lvl, lvl_name in candidates:
+            if lvl is None:
+                continue
+            sweep = detect_confirmed_sweep(
+                candles, level_price=lvl, level_type=lvl_name,
+                min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
+                max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
+            )
+            if not sweep:
+                continue
+            mss = detect_mss_with_displacement(
+                symbol, timeframe, candles, after_index=sweep.reclaim_index, direction=d,
+                fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+            )
+            if not mss:
+                continue
+            smt_status, smt_src, regime = self._eval_smt(
+                symbol, candles, d, sweep.pierce_index,
+                correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+            )
+            turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+            sl = compute_stop_with_buffer(d, sweep.sweep_extreme, spread_price, atr)
+            draw = DrawOnLiquidity(price=nwog_ce, pool_type="NWOG_CE", pool_id=f"{symbol}_NWOG_CE", distance=abs(nwog_ce - mss.ce_price))
+            sig = self._build_signal(
+                setup_id="S14_NWOG",
+                symbol=symbol, timeframe=timeframe, direction=d,
+                entry_price=mss.ce_price, stop_loss=sl, draw=draw,
+                timestamp=candles[-1].time, context="NWOG",
+                sweep_kind=sweep.classification.kind, turn=turn,
+                entry_model="CE", invalidation_price=sweep.sweep_extreme,
+                provenance=["keepssy_fx-0008_1"], fvg=mss.fvg,
+                gap_ce_aligned=True, approach_score=sweep.classification.score,
+                account_profile=account_profile, extra_meta={"nwog_ce": nwog_ce},
+            )
+            if sig:
+                return sig
+        return None
+
+    def detect_s15_weekly_profile(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        daily_candles: Sequence[Candle],
+        monday_high: Optional[float],
+        monday_low: Optional[float],
+        pools: Sequence[StopClusterPool] = (),
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+        broker_utc_offset_sec: int = 0,
+    ) -> Optional[SignalCandidate]:
+        """
+        S15 [VIDEO: keepssy_fx-0009_1]:
+        Weekly profile (15M): weekly extreme forms Mon-Wed in P17/P18 bias direction.
+        Bullish week -> Tue/Wed sweeps Monday low -> MSS up -> FVG CE -> BSL.
+        """
+        if len(candles) < 8:
+            return None
+        win_info = self.session_engine.get_active_ict_windows(
+            candles[-1].time, broker_utc_offset_sec=broker_utc_offset_sec
+        )
+        if not win_info.get("is_weekly_profile_window", False):
+            return None
+
+        daily_ctx = compute_daily_bias_and_draw(symbol, daily_candles, current_price=candles[-1].close)
+        if daily_ctx.bias not in ("BULLISH", "BEARISH"):
+            return None
+
+        d = OrderType.BUY if daily_ctx.bias == "BULLISH" else OrderType.SELL
+        lvl = monday_low if d == OrderType.BUY else monday_high
+        if lvl is None:
+            return None
+
+        atr = compute_atr(candles, 14)
+        sweep = detect_confirmed_sweep(
+            candles, level_price=lvl, level_type="MONDAY_EXTREME",
+            min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
+            max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
+        )
+        if not sweep:
+            return None
+        mss = detect_mss_with_displacement(
+            symbol, timeframe, candles, after_index=sweep.reclaim_index, direction=d,
+            fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+        )
+        if not mss:
+            return None
+
+        draw = get_draw_on_liquidity(d, mss.ce_price, pools)
+        if draw is None and daily_ctx.draw_price is not None:
+            draw = DrawOnLiquidity(
+                price=daily_ctx.draw_price,
+                pool_type=daily_ctx.draw_type or "DAILY_DRAW",
+                pool_id=f"{symbol}_WEEKLY_DRAW",
+                distance=abs(daily_ctx.draw_price - mss.ce_price),
+            )
+        smt_status, smt_src, regime = self._eval_smt(
+            symbol, candles, d, sweep.pierce_index,
+            correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+        )
+        turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+        sl = compute_stop_with_buffer(d, sweep.sweep_extreme, spread_price, atr)
+        return self._build_signal(
+            setup_id="S15_WEEKLY_PROFILE",
+            symbol=symbol, timeframe=timeframe, direction=d,
+            entry_price=mss.ce_price, stop_loss=sl, draw=draw,
+            timestamp=candles[-1].time, context="WEEKLY_PROFILE",
+            sweep_kind=sweep.classification.kind, turn=turn,
+            entry_model="CE", invalidation_price=sweep.sweep_extreme,
+            provenance=["keepssy_fx-0009_1"], fvg=mss.fvg,
+            htf_bias=daily_ctx.bias, quarterly_regime=daily_ctx.quarterly_regime,
+            approach_score=sweep.classification.score, account_profile=account_profile,
+        )
+
+    def detect_s16_quarterly_shift(
+        self,
+        symbol: str,
+        daily_candles: Sequence[Candle],
+        pools: Sequence[StopClusterPool] = (),
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S16 [VIDEO: keepssy_fx-0010_1]:
+        Quarterly shift trade on daily chart (SHADOW by default).
+        Detects P18 flip -> enters in flipped direction on OB/FVG retest, blocking counter-trend dip buys.
+        """
+        q_shift = detect_quarterly_shift(symbol, daily_candles)
+        if q_shift.quarterly_regime == "NONE":
+            return None
+        d = OrderType.SELL if q_shift.quarterly_regime == "FLIPPED_BEARISH" else OrderType.BUY
+        htf_bias = "BEARISH" if d == OrderType.SELL else "BULLISH"
+        closed = [c for c in daily_candles if c.complete]
+        if len(closed) < 6:
+            return None
+        atr = compute_atr(closed, 14)
+        blocks = classify_blocks_taxonomy(symbol, Timeframe.D1, closed, direction=d)
+        if not blocks:
+            return None
+        blk = blocks[-1]
+        draw = get_draw_on_liquidity(d, blk.mean_threshold, pools)
+        if draw is None:
+            fallback_tp = q_shift.d60_low if d == OrderType.SELL else q_shift.d60_high
+            if fallback_tp is not None:
+                draw = DrawOnLiquidity(
+                    price=fallback_tp, pool_type="D60_POOL",
+                    pool_id=f"{symbol}_D60_POOL", distance=abs(fallback_tp - blk.mean_threshold),
+                )
+        turn = evaluate_three_point_turn(True, True, "UNKNOWN", "DAILY_QUARTERLY", "UNAVAILABLE")
+        extreme = blk.high if d == OrderType.SELL else blk.low
+        sl = compute_stop_with_buffer(d, extreme, spread_price, atr)
+        return self._build_signal(
+            setup_id="S16_QUARTERLY_SHIFT",
+            symbol=symbol, timeframe=Timeframe.D1, direction=d,
+            entry_price=blk.mean_threshold, stop_loss=sl, draw=draw,
+            timestamp=closed[-1].time, context="QUARTERLY_SHIFT",
+            sweep_kind="SWEEP", turn=turn, entry_model="MT",
+            invalidation_price=extreme, provenance=["keepssy_fx-0010_1"],
+            block_type=blk.block_type, htf_bias=htf_bias,
+            quarterly_regime=q_shift.quarterly_regime,
+            account_profile=account_profile,
+        )
+
+    def detect_s17_block_retest(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        pools: Sequence[StopClusterPool] = (),
+        direction: Optional[OrderType] = None,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S17 [VIDEO: keepssy_fx-0015..0019]:
+        Unified block retest entries for OB+FVG, Breaker, Mitigation, Propulsion, and Rejection blocks.
+        Enforces P15 Mean Threshold entry and P10 "no draw, no trade".
+        """
+        closed = [c for c in candles if c.complete]
+        if len(closed) < 6:
+            return None
+        atr = compute_atr(closed, 14)
+        blocks = classify_blocks_taxonomy(symbol, timeframe, closed, direction=direction)
+        cur = closed[-1]
+
+        for blk in reversed(blocks):
+            if blk.invalidated:
+                continue
+            # Require price tapping the block zone on current/recent bar
+            tapped = cur.low <= blk.high and cur.high >= blk.low
+            if not tapped:
+                continue
+            d = blk.direction
+            draw = get_draw_on_liquidity(d, blk.mean_threshold, pools)
+            if draw is None:
+                self._record_skip("S17_BLOCK_RETEST", symbol, f"P10_NO_DRAW for {blk.block_type}")
+                continue
+            smt_status, smt_src, regime = self._eval_smt(
+                symbol, closed, d, blk.formation_index,
+                correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+            )
+            turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+            extreme = blk.high if d == OrderType.SELL else blk.low
+            sl = compute_stop_with_buffer(d, extreme, spread_price, atr)
+            sig = self._build_signal(
+                setup_id="S17_BLOCK_RETEST",
+                symbol=symbol, timeframe=timeframe, direction=d,
+                entry_price=blk.mean_threshold, stop_loss=sl, draw=draw,
+                timestamp=cur.time, context="BLOCK_RETEST",
+                sweep_kind="SWEEP" if blk.had_prior_liquidity_sweep else "UNDECIDED",
+                turn=turn, entry_model="MT", invalidation_price=extreme,
+                provenance=["keepssy_fx-0015", "keepssy_fx-0016", "keepssy_fx-0017", "keepssy_fx-0018", "keepssy_fx-0019"],
+                block_type=blk.block_type, account_profile=account_profile,
+                extra_meta={"mt_basis": blk.mt_basis, "block_id": blk.id},
+            )
+            if sig:
+                return sig
+        return None
+
+    def detect_s18_post_news_eql_sweep(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        pools: Sequence[StopClusterPool],
+        news_blackout_active: bool = False,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+        broker_utc_offset_sec: int = 0,
+    ) -> Optional[SignalCandidate]:
+        """
+        S18 [VIDEO: keepssy_fx-0002_1]:
+        Post-news EQL/EQH sweep inside NY Killzone (07:00-10:00 NY).
+        Enters at OB Mean Threshold (50% of body) after spike candle closes and MSS confirms.
+        News blackout guard: NEVER triggers while `news_blackout_active=True`.
+        """
+        if news_blackout_active:
+            self._record_skip("S18_POST_NEWS_EQL_SWEEP", symbol, "NEWS_BLACKOUT_ACTIVE")
+            return None
+        if len(candles) < 8:
+            return None
+        win_info = self.session_engine.get_active_ict_windows(
+            candles[-1].time, broker_utc_offset_sec=broker_utc_offset_sec
+        )
+        if not win_info.get("is_ny_killzone", False):
+            return None
+        atr = compute_atr(candles, 14)
+
+        for p in pools:
+            if p.level_type not in ("EQL", "EQH"):
+                continue
+            d = OrderType.BUY if p.level_type == "EQL" else OrderType.SELL
+            sweep = detect_confirmed_sweep(
+                candles, level_price=p.price, level_type=p.level_type,
+                min_pierce_atr=float(self.cfg.get("min_pierce_atr", 0.05)),
+                max_bars_to_reclaim=int(self.cfg.get("max_bars_to_reclaim", 3)),
+            )
+            if not sweep:
+                continue
+            mss = detect_mss_with_displacement(
+                symbol, timeframe, candles, after_index=sweep.reclaim_index, direction=d,
+                fvg_min_atr=float(self.cfg.get("fvg_min_atr", 0.15)), pip_size=pip_size,
+            )
+            if not mss:
+                continue
+            # Entry = OB Mean Threshold (50% of body) of the last opposing candle before displacement
+            ob_c = candles[max(0, mss.mss_index - 1)]
+            entry_mt = compute_mean_threshold(ob_c.high, ob_c.low, ob_c.open, ob_c.close, basis="body")
+            draw = get_draw_on_liquidity(d, entry_mt, pools)
+            smt_status, smt_src, regime = self._eval_smt(
+                symbol, candles, d, sweep.pierce_index,
+                correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+            )
+            turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+            sl = compute_stop_with_buffer(d, sweep.sweep_extreme, spread_price, atr)
+            sig = self._build_signal(
+                setup_id="S18_POST_NEWS_EQL_SWEEP",
+                symbol=symbol, timeframe=timeframe, direction=d,
+                entry_price=entry_mt, stop_loss=sl, draw=draw,
+                timestamp=candles[-1].time, context="NY_KILLZONE",
+                sweep_kind=sweep.classification.kind, turn=turn,
+                entry_model="MT", invalidation_price=sweep.sweep_extreme,
+                provenance=["keepssy_fx-0002_1"], block_type="OB",
+                fvg=mss.fvg, approach_score=sweep.classification.score,
+                account_profile=account_profile,
+            )
+            if sig:
+                return sig
+        return None
+
+    def detect_s19_stacked_breaker_fvg_ce(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        pools: Sequence[StopClusterPool],
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S19 [VIDEO: keepssy_fx-0011_1]:
+        Stacked Breaker + FVG CE overlap entry (extends S7).
+        """
+        closed = [c for c in candles if c.complete]
+        if len(closed) < 8:
+            return None
+        atr = compute_atr(closed, 14)
+        blocks = [b for b in classify_blocks_taxonomy(symbol, timeframe, closed) if b.block_type == "BREAKER_BLOCK"]
+        fvgs = detect_fvgs_with_ce(symbol, timeframe, closed, min_atr_mult=float(self.cfg.get("fvg_min_atr", 0.15)))
+
+        for brk in reversed(blocks):
+            for fvg in reversed(fvgs):
+                if fvg.direction != brk.direction:
+                    continue
+                if brk.low <= fvg.midpoint <= brk.high:
+                    d = brk.direction
+                    draw = get_draw_on_liquidity(d, fvg.midpoint, pools)
+                    smt_status, smt_src, regime = self._eval_smt(
+                        symbol, closed, d, brk.formation_index,
+                        correlated_symbol, correlated_candles, inverse_pair=inverse_pair,
+                    )
+                    turn = evaluate_three_point_turn(True, True, smt_status, smt_src, regime)
+                    extreme = brk.high if d == OrderType.SELL else brk.low
+                    sl = compute_stop_with_buffer(d, extreme, spread_price, atr)
+                    sig = self._build_signal(
+                        setup_id="S19_STACKED_BREAKER_FVG_CE",
+                        symbol=symbol, timeframe=timeframe, direction=d,
+                        entry_price=fvg.midpoint, stop_loss=sl, draw=draw,
+                        timestamp=closed[-1].time, context="BLOCK_RETEST",
+                        sweep_kind="SWEEP", turn=turn, entry_model="BREAKER_OVERLAP",
+                        invalidation_price=extreme, provenance=["keepssy_fx-0011_1"],
+                        fvg=fvg, has_overlap=True, block_type="BREAKER_BLOCK",
+                        account_profile=account_profile,
+                    )
+                    if sig:
+                        return sig
+        return None
+
+    def detect_s20_ote_eqh_eql(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        pools: Sequence[StopClusterPool],
+        sweep_event_id: Optional[str] = None,
+        is_reentry_after_sweep_stop: bool = False,
+        correlated_symbol: Optional[str] = None,
+        correlated_candles: Optional[Sequence[Candle]] = None,
+        inverse_pair: bool = True,
+        spread_price: float = 0.0,
+        pip_size: float = 0.01,
+        account_profile: str = "DEMO",
+    ) -> Optional[SignalCandidate]:
+        """
+        S20 [VIDEO: keepssy_fx-0005_1, keepssy_fx-0014]:
+        OTE 70.5% inside FVG targeting EQH/EQL (BSL/SSL), with max 1 re-entry per sweep event.
+        """
+        if is_reentry_after_sweep_stop and sweep_event_id:
+            max_re = int(self.cfg.get("max_reentries_per_sweep", 1))
+            used = self._sweep_reentry_counts.get(sweep_event_id, 0)
+            if used >= max_re:
+                self._record_skip("S20_OTE_EQH_EQL", symbol, f"REENTRY_CAP_REACHED ({used}/{max_re})")
+                return None
+
+        sig = self.detect_s8_ote(
+            symbol=symbol, timeframe=timeframe, candles=candles, pools=pools,
+            correlated_symbol=correlated_symbol, correlated_candles=correlated_candles,
+            inverse_pair=inverse_pair, spread_price=spread_price, pip_size=pip_size,
+            account_profile=account_profile,
+        )
+        if sig is None:
+            return None
+
+        if is_reentry_after_sweep_stop and sweep_event_id:
+            self._sweep_reentry_counts[sweep_event_id] = self._sweep_reentry_counts.get(sweep_event_id, 0) + 1
+
+        sig.setup_id = "S20_OTE_EQH_EQL"
+        sig.provenance = ["keepssy_fx-0005_1", "keepssy_fx-0014"]
+        sig.metadata["is_reentry_after_sweep_stop"] = is_reentry_after_sweep_stop
+        return sig
+
+    def detect_s21_kestrel_breakout(
+        self,
+        symbol: str,
+        timeframe: Timeframe,
+        candles: Sequence[Candle],
+        spread_price: float = 0.0,
+        kestrel_config: Optional[Dict[str, Any]] = None,
+    ) -> Optional[SignalCandidate]:
+        """
+        S21 [VIDEO: quant_launch-0001]:
+        Delegates to KestrelBreakoutStrategy (SHADOW only by default; never 2% risk).
+        """
+        from src.strategies.kestrel_breakout import KestrelBreakoutStrategy
+
+        scfg = self._setup_cfg("S21_KESTREL_BREAKOUT")
+        if not scfg.get("enabled", True):
+            return None
+        merged_k = {"execution_mode": scfg.get("execution_mode", "SHADOW"), **(kestrel_config or {})}
+        res = KestrelBreakoutStrategy(merged_k).evaluate(symbol, candles, timeframe=timeframe, spread=spread_price)
+        return res.signal
