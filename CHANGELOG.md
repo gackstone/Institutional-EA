@@ -2,6 +2,23 @@
 
 All notable changes to the Institutional Multi-Timeframe Algorithmic Trading Bot (`Institutional EA`) are documented in this file.
 
+## [3.17.0] - 2026-11-28 (Video-Derived Updates — Part 2: P12–P19 & S11–S21)
+
+### Added & Extended - Video-Derived SMC/ICT Primitives, Setups, Scoreboard & Kestrel Research Module
+- **Audit (`docs/VIDEO_SKILLS_PART2_AUDIT.md`)**: Mapped 20 Part 2 clips (`keepssy_fx-0001_1`..`0019`, `quant_launch-0001`) onto existing Part 1 (`P1–P11`, `S1–S10`) and `src/smc/ict_intelligence.py`.
+- **NY `zoneinfo` Time Windows & Key Levels (`config/sessions.json`, `src/core/sessions.py`, `src/smc/session_liquidity.py`)**: Added CBDR (`14:00–20:00` NY), Asian Range (`20:00–00:00` NY), London Killzone (`02:00–05:00` NY), Daily Rollover Gap (`17:00–18:00` NY), Week Open Gap (Fri close → Sun open), Weekly Profile Window (Mon–Wed NY), and 60-day High/Low key levels.
+- **Primitives `P12–P19` (`src/smc/video_primitives.py`, `src/learning/setup_scoreboard.py`)**:
+  - `P12` Time-of-day quality (`PRIME` vs `OFF_HOURS`, 1-grade downgrade, never a veto).
+  - `P13` `-2.0` Fib extension target aligned with untapped BSL/SSL within `0.25 * ATR`.
+  - `P14` Strict Order-Block validity requiring both displacement AND FVG.
+  - `P15` Configurable Mean Threshold (`50%` of body vs block range per block type).
+  - `P16` Mutually exclusive Block Taxonomy (`OB`, `BREAKER_BLOCK`, `MITIGATION_BLOCK`, `PROPULSION_BLOCK`, `REJECTION_BLOCK`).
+  - `P17` HTF Daily Bias & Draw on Liquidity (`htf_align` trap guard).
+  - `P18` Quarterly Shift (`60D` sweep + daily MSS -> `FLIPPED_BEARISH`/`FLIPPED_BULLISH`).
+  - `P19` Per-setup & per-direction `SetupExpectancyScoreboard` with cost-adjusted expectancy and logged auto-demotion/recovery to `SHADOW` after `min_sample=30`.
+- **Named Setups `S11–S21` (`src/smc/video_setups.py`, `src/strategies/kestrel_breakout.py`)**: Added `S11_CBDR_SD_REVERSAL` (shared `RangeProjectionModel`), `S12_LONDON_JUDAS_TIMED`, `S13_NDOG`, `S14_NWOG`, `S15_WEEKLY_PROFILE`, `S16_QUARTERLY_SHIFT` (`SHADOW` default), `S17_BLOCK_RETEST`, `S18_POST_NEWS_EQL_SWEEP` (news-blackout guarded), `S19_STACKED_BREAKER_FVG_CE`, `S20_OTE_EQH_EQL` (1 re-entry per sweep), and `S21_KESTREL_BREAKOUT` (`SHADOW` only, enforces existing risk caps — never 2%).
+- **Knowledge, Config, Notifications & Companion**: Added `knowledge/exports/video_skills_part2_2026-11.json`, merged into `knowledge/forex_kb.json` with 5 failure modes, extended `TradeSetupEvent` (`block_type`, `time_quality`, `target_type`), and displayed `expectancy_r` on Companion `SignalsGridScreen`.
+
 ## [3.16.0] - 2026-11-27 (Companion & Android Read-Only `v1.3.7`, Sync Schema `v1.1.0`)
 
 ### Fixed & Added - Windows Companion → Android Read-Only Cloud Sync Audit & Complete Remediation (E1–E10)

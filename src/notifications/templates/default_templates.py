@@ -288,12 +288,17 @@ class TemplateRenderer:
             parts = [esc(e.setup_id)]
             if getattr(e, "context", ""):
                 parts.append(esc(e.context))
+            if getattr(e, "block_type", ""):
+                parts.append(esc(e.block_type))
+            if getattr(e, "time_quality", ""):
+                parts.append(esc(e.time_quality))
             if getattr(e, "three_point_grade", ""):
                 parts.append(f"Grade {esc(e.three_point_grade)}")
             if getattr(e, "entry_model", ""):
                 parts.append(esc(e.entry_model))
-            if getattr(e, "draw_on_liquidity", ""):
-                parts.append(f"Draw {esc(e.draw_on_liquidity)}")
+            target_label = getattr(e, "target_type", "") or getattr(e, "draw_on_liquidity", "")
+            if target_label:
+                parts.append(f"Target {esc(target_label)}")
             lines.append(f"<b>Model:</b> {' · '.join(parts)}")
         if getattr(e, "htf_bias", None):
             lines.append(f"<b>Bias:</b> {esc(e.htf_bias)}")

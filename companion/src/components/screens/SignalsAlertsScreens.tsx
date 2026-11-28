@@ -228,6 +228,7 @@ export const SignalsGridScreen: React.FC<{
                           <div className="font-mono text-[11px] font-semibold text-iea-textPrimary">
                             {s.setup_label || (s as any).setup_id}
                             {(s as any).three_point_grade ? ` · Grade ${(s as any).three_point_grade}` : ""}
+                            {typeof (s as any).expectancy_r === "number" ? ` · Exp ${(s as any).expectancy_r >= 0 ? "+" : ""}${((s as any).expectancy_r as number).toFixed(3)}R` : ""}
                             {s.score > 0 ? ` · Score ${s.score.toFixed(0)}` : ""}
                           </div>
                           {s.rejection_reason ? <div>{s.rejection_reason}</div> : null}
