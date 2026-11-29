@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any, Callable
 
 from src.adapters.broker_interface import BrokerAdapter, TradeRequest, OrderResult
-from src.core.contracts import AccountInfo, Position, Candle, OrderType, SymbolInfo
+from src.core.contracts import AccountInfo, Position, PendingOrder, Candle, OrderType, SymbolInfo
 
 
 class SimBroker(BrokerAdapter):
@@ -41,6 +41,7 @@ class SimBroker(BrokerAdapter):
         self._connected: bool = True
         self._ticket_counter: int = 500000
         self._positions: Dict[int, Position] = {}
+        self._pending_orders: Dict[int, PendingOrder] = {}
         self._symbol_infos: Dict[str, SymbolInfo] = {}
         self._current_prices: Dict[str, Dict[str, float]] = {}  # {symbol: {"bid": X, "ask": Y, "time": T}}
         self._trade_history: List[Dict[str, Any]] = []
@@ -96,6 +97,12 @@ class SimBroker(BrokerAdapter):
         if symbol:
             return [p for p in all_pos if p.symbol == symbol]
         return all_pos
+
+    def get_pending_orders(self, symbol: Optional[str] = None) -> List[PendingOrder]:
+        all_ord = list(self._pending_orders.values())
+        if symbol:
+            return [o for o in all_ord if o.symbol == symbol]
+        return all_ord
 
     def get_rates(self, symbol: str, timeframe: str, count: int) -> List[Candle]:
         # SimBroker operates against historical feeds supplied by MarketDataEngine
@@ -185,14 +192,20 @@ class SimBroker(BrokerAdapter):
         )
 
     def modify_order(self, ticket: int, sl: float, tp: float) -> OrderResult:
-        if ticket not in self._positions:
-            return OrderResult(success=False, error_message=f"Ticket {ticket} not found", retcode=10013)
-        pos = self._positions[ticket]
-        pos.stop_loss = sl
-        pos.take_profit = tp
-        return OrderResult(success=True, ticket=ticket, retcode=10009)
+        if ticket in self._positions:
+            pos = self._positions[ticket]
+            pos.stop_loss = sl
+            pos.take_profit = tp
+            return OrderResult(success=True, ticket=ticket, retcode=10009)
+        if ticket in self._pending_orders:
+            ord_obj = self._pending_orders[ticket]
+            ord_obj.stop_loss = sl
+            ord_obj.take_profit = tp
+            return OrderResult(success=True, ticket=ticket, retcode=10009)
+        return OrderResult(success=False, error_message=f"Ticket {ticket} not found", retcode=10013)
 
     def cancel_order(self, ticket: int) -> OrderResult:
+        self._pending_orders.pop(ticket, None)
         return OrderResult(success=True, ticket=ticket, retcode=10009)
 
     def close_position(self, ticket: int, volume: Optional[float] = None) -> OrderResult:

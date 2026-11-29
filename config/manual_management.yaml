@@ -1,6 +1,6 @@
 # ==============================================================================
-# INSTITUTIONAL_EA MANUAL TRADE MANAGEMENT & ADOPTION CONFIGURATION
-# Tags: [SAFETY], [VIDEO/KNOWLEDGE], [ASSUMPTION]
+# INSTITUTIONAL_EA MANUAL TRADE GUARDIAN CONFIGURATION (MT5-OO1 Addendum v3)
+# Tags: [SAFETY], [VIDEO/KNOWLEDGE], [ASSUMPTION], [MT5-OO1 Addendum v3]
 # ==============================================================================
 
 # Master Enable Flag:
@@ -8,24 +8,58 @@
 # to authorize automated management of manually executed MT5 positions.
 enabled: true
 
-# Operating Mode:
-# - OBSERVE: (Default) Read-only. Analyses positions, calculates structure SL/TP, logs/alerts. Zero orders.
-# - PROTECT: Adopts naked positions (missing SL/TP), sets structure SL & R:R TP, moves SL to Break-Even at +1.0R.
-# - ASSIST:  PROTECT + trails stops behind swing pivots/ATR at +1.5R + alerts on momentum exhaustion.
-# - FULL:    ASSIST + strictly controlled continuation scale-ins (winners only at BE) + strategy-based exits.
-mode: "ASSIST"
+# Staged Rollout Guardian Mode (Addendum 2E-v3):
+# - OFF: Engine dormant.
+# - ALERT_ONLY: (Default) Read-only. Evaluates positions, calculates plans, alerts. Zero broker writes.
+# - SL_ONLY: Sets only missing SL; leaves TP to user discretion; trails stops.
+# - FULL: Sets missing SL and TP, trails stops, manages execution.
+guardian_mode: "ALERT_ONLY"
+
+# Legacy Mode Mapping (backward compatibility):
+mode: "ALERT_ONLY"
 
 # [SAFETY] Real Account Protection Barrier:
-# Even if mode is PROTECT, ASSIST, or FULL, the engine will FORCE mode to OBSERVE on any
+# Even if mode is SL_ONLY or FULL, the engine will FORCE mode to ALERT_ONLY on any
 # REAL account unless this flag is explicitly set to true.
 allow_real_account_management: true
 
 # Detection & Polling cadence in seconds [ASSUMPTION]
 poll_interval_seconds: 2.0
 
+# Dynamic Grace Window (Addendum 2B-v3):
+# Quiet period in seconds before guardian acts; restarted on user modifications
+manual_grace_seconds: 90.0
+
+# External EAs to adopt (all other external magics are ALERT_ONLY by default) [Addendum 2A-v3]
+guardian_adopt_magics: []
+
+# Working Structure Timeframe & Noise Floor [Addendum 2C-v3]:
+manual_structure_tf: "M15"           # Anchor timeframe for swing structure + ATR
+manual_min_sl_atr: 0.5               # Minimum SL distance in ATR units (noise floor)
+manual_min_sl_spread_mult: 4.0       # Minimum SL distance in spread multiples (noise floor)
+manual_sl_atr_mult: 1.5              # Fallback ATR stop multiplier
+manual_min_rr: 1.5                   # Minimum reward-to-risk ratio (after spread)
+max_risk_pct: 2.0                    # Hard cap per trade monetary risk percent (max 2.0%)
+
+# Policy for Oversized Trades [Addendum 2C-v3.3]:
+# ALERT (default) | REDUCE_VOLUME | PLACE_AT_NOISE_FLOOR
+manual_oversize_policy: "ALERT"
+
+# Adverse / Underwater Position Policy [Addendum 2C-v3.5]:
+manual_underwater_timeout_minutes: 10.0
+# PROTECT_AT_NOISE_FLOOR (default) | CLOSE | LEAVE
+manual_underwater_policy: "PROTECT_AT_NOISE_FLOOR"
+
+# Pending Orders & Direction Lock Harmony [Addendum 2C-v3.6, 2D-v3]:
+manual_pending_policy: "SET_AT_PLACEMENT"   # SET_AT_PLACEMENT | SET_AT_FILL
+manual_close_if_unfavorable: false          # Never auto-close unfavorable manual trade by default
+manual_conflict_policy: "ALERT"             # ALERT on directional conflict; never block manual entry
+
+# Excluded Tickets and Symbols (/ignore command or static config) [Addendum 2B-v3.2]:
+ignored_tickets: []
+ignored_symbols: []
+
 # [SAFETY] User Manual Override Lockout:
-# If the user manually changes SL, TP, or volume in MT5, the bot locks itself out from
-# modifying that specific ticket for this duration (in minutes).
 user_override_lockout_minutes: 30
 
 # Allowed symbols for manual management (empty list = allow all symbols in Market Watch)

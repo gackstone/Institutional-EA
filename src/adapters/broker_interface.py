@@ -65,6 +65,10 @@ class BrokerAdapter(ABC):
         """Fetches active open positions, optionally filtered by symbol."""
         pass
 
+    def get_pending_orders(self, symbol: Optional[str] = None) -> List[Any]:
+        """Fetches active pending orders, optionally filtered by symbol."""
+        return []
+
     @abstractmethod
     def get_rates(self, symbol: str, timeframe: str, count: int) -> List[Candle]:
         """Fetches historical OHLCV candle bars."""

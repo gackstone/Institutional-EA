@@ -634,6 +634,7 @@ class Position:
     broker_identity: str = ""
     denomination_factor: float = 1.0
     reserved_portfolio_risk: float = 0.0
+    reason: Optional[int] = None
 
     @property
     def actual_broker_symbol(self) -> str:
@@ -715,6 +716,25 @@ class Position:
         if self.profit_mode == ProfitManagementMode.PROFIT_RUNNING:
             return "HOLD"
         return "SCALP"
+
+
+@dataclass
+class PendingOrder:
+    ticket: int
+    symbol: str
+    order_type: OrderType
+    volume: float
+    open_price: float
+    stop_loss: float = 0.0
+    take_profit: float = 0.0
+    current_price: float = 0.0
+    magic: int = 0
+    comment: str = ""
+    position_id: int = 0
+    time_setup: Optional[datetime] = None
+    reason: Optional[int] = None
+
+
 class DecisionOutcomeType(str, Enum):
     TRADE_SENT = "TRADE SENT"
     TRADE_SKIPPED = "TRADE SKIPPED"

@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Dict, List, Optional, Any
 
 from src.adapters.broker_interface import BrokerAdapter, TradeRequest, OrderResult
-from src.core.contracts import AccountInfo, Position, Candle, OrderType
+from src.core.contracts import AccountInfo, Position, PendingOrder, Candle, OrderType
 from src.execution.bridge_client import BridgeClient
 
 
@@ -127,6 +127,72 @@ class LiveMT5Broker(BrokerAdapter):
                     )
                 )
             return positions
+        return []
+
+    def get_pending_orders(self, symbol: Optional[str] = None) -> List[PendingOrder]:
+        if self.bridge is not None:
+            try:
+                res = self.bridge.send_request({"action": "ORDERS"})
+                if not isinstance(res, dict) or res.get("status") != "SUCCESS":
+                    return []
+                orders: List[PendingOrder] = []
+                for item in res.get("data", []):
+                    try:
+                        ot_str = str(item.get("type", "BUY_LIMIT")).upper()
+                        ot = OrderType(ot_str) if ot_str in OrderType._value2member_map_ else OrderType.BUY_LIMIT
+                        sym = str(item.get("symbol", ""))
+                        if symbol and sym != symbol:
+                            continue
+                        orders.append(
+                            PendingOrder(
+                                ticket=int(item.get("ticket", 0)),
+                                symbol=sym,
+                                order_type=ot,
+                                volume=float(item.get("volume", 0.0)),
+                                open_price=float(item.get("price", 0.0)),
+                                stop_loss=float(item.get("sl", 0.0)),
+                                take_profit=float(item.get("tp", 0.0)),
+                                current_price=float(item.get("price", 0.0)),
+                                magic=int(item.get("magic", 0)),
+                                comment=str(item.get("comment", "")),
+                            )
+                        )
+                    except Exception:
+                        continue
+                return orders
+            except Exception:
+                return []
+        if self._ensure_direct_mt5():
+            import MetaTrader5 as mt5
+            raw_orders = mt5.orders_get(symbol=symbol) if symbol else mt5.orders_get()
+            if not raw_orders:
+                return []
+            type_map = {
+                getattr(mt5, "ORDER_TYPE_BUY_LIMIT", 2): OrderType.BUY_LIMIT,
+                getattr(mt5, "ORDER_TYPE_SELL_LIMIT", 3): OrderType.SELL_LIMIT,
+                getattr(mt5, "ORDER_TYPE_BUY_STOP", 4): OrderType.BUY_STOP,
+                getattr(mt5, "ORDER_TYPE_SELL_STOP", 5): OrderType.SELL_STOP,
+            }
+            orders = []
+            for o in raw_orders:
+                ot = type_map.get(int(o.type), OrderType.BUY_LIMIT)
+                orders.append(
+                    PendingOrder(
+                        ticket=int(o.ticket),
+                        symbol=str(o.symbol),
+                        order_type=ot,
+                        volume=float(o.volume_current),
+                        open_price=float(o.price_open),
+                        stop_loss=float(o.sl),
+                        take_profit=float(o.tp),
+                        current_price=float(getattr(o, "price_current", o.price_open)),
+                        magic=int(o.magic),
+                        comment=str(o.comment),
+                        position_id=int(getattr(o, "position_id", 0) or 0),
+                        reason=getattr(o, "reason", None),
+                    )
+                )
+            return orders
         return []
 
     def get_rates(self, symbol: str, timeframe: str, count: int) -> List[Candle]:
@@ -305,16 +371,28 @@ class LiveMT5Broker(BrokerAdapter):
         if self._ensure_direct_mt5():
             import MetaTrader5 as mt5
             positions = mt5.positions_get(ticket=ticket)
-            if not positions:
-                return OrderResult(success=False, ticket=ticket, error_message=f"Position {ticket} not found.")
-            pos = positions[0]
-            req_dict = {
-                "action": mt5.TRADE_ACTION_SLTP,
-                "position": int(ticket),
-                "symbol": pos.symbol,
-                "sl": float(sl),
-                "tp": float(tp),
-            }
+            if positions:
+                pos = positions[0]
+                req_dict = {
+                    "action": mt5.TRADE_ACTION_SLTP,
+                    "position": int(ticket),
+                    "symbol": pos.symbol,
+                    "sl": float(sl),
+                    "tp": float(tp),
+                }
+            else:
+                orders = mt5.orders_get(ticket=ticket)
+                if not orders:
+                    return OrderResult(success=False, ticket=ticket, error_message=f"Position or order {ticket} not found.")
+                ord_obj = orders[0]
+                req_dict = {
+                    "action": mt5.TRADE_ACTION_MODIFY,
+                    "order": int(ticket),
+                    "symbol": ord_obj.symbol,
+                    "price": float(ord_obj.price_open),
+                    "sl": float(sl),
+                    "tp": float(tp),
+                }
             result = mt5.order_send(req_dict)
             if result is None:
                 err = mt5.last_error()

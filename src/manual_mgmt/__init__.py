@@ -5,6 +5,8 @@ Tags: [SAFETY], [VIDEO/KNOWLEDGE], [ASSUMPTION]
 
 from src.manual_mgmt.contracts import (
     PositionClass,
+    Ownership,
+    GuardianMode,
     ManagementMode,
     ManualMgmtConfig,
     ManualPositionRecord,
@@ -19,6 +21,8 @@ from src.manual_mgmt.detector import ManualPositionDetector
 
 __all__ = [
     "PositionClass",
+    "Ownership",
+    "GuardianMode",
     "ManagementMode",
     "ManualMgmtConfig",
     "ManualPositionRecord",

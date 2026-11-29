@@ -257,8 +257,8 @@ class TradingBotOrchestrator:
                     bot_magic=self.config.magic_number
                 )
                 logging.getLogger("Orchestrator").info(
-                    f"[MANUAL_MGMT] Initialized in mode={mm_config.mode.value} "
-                    f"(allow_real={mm_config.allow_real_account_management})"
+                    f"[MANUAL_MGMT] Initialized in guardian_mode={mm_config.guardian_mode.value} "
+                    f"(legacy_mode={mm_config.mode.value}, allow_real={mm_config.allow_real_account_management})"
                 )
         except Exception as mm_err:
             logging.getLogger("Orchestrator").debug(f"Manual position management not initialized: {mm_err}")
@@ -508,6 +508,8 @@ class TradingBotOrchestrator:
         self.continuous_scalper.transition_state(symbol, ScalpingLifecycleState.RISK_VALIDATION)
         symbol_info = self.market_data.get_symbol_info(symbol)
         active_positions = self.order_manager.get_active_positions()
+        # Include manual & external EA positions in aggregate exposure and risk caps [Addendum v3 2D-v3]
+        all_account_positions = self.order_manager.get_all_account_positions()
 
         # Opportunity-driven execution: Arbitrary position-count limits disabled
         is_scalp_exec = getattr(candidate, "profit_mode", ProfitManagementMode.QUICK_SCALP) == ProfitManagementMode.QUICK_SCALP
@@ -546,7 +548,7 @@ class TradingBotOrchestrator:
             candidate=candidate,
             account=self.account_info,
             symbol_info=symbol_info,
-            active_positions=active_positions,
+            active_positions=all_account_positions,
             recent_candles=ltf_candles_for_gate
         )
 
@@ -1875,6 +1877,20 @@ class TradingBotOrchestrator:
                                 self.alerts.notifier.notify(f"🛡️ <b>Manual Trade Management</b>\n{msg}", category="TRADE")
                             except Exception:
                                 pass
+
+            # Dispatch guardian alerts (ALERT_ONLY, OVERSIZED, UNDERWATER, CONFLICT, OTHER_EA) [2E-v3]
+            if (
+                getattr(self.manual_mgmt_detector.config, "notify_telegram", True)
+                and hasattr(self, "alerts") and self.alerts
+                and hasattr(self.alerts, "notifier") and self.alerts.notifier
+            ):
+                for alert_item in report.get("alerts", []):
+                    alert_msg = str(alert_item.get("message", ""))
+                    if alert_msg:
+                        try:
+                            self.alerts.notifier.notify(alert_msg, category="TRADE")
+                        except Exception:
+                            pass
 
             return report
         except Exception as mm_err:

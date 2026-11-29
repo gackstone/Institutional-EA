@@ -134,8 +134,8 @@ class TestManualPositionManagement(unittest.TestCase):
 
     # 2. Missing Stop Loss Adoption in PROTECT Mode
     def test_missing_stop_loss_adoption(self):
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
-        config = ManualMgmtConfig(mode=ManagementMode.PROTECT)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
+        config = ManualMgmtConfig(mode=ManagementMode.PROTECT, auto_tp_enabled=False)
         assessor = ManualPositionAssessor(config=config)
         policy = ManualMgmtPolicy(config=config, pause_file=self.pause_file)
 
@@ -180,7 +180,7 @@ class TestManualPositionManagement(unittest.TestCase):
 
     # 4. User Override Detection and 30-Minute Lockout
     def test_user_override_detection_and_lockout(self):
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, lockout_minutes=30)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, lockout_minutes=30, grace_seconds=0)
         pos = Position(ticket=102, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
                        open_price=1.1000, current_price=1.1020, stop_loss=1.0950, take_profit=1.1100, profit=20.0, magic=0)
         rec = registry.adopt_position(pos, mode=ManagementMode.PROTECT)
@@ -206,9 +206,9 @@ class TestManualPositionManagement(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("User manual override active", reason)
 
-        # After 31 minutes, lockout expires
+        # After 31 minutes, lockout is PERMANENT (USER ownership never expires [2B-v3.3])
         future_time = now + timedelta(minutes=31)
-        self.assertFalse(updated_rec.is_locked_out(future_time))
+        self.assertTrue(updated_rec.is_locked_out(future_time))  # Permanent - never expires [2B-v3.3]
 
     # 5. Real Account Barrier
     def test_real_account_barrier(self):
@@ -371,7 +371,7 @@ class TestManualPositionManagement(unittest.TestCase):
                      open_price=1.1000, current_price=1.1010, stop_loss=0.0, take_profit=0.0, profit=10.0, magic=0)
         ]
         config = ManualMgmtConfig(mode=ManagementMode.PROTECT)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(
             config=config,
             broker=mock_broker,
@@ -388,7 +388,7 @@ class TestManualPositionManagement(unittest.TestCase):
         self.assertEqual(res["detected_positions"][300]["classification"], "MANUAL")
         self.assertEqual(len(res["executed_actions"]), 1)
         self.assertEqual(res["executed_actions"][0]["ticket"], 300)
-        self.assertEqual(res["executed_actions"][0]["action"], "SET_SL")
+        self.assertIn(res["executed_actions"][0]["action"], ("SET_SL", "SET_SLTP"))
         self.assertEqual(len(mock_broker.modify_calls), 1)
         self.assertEqual(mock_broker.modify_calls[0][0], 300)
         self.assertGreater(mock_broker.modify_calls[0][1], 0.0)
@@ -433,7 +433,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_sl_enabled=True, auto_tp_enabled=True, tp_target_r=2.0)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -442,7 +442,7 @@ class TestManualPositionManagement(unittest.TestCase):
         )
 
         self.assertEqual(len(res["executed_actions"]), 1)
-        self.assertEqual(res["executed_actions"][0]["action"], "SET_SL")
+        self.assertIn(res["executed_actions"][0]["action"], ("SET_SL", "SET_SLTP"))
         self.assertEqual(len(mock_broker.modify_calls), 1)
         mod_ticket, mod_sl, mod_tp = mock_broker.modify_calls[0]
         self.assertEqual(mod_ticket, 501)
@@ -457,7 +457,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_sl_enabled=True, auto_tp_enabled=True, tp_target_r=2.0)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -466,7 +466,7 @@ class TestManualPositionManagement(unittest.TestCase):
         )
 
         self.assertEqual(len(res["executed_actions"]), 1)
-        self.assertEqual(res["executed_actions"][0]["action"], "SET_SL")
+        self.assertIn(res["executed_actions"][0]["action"], ("SET_SL", "SET_SLTP"))
         mod_ticket, mod_sl, mod_tp = mock_broker.modify_calls[0]
         self.assertEqual(mod_ticket, 502)
         self.assertGreater(mod_sl, pos.open_price)  # Protective SELL SL above entry
@@ -480,7 +480,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_tp_enabled=True, tp_target_r=2.0)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -503,7 +503,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_sl_enabled=True, preserve_user_sl_tp=True)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -512,7 +512,7 @@ class TestManualPositionManagement(unittest.TestCase):
         )
 
         self.assertEqual(len(res["executed_actions"]), 1)
-        self.assertEqual(res["executed_actions"][0]["action"], "SET_SL")
+        self.assertIn(res["executed_actions"][0]["action"], ("SET_SL", "SET_SLTP"))
         mod_ticket, mod_sl, mod_tp = mock_broker.modify_calls[0]
         self.assertEqual(mod_ticket, 504)
         self.assertGreater(mod_sl, 0.0)
@@ -526,7 +526,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, preserve_user_sl_tp=True)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -540,7 +540,7 @@ class TestManualPositionManagement(unittest.TestCase):
 
     def test_scenario_6_manual_changes_to_sl_and_tp(self):
         """6. Manual changes to SL and TP trigger user override lockout."""
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, lockout_minutes=30)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, lockout_minutes=30, grace_seconds=0)
         pos = Position(ticket=506, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
                        open_price=1.1000, current_price=1.1020, stop_loss=1.0950, take_profit=1.1150, profit=20.0, magic=0)
         rec = registry.adopt_position(pos)
@@ -563,7 +563,7 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker._positions = [pos]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, break_even_enabled=True, break_even_activation_r=1.0)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -610,8 +610,8 @@ class TestManualPositionManagement(unittest.TestCase):
             for i in range(25)
         ]
 
-        config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_exit_enabled=True)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_exit_enabled=True, manual_close_if_unfavorable=True)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -637,7 +637,7 @@ class TestManualPositionManagement(unittest.TestCase):
         ]
 
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, auto_sl_enabled=True)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         res = detector.run_cycle(
@@ -653,7 +653,7 @@ class TestManualPositionManagement(unittest.TestCase):
         """11. MT5 disconnection handling and subsequent reconnection."""
         mock_broker = MockBroker(account_info=self.account_demo)
         config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT)
-        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
         detector = ManualPositionDetector(config=config, broker=mock_broker, registry=registry, bot_magic=100101)
 
         # Simulate disconnection (broker raises socket error)

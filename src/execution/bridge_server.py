@@ -196,7 +196,9 @@ class PersistentBridgeServer:
                     disable_handler=self._disable_trading_action,
                     feed_manager=self.feed_manager,
                     reset_handler=self._reset_state_action,
-                    close_ticket_handler=self._close_ticket_action
+                    close_ticket_handler=self._close_ticket_action,
+                    ignore_ticket_handler=self._ignore_ticket_action,
+                    release_ticket_handler=self._release_ticket_action
                 )
                 self.cmd_handler.set_symbol_choice_handler = self._set_symbol_choice_action
                 logger.info("[BridgeServer] Telegram Activity Feed & Command Handler active.")
@@ -994,6 +996,22 @@ class PersistentBridgeServer:
             return res.get("status") == "SUCCESS"
         except Exception as e:
             logger.warning(f"[BridgeServer] Error closing ticket #{ticket}: {e}")
+            return False
+
+    def _ignore_ticket_action(self, ticket: int) -> bool:
+        try:
+            from src.manual_mgmt.registry import ManualPositionRegistry
+            return ManualPositionRegistry().ignore_ticket(ticket, note="Telegram /ignore")
+        except Exception as e:
+            logger.warning(f"[BridgeServer] Error ignoring ticket #{ticket}: {e}")
+            return False
+
+    def _release_ticket_action(self, ticket: int) -> bool:
+        try:
+            from src.manual_mgmt.registry import ManualPositionRegistry
+            return ManualPositionRegistry().release_ticket(ticket)
+        except Exception as e:
+            logger.warning(f"[BridgeServer] Error releasing ticket #{ticket}: {e}")
             return False
 
     def _kill_switch_action(self) -> bool:

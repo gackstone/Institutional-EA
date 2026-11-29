@@ -1306,7 +1306,9 @@ class TelegramCommandHandler:
         fit_engine: Optional[Any] = None,
         reset_handler: Optional[Callable[[], Tuple[bool, str]]] = None,
         close_ticket_handler: Optional[Callable[[int], bool]] = None,
-        protect_ticket_handler: Optional[Callable[[int], bool]] = None
+        protect_ticket_handler: Optional[Callable[[int], bool]] = None,
+        ignore_ticket_handler: Optional[Callable[[int], bool]] = None,
+        release_ticket_handler: Optional[Callable[[int], bool]] = None
     ):
         self.config = config
         self.notifier = notifier
@@ -1328,6 +1330,8 @@ class TelegramCommandHandler:
         self.disable_handler = disable_handler
         self.close_ticket_handler = close_ticket_handler
         self.protect_ticket_handler = protect_ticket_handler
+        self.ignore_ticket_handler = ignore_ticket_handler
+        self.release_ticket_handler = release_ticket_handler
         self.set_symbol_choice_handler = None  # Callable[[str, str], bool]
         self.reset_handler = reset_handler
         self.btc_provider: Optional[Callable[[], Dict[str, Any]]] = None
@@ -1564,6 +1568,14 @@ class TelegramCommandHandler:
             self._handle_close_ticket(text)
         elif cmd == "protect":
             self._handle_protect_ticket(text)
+        elif cmd in ("ignore", "optout"):
+            self._handle_ignore_ticket(text)
+        elif cmd in ("release", "unignore"):
+            self._handle_release_ticket(text)
+        elif cmd in ("guardian_kill", "guardian_stop", "guardian_pause"):
+            self._handle_guardian_kill()
+        elif cmd in ("guardian_resume", "guardian_start"):
+            self._handle_guardian_resume()
         elif cmd in ("summary", "daily"):
             self._handle_today()
         elif cmd == "closeall":
@@ -1659,6 +1671,9 @@ class TelegramCommandHandler:
             "🛡️ <b>Trade & Position Management:</b>\n"
             "• <code>/close &lt;ticket&gt;</code> - Close specific open position\n"
             "• <code>/protect &lt;ticket&gt;</code> - Force intelligent structural SL/TP on manual position\n"
+            "• <code>/ignore &lt;ticket|symbol&gt;</code> - Opt out trade or symbol from guardian\n"
+            "• <code>/release &lt;ticket|symbol&gt;</code> - Release trade or symbol back to guardian\n"
+            "• <code>/guardian_kill</code> | <code>/guardian_resume</code> - Persistent guardian kill switch\n"
             "• <code>/pause</code> | <code>/resume</code> - Pause or resume automated entries\n"
             "• <code>/marketwatch on|off</code> - Toggle hourly market-watch digest\n"
             "• <code>/quiet &lt;hours&gt;</code> - Silence non-critical alerts for N hours\n"
@@ -2239,6 +2254,87 @@ class TelegramCommandHandler:
                 self._reply(f"❌ Failed to attach protection to position #{ticket}.")
         else:
             self._reply(f"🛡️ <b>Position #{ticket} scheduled for automated structural protection.</b>")
+
+    def _handle_ignore_ticket(self, text: str) -> None:
+        parts = text.split()
+        if len(parts) < 2:
+            self._reply("Usage: <code>/ignore &lt;ticket|symbol&gt;</code> (e.g. <code>/ignore 123456</code> or <code>/ignore BTCUSD</code>)")
+            return
+        target = parts[1].lstrip("#").strip()
+        if target.isdigit():
+            ticket = int(target)
+            if self.ignore_ticket_handler:
+                ok = self.ignore_ticket_handler(ticket)
+            else:
+                try:
+                    from src.manual_mgmt.registry import ManualPositionRegistry
+                    ok = ManualPositionRegistry().ignore_ticket(ticket, note="Telegram /ignore")
+                except Exception:
+                    ok = False
+            if ok:
+                self._reply(f"🛡️ <b>Position #{ticket} excluded from guardian management.</b>")
+            else:
+                self._reply(f"❌ Failed to ignore position #{ticket}.")
+        else:
+            sym = target.upper()
+            try:
+                from src.manual_mgmt.registry import ManualPositionRegistry
+                ok = ManualPositionRegistry().ignore_symbol(sym)
+            except Exception:
+                ok = False
+            if ok:
+                self._reply(f"🛡️ <b>Symbol {sym} excluded from guardian management.</b>")
+            else:
+                self._reply(f"❌ Failed to ignore symbol {sym}.")
+
+    def _handle_release_ticket(self, text: str) -> None:
+        parts = text.split()
+        if len(parts) < 2:
+            self._reply("Usage: <code>/release &lt;ticket|symbol&gt;</code> (e.g. <code>/release 123456</code> or <code>/release BTCUSD</code>)")
+            return
+        target = parts[1].lstrip("#").strip()
+        if target.isdigit():
+            ticket = int(target)
+            if self.release_ticket_handler:
+                ok = self.release_ticket_handler(ticket)
+            else:
+                try:
+                    from src.manual_mgmt.registry import ManualPositionRegistry
+                    ok = ManualPositionRegistry().release_ticket(ticket)
+                except Exception:
+                    ok = False
+            if ok:
+                self._reply(f"🛡️ <b>Position #{ticket} released back to guardian monitoring.</b>")
+            else:
+                self._reply(f"❌ Failed to release position #{ticket}.")
+        else:
+            sym = target.upper()
+            try:
+                from src.manual_mgmt.registry import ManualPositionRegistry
+                ok = ManualPositionRegistry().release_symbol(sym)
+            except Exception:
+                ok = False
+            if ok:
+                self._reply(f"🛡️ <b>Symbol {sym} released back to guardian monitoring.</b>")
+            else:
+                self._reply(f"❌ Failed to release symbol {sym}.")
+
+    def _handle_guardian_kill(self) -> None:
+        try:
+            os.makedirs("state", exist_ok=True)
+            with open("state/GUARDIAN_PAUSE", "w", encoding="utf-8") as f:
+                f.write(f"GUARDIAN_KILLED_AT={time.time()}\n")
+            self._reply("🛑 <b>GUARDIAN KILL SWITCH ENGAGED</b>: Manual trade modifications halted (persists across restarts). Send <code>/guardian_resume</code> to re-enable.")
+        except Exception as e:
+            self._reply(f"❌ Failed to engage guardian kill switch: {e}")
+
+    def _handle_guardian_resume(self) -> None:
+        try:
+            if os.path.exists("state/GUARDIAN_PAUSE"):
+                os.remove("state/GUARDIAN_PAUSE")
+            self._reply("▶️ <b>GUARDIAN RESUMED</b>: Manual trade guardian active.")
+        except Exception as e:
+            self._reply(f"❌ Failed to resume guardian: {e}")
 
     def _handle_closeall_request(self) -> None:
         self._pending_confirmation = ("closeall", time.time())
