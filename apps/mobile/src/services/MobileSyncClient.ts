@@ -113,7 +113,7 @@ export function parseIsoToMs(iso: string | null | undefined): number | null {
 
 export function normalizeCanonicalSymbol(raw: string | null | undefined): string {
   const s = String(raw || "").trim().toUpperCase();
-  if (!s) return "XAUUSD";
+  if (!s) return "";
   return s.split(".")[0].replace(/(_SB|_RAW|_ECN|_PRO)$/i, "");
 }
 
@@ -406,12 +406,6 @@ export async function pairWithCompanion(params: {
   );
 }
 
-const DEFAULT_UNIVERSE_SYMBOLS = [
-  { symbol: "XAUUSD", brokerSymbol: "XAUUSD.m", digits: 2, point: 0.01, bid: null, ask: null, spreadPoints: null },
-  { symbol: "USDJPY", brokerSymbol: "USDJPY.m", digits: 3, point: 0.001, bid: null, ask: null, spreadPoints: null },
-  { symbol: "BTCUSD", brokerSymbol: "BTCUSD.m", digits: 2, point: 0.01, bid: null, ask: null, spreadPoints: null },
-];
-
 export class MobileSyncClient {
   private creds: PairingCredentials;
   private activeXhr: XMLHttpRequest | null = null;
@@ -602,9 +596,10 @@ export class MobileSyncClient {
         botState: st.botState || "UNKNOWN",
         mt5Connected: Boolean(st.mt5Connected),
         mt5Status: st.mt5Status || (st.mt5Connected ? "CONNECTED" : "DISCONNECTED"),
-        demoMode: st.demoMode !== false,
+        // Missing telemetry must not be presented as a verified demo account.
+        demoMode: st.demoMode === true,
         broker: String(st.broker || ""),
-        accountMasked: String(st.accountMasked || "DEMO"),
+        accountMasked: String(st.accountMasked || "—"),
         lastHeartbeat: st.lastHeartbeat || snap.updatedAt || null,
         serverTime: snap.updatedAt || new Date().toISOString(),
         readOnlyEnforced: true,
@@ -622,8 +617,11 @@ export class MobileSyncClient {
       const snap = await this.fetchCloudSnapshot(signal);
       const acc = snap.account || {};
       const st = snap.status || {};
-      const balance = Number(acc.balance ?? 0);
-      const equity = Number(acc.equity ?? 0);
+      if (typeof acc.balance !== "number" || typeof acc.equity !== "number") {
+        throw new MobileSyncError("Companion account snapshot is unavailable.", 0, "DATA_UNAVAILABLE");
+      }
+      const balance = Number(acc.balance);
+      const equity = Number(acc.equity);
       const margin = Number(acc.margin ?? 0);
       const freeMargin = Number(acc.freeMargin ?? acc.free_margin ?? (equity - margin));
       const rawMarginLevel = Number(acc.marginLevel ?? acc.margin_level ?? 0);
@@ -648,9 +646,13 @@ export class MobileSyncClient {
         floatingPnl,
         currency: String(acc.currency || "USD"),
         leverage: Math.max(0, Math.round(Number(acc.leverage || 0))),
-        tradeMode: String(acc.tradeMode || acc.trade_mode || (st.demoMode === false ? "LIVE" : "DEMO")),
+        tradeMode: String(
+          acc.tradeMode ||
+            acc.trade_mode ||
+            (st.demoMode === true ? "DEMO" : st.demoMode === false ? "LIVE" : "UNKNOWN")
+        ),
         broker: String(acc.broker || st.broker || ""),
-        accountMasked: String(acc.accountMasked || st.accountMasked || "DEMO"),
+        accountMasked: String(acc.accountMasked || st.accountMasked || "—"),
         openPositionsCount: Number(
           acc.openPositionsCount ?? (Array.isArray(snap.positions) ? snap.positions.length : 0)
         ),
@@ -676,8 +678,10 @@ export class MobileSyncClient {
       return st === "CLOSED" || (st !== "OPEN" && hasClosedAt);
     });
 
-    return closedOnly.map((t: any, idx: number) => {
-      const sym = String(t.symbol || "XAUUSD");
+    return closedOnly.flatMap((t: any) => {
+      const sym = String(t.symbol || "");
+      const ticket = Number(t.ticket);
+      if (!sym || !Number.isInteger(ticket) || ticket <= 0) return [];
       const canon = normalizeCanonicalSymbol(t.canonicalSymbol || sym);
       const openedAt = t.openedAt ? String(t.openedAt) : t.opened_at ? String(t.opened_at) : null;
       const closedAt = t.closedAt ? String(t.closedAt) : t.closed_at ? String(t.closed_at) : null;
@@ -695,7 +699,7 @@ export class MobileSyncClient {
       const tpRaw = t.tp ?? t.take_profit;
 
       return {
-        ticket: Number(t.ticket ?? idx + 1),
+        ticket,
         symbol: sym,
         canonicalSymbol: canon,
         direction: String(t.direction || "BUY").toUpperCase() === "SELL" ? ("SELL" as const) : ("BUY" as const),
@@ -775,9 +779,15 @@ export class MobileSyncClient {
   async getPositions(signal?: AbortSignal): Promise<MobilePositionsResponse> {
     if (this.isCloudMode()) {
       const snap = await this.fetchCloudSnapshot(signal);
-      const rawPos = Array.isArray(snap.positions) ? snap.positions : [];
-      const positions = rawPos.map((p: any, idx: number) => {
-        const sym = String(p.symbol || "XAUUSD");
+      if (!Array.isArray(snap.positions)) {
+        throw new MobileSyncError("Companion positions snapshot is unavailable.", 0, "DATA_UNAVAILABLE");
+      }
+      const rawPos = snap.positions;
+      const positions = rawPos.map((p: any) => {
+        const sym = String(p.symbol || "");
+        if (!sym) {
+          throw new MobileSyncError("Companion position is missing its symbol.", 0, "INVALID_SNAPSHOT");
+        }
         const canon = normalizeCanonicalSymbol(p.canonicalSymbol || sym);
         const rawSl = Number(p.sl ?? p.stop_loss ?? 0);
         const rawTp = Number(p.tp ?? p.take_profit ?? 0);
@@ -798,12 +808,21 @@ export class MobileSyncClient {
             ? ("OTHER_EA" as const)
             : ("BOT_OWN" as const);
 
+        const ticket = Number(p.ticket);
+        const volume = Number(p.volume);
+        if (!Number.isInteger(ticket) || ticket <= 0 || !Number.isFinite(volume) || volume <= 0) {
+          throw new MobileSyncError("Companion position is missing its ticket or volume.", 0, "INVALID_SNAPSHOT");
+        }
+        const rawDirection = String(p.type || p.direction || "").toUpperCase();
+        if (rawDirection !== "BUY" && rawDirection !== "SELL") {
+          throw new MobileSyncError("Companion position has an invalid direction.", 0, "INVALID_SNAPSHOT");
+        }
         return {
-          ticket: Math.max(1, Number(p.ticket || idx + 1)),
+          ticket,
           symbol: sym,
           canonicalSymbol: canon,
-          type: String(p.type || p.direction || "BUY").toUpperCase() === "SELL" ? ("SELL" as const) : ("BUY" as const),
-          volume: Math.max(0.001, Number(p.volume || 0.01)),
+          type: rawDirection as "BUY" | "SELL",
+          volume,
           openPrice: Number(p.openPrice ?? p.open_price ?? 0),
           currentPrice: Number(p.currentPrice ?? p.current_price ?? 0),
           sl,
@@ -840,7 +859,7 @@ export class MobileSyncClient {
               const canon = normalizeCanonicalSymbol(s.symbol || s.canonical);
               return {
                 symbol: canon,
-                brokerSymbol: String(s.brokerSymbol || s.broker_symbol || s.symbol || `${canon}.m`),
+                brokerSymbol: String(s.brokerSymbol || s.broker_symbol || s.symbol || canon),
                 digits: Number(s.digits ?? (canon.includes("JPY") ? 3 : 2)),
                 point: Number(s.point ?? (canon.includes("JPY") ? 0.001 : 0.01)),
                 bid: s.bid !== undefined && s.bid !== null && Number(s.bid) > 0 ? Number(s.bid) : null,
@@ -853,7 +872,7 @@ export class MobileSyncClient {
                     : null,
               };
             })
-          : DEFAULT_UNIVERSE_SYMBOLS;
+          : [];
 
       return MobileSymbolsResponseSchema.parse({
         symbols: normalizedSyms,
@@ -902,7 +921,7 @@ export class MobileSyncClient {
 
       const res = MobileCandlesResponseSchema.parse({
         symbol: canon,
-        brokerSymbol: String(entry?.brokerSymbol || entry?.broker_symbol || symSpec?.brokerSymbol || `${canon}.m`),
+        brokerSymbol: String(entry?.brokerSymbol || entry?.broker_symbol || symSpec?.brokerSymbol || canon),
         timeframe: tf,
         digits: Number(entry?.digits ?? symSpec?.digits ?? digits),
         point: Number(entry?.point ?? symSpec?.point ?? point),
@@ -962,7 +981,7 @@ export class MobileSyncClient {
     return MobileDrawingsResponseSchema.parse({
       schema_version: String(raw?.schema_version || "1.1.0"),
       symbol: canon,
-      broker_symbol: String(raw?.broker_symbol || `${canon}.m`),
+      broker_symbol: String(raw?.broker_symbol || canon),
       timeframe: tf,
       generated_at: String(raw?.generated_at || new Date().toISOString()),
       source: String(raw?.source || "BOT"),
@@ -1245,7 +1264,8 @@ export class MobileSyncClient {
         this.lastCloudSequence = Math.max(this.lastCloudSequence, seq);
         handlers.onEvent({
           type: "snapshot",
-          timestamp: String(snap.updatedAt || new Date().toISOString()),
+          // An absent producer timestamp is stale/unknown; never replace it with phone time.
+          timestamp: String(snap.updatedAt || snap.status?.lastHeartbeat || ""),
           payload: snap,
         });
       }

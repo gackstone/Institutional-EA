@@ -32,10 +32,6 @@ export function ConnectionBanner({
 }: ConnectionBannerProps): React.ReactElement | null {
   const tokens = getThemeTokens(theme);
 
-  if (state === "LIVE" && !isShowingCache) {
-    return null;
-  }
-
   const timeLabel = lastSyncedMs ? formatClockTime(lastSyncedMs) : null;
 
   const configMap: Record<
@@ -90,12 +86,12 @@ export function ConnectionBanner({
       color: tokens.loss,
     },
     BOT_PAUSED: {
-      label: "Bot paused — monitoring active positions",
+      label: timeLabel ? `Bot paused · Last updated ${timeLabel}` : "Bot paused — monitoring active positions",
       bg: tokens.warningBg,
       color: tokens.warning,
     },
     BOT_STOPPED: {
-      label: "Bot stopped — live market feed active",
+      label: timeLabel ? `Bot stopped · Last updated ${timeLabel}` : "Bot stopped — live market feed active",
       bg: tokens.cardSecondary,
       color: tokens.textMuted,
     },
@@ -104,7 +100,9 @@ export function ConnectionBanner({
   const cfg =
     state === "LIVE"
       ? {
-          label: timeLabel ? `Last synced ${timeLabel}` : "Cached snapshot",
+          label: isShowingCache
+            ? timeLabel ? `Cached snapshot · Last updated ${timeLabel}` : "Cached snapshot"
+            : timeLabel ? `Live · Last updated ${timeLabel}` : "Live · Waiting for timestamp",
           bg: tokens.cardSecondary,
           color: tokens.textMuted,
           showRetry: false,

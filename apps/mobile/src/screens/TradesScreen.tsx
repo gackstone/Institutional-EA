@@ -166,9 +166,7 @@ export const TradesScreen = memo(function TradesScreen({
     "ALL",
     ...Array.from(
       new Set(
-        (symbols.length > 0 ? symbols.map((s) => s.symbol) : ["XAUUSD", "USDJPY", "BTCUSD"]).filter(
-          Boolean
-        )
+        symbols.map((s) => s.symbol).filter(Boolean)
       )
     ),
   ];
