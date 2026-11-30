@@ -310,15 +310,15 @@ class TestMasterEngineeringUpgrade(unittest.TestCase):
         self.assertEqual(order.status, "FILLED")
 
     # -------------------------------------------------------------------------
-    # 7. Daily Loss Circuit Breaker Is Absent and Cannot Block Trades
+    # 7. Explicitly Disabled Daily Loss Guard Cannot Block Trades
     # -------------------------------------------------------------------------
-    def test_07_daily_loss_circuit_breaker_absent_cannot_block_trades(self):
+    def test_07_disabled_daily_loss_guard_cannot_block_trades(self):
         self.portfolio_risk.initialize_day(10000.0)
         # Record massive daily losses
         self.portfolio_risk.record_closed_trade(-500.0, volume=0.05)
         self.portfolio_risk.record_closed_trade(-300.0, volume=0.05)
         self.assertEqual(self.portfolio_risk.daily_realized_loss, 800.0)
-        # Assert circuit breaker did not trigger on daily loss
+        # A recorded loss does not affect the entry lock when the configured guard is disabled.
         self.assertFalse(self.portfolio_risk.circuit_breaker_active)
         self.assertIsNone(self.portfolio_risk.circuit_breaker_reason)
 

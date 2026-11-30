@@ -584,7 +584,7 @@ class TestContinuousScalpingUpgrade(unittest.TestCase):
     # -------------------------------------------------------------------------
     # 19. Daily Loss and Drawdown Protection
     # -------------------------------------------------------------------------
-    def test_19_daily_loss_and_drawdown_protection(self) -> None:
+    def test_19_disabled_daily_loss_guard_does_not_block_trades(self) -> None:
         risk_cfg = RiskConfig(max_daily_loss_percent=3.0, max_daily_loss_enabled=False)
         pr = PortfolioRiskEngine(risk_cfg)
         pr.initialize_day(2000.0)
@@ -604,7 +604,7 @@ class TestContinuousScalpingUpgrade(unittest.TestCase):
             timestamp=self.now,
         )
         allowed, reason = pr.evaluate_new_order_permission(cand, acc, [], 10.0)
-        # Daily loss circuit breaker removed per Phase 2 directive
+        # The configured flag is False, so this test protects the explicit opt-out behavior.
         self.assertTrue(allowed)
         self.assertFalse(pr.circuit_breaker_active)
         self.assertIsNone(reason)

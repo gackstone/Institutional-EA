@@ -20,10 +20,11 @@ from src.core.contracts import (
     AccountInfo, OrderType, Position, SignalCandidate, SetupType,
     ExecutionMode, SymbolInfo, Timeframe
 )
-from src.core.config import AppConfig
+from src.core.config import AppConfig, RiskConfig
 from src.execution.bridge_client import BridgeClient
 from src.execution.order_manager import OrderManager, PreTradeCheckResult
 from src.execution.transaction_manager import TransactionManager, TransactionRecord
+from src.risk.portfolio_risk import PortfolioRiskEngine
 from src.monitoring.alerts_telegram import TelegramAlertManager
 from src.notifications.telegram_config import TelegramConfig
 
@@ -156,6 +157,33 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         self.assertEqual(tx.execution_status, "FILLED")
         self.assertEqual(tx.position_ticket, 88001)
         self.assertEqual(tx.actual_fill_price, 1.10025)
+
+    def test_prevalidated_order_is_blocked_if_daily_loss_trips_before_execution(self):
+        risk = PortfolioRiskEngine(
+            RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
+        )
+        risk.initialize_day(self.account.equity, self.account.balance)
+        self.order_manager.portfolio_risk = risk
+        self.account.equity = 9700.0
+        candidate = make_candidate("SIG_DAILY_LOSS_LOCK", symbol="XAUUSD")
+        prevalidated = PreTradeCheckResult(
+            passed=True,
+            calculated_volume=0.10,
+            monetary_risk=50.0,
+        )
+
+        order = self.order_manager.execute_signal(
+            candidate=candidate,
+            account=self.account,
+            symbol_info=self.symbol_info,
+            active_positions=[],
+            prevalidated=prevalidated,
+        )
+
+        self.assertIsNone(order)
+        self.assertEqual(candidate.status, "REJECTED")
+        self.assertTrue(any("Daily loss limit reached" in r for r in candidate.rejection_reasons))
+        self.mock_bridge.execute_trade.assert_not_called()
 
     def test_unconfirmed_execution_when_position_missing(self):
         """

@@ -1207,7 +1207,7 @@ def run_validation_program() -> Dict[str, Any]:
         )
     )
 
-    # Validation V7 (Core #14): Daily-Loss Protection Circuit Breaker
+    # Validation V7: enabled daily-equity-loss limit blocks new entries.
     cfg_v7 = AppConfig.load_from_dir()
     cfg_v7.dry_run = True
     cfg_v7.trading_enabled = True
@@ -1221,20 +1221,27 @@ def run_validation_program() -> Dict[str, Any]:
     chk_v7 = orch_v7.order_manager.run_pre_trade_checklist(
         cand_v5, acc_v7, sym_specs["EURUSD.m"], []
     )
-    # Phase 2: Daily-loss trading restriction completely removed; does not block new trades
-    v7_passed = chk_v7.passed and not orch_v7.portfolio_risk.circuit_breaker_active
+    v7_daily_loss_rejection = any(
+        "Daily loss limit reached" in reason for reason in chk_v7.rejection_reasons
+    )
+    v7_passed = (
+        not chk_v7.passed
+        and v7_daily_loss_rejection
+        and orch_v7.portfolio_risk.daily_loss_tripped
+        and not orch_v7.portfolio_risk.circuit_breaker_active
+    )
     records.append(
         TradeLifecycleRecord(
             test_number=27,
-            scenario_code="V07_DAILY_LOSS_LIMIT_REMOVED",
-            scenario_name="Permissive execution: Daily loss limit is removed and does not block trading",
+            scenario_code="V07_DAILY_LOSS_BLOCKS_ENTRY",
+            scenario_name="Enabled daily equity loss limit blocks new entries",
             category="VALIDATION_TEST",
             symbol="EURUSD.m",
             timeframe="M15",
             setup_type="PERMISSIVE_EXECUTION",
             entry_timestamp=val_ts,
             exit_timestamp=val_ts,
-            direction="BUY_PERMITTED",
+            direction="BUY_BLOCKED",
             lot_size=chk_v7.calculated_volume,
             entry_price=1.08500,
             stop_loss=1.08400,
@@ -1247,9 +1254,13 @@ def run_validation_program() -> Dict[str, Any]:
             mae_usd=0.0,
             rr_achieved=0.0,
             planned_rr=2.5,
-            exit_reason="Permitted under permissive engine (daily loss circuit breaker removed)",
+            exit_reason=(
+                chk_v7.rejection_reasons[-1]
+                if chk_v7.rejection_reasons
+                else "Daily loss entry lock was not reported."
+            ),
             pass_status="PASS" if v7_passed else "FAIL",
-            verification_notes="Confirmed daily loss does not halt trading or trigger circuit breaker.",
+            verification_notes="Confirmed the configured daily equity loss blocks new entries without flattening or using the unrelated circuit breaker.",
         )
     )
 

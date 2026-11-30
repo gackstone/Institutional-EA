@@ -668,6 +668,30 @@ export const DashboardScreen: React.FC<
         </div>
       )}
 
+      {eng.risk_state?.daily_loss_limit_enabled && (
+        <div
+          role={eng.risk_state.daily_loss_tripped ? "alert" : "status"}
+          title="Daily loss includes realized and floating equity losses. New entries remain blocked after the limit is reached until UTC midnight."
+          className={`flex items-center justify-between px-4 py-2.5 rounded-[14px] border text-xs ${
+            eng.risk_state.daily_loss_tripped
+              ? "bg-iea-dangerSoft border-iea-dangerBorder text-iea-danger"
+              : "bg-iea-warningSoft border-iea-warningBorder text-iea-textPrimary"
+          }`}
+        >
+          <span>
+            <strong>{eng.risk_state.daily_loss_tripped ? "Daily Loss Limit Reached" : "Daily Loss Guard"}</strong>
+            {" · "}
+            {(eng.risk_state.daily_loss_pct ?? 0).toFixed(2)}% / {eng.risk_state.daily_loss_limit_percent ?? 0}%
+            {eng.risk_state.daily_loss_tripped && " · New entries blocked"}
+          </span>
+          {eng.risk_state.daily_loss_resets_at_utc && (
+            <span className="ml-3 shrink-0 text-[10px] opacity-80">
+              Resets {new Date(eng.risk_state.daily_loss_resets_at_utc).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC
+            </span>
+          )}
+        </div>
+      )}
+
       {eng.stop_flag_active && (
         <div
           role="alert"

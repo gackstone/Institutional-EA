@@ -362,6 +362,7 @@ export function buildNormalizedDashboardData(
       last_trade: rawEng?.last_trade ?? null,
       last_execution_error: rawEng?.last_execution_error ?? null,
       portfolio_capacity: rawEng?.portfolio_capacity,
+      risk_state: rawEng?.risk_state,
     },
     mt5: {
       connection_status: rawStatus?.mt5?.connection_status || "DISCONNECTED",
