@@ -12,7 +12,7 @@ Then add a `## [1.3.9] - YYYY-MM-DD` section to `CHANGELOG.md` before building. 
 
 ## Signing keys
 
-Generate an Ed25519 keypair outside the repository. Keep the private key in a protected GitHub Actions secret named `UPDATE_SIGNING_PRIVATE_KEY` as PEM text. Store the public key as a base64 encoded raw 32-byte Ed25519 public key in `UPDATE_SIGNING_PUBLIC_KEY`. Never add either key to the repository. The public value is embedded in the Windows service build. The Windows service verifies the signature before it puts `manifest_verified: true` in the optional status payload; Android consumes that verified status through its existing authenticated, read-only sync channel.
+Generate an Ed25519 keypair outside the repository. Keep the private key in a protected GitHub Actions secret named `UPDATE_SIGNING_PRIVATE_KEY` as PEM text. Store the public key as a base64 encoded raw 32-byte Ed25519 public key in `UPDATE_SIGNING_PUBLIC_KEY`. Never add either key to the repository. The public value is embedded in the Windows service build and injected into the Android JavaScript bundle through Expo's `EXPO_PUBLIC_UPDATE_MANIFEST_PUBLIC_KEY`. Both clients verify the signed manifest; Android also requires the companion's verified status so both platforms show the same release state.
 
 Example generation (write files only to a secure location outside the checkout):
 
@@ -32,4 +32,4 @@ The app only opens an allowlisted HTTPS URL after the user presses **Download**;
 
 ## Compatibility and limitations
 
-Update status, service version, and minimum supported client version are optional payload fields. Old clients ignore them, and new clients retain normal operation when the status is absent or the service is offline. The service keeps the last verified manifest in its state directory and re-verifies it on startup; only stable manifests are shown by default. The mobile layer trusts the authenticated companion's `manifest_verified` result instead of performing Ed25519 verification in the React Native runtime, whose supported crypto implementation varies by Android runtime. This remains a platform-specific trust boundary and a follow-up if independent Android verification is required. Windows installer code signing is not configured; Windows SmartScreen may therefore continue to warn users.
+Update status, service version, and minimum supported client version are optional payload fields. Old clients ignore them, and new clients retain normal operation when the status is absent or the service is offline. The service keeps the last verified manifest in its state directory and re-verifies it on startup; only stable manifests are shown by default. The Android app performs Ed25519 verification with TweetNaCl before showing a notice and fails closed when its public key or manifest is missing. Windows installer code signing is not configured; Windows SmartScreen may therefore continue to warn users.

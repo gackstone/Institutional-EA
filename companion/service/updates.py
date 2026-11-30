@@ -208,6 +208,7 @@ class ReleaseUpdateChecker:
                 "channel": manifest["channel"],
                 "release_notes": manifest["release_notes"],
                 "platform": platform,
+                "manifest": manifest,
                 **platform_release,
             })
         return result

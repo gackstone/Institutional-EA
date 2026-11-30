@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, StyleSheet, TouchableOpacity, Image, Linking } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { verifyMobileUpdateStatus } from "../utils/verifyReleaseManifest.ts";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ThemeMode, getThemeTokens } from "../theme/themeTokens.ts";
 import {
@@ -376,13 +377,13 @@ function MobileUpdateBanner({ updateStatus, currentVersion, theme }: { updateSta
   const [snoozed, setSnoozed] = useState(false);
   const [showNotes, setShowNotes] = useState(false);
   const [now, setNow] = useState(Date.now());
-  const update = updateStatus && typeof updateStatus === "object" ? updateStatus as Record<string, any> : null;
-  const version = typeof update?.latest_version === "string" ? update.latest_version : "";
-  const url = typeof update?.download_url === "string" ? update.download_url : "";
+  const publicKey = process.env.EXPO_PUBLIC_UPDATE_MANIFEST_PUBLIC_KEY || "";
+  const update = verifyMobileUpdateStatus(updateStatus, publicKey);
+  const version = update?.version || "";
+  const url = update?.download_url || "";
   const mandatory = Boolean(update?.critical || update?.mandatory);
-  const verified = update?.manifest_verified === true && update?.update_available === true &&
-    /^([a-f0-9]{64})$/i.test(String(update?.sha256 || ""));
-  const allowlisted = (() => { try { const parsed = new URL(url); return parsed.protocol === "https:" && ["github.com", "arcadefx.live"].includes(parsed.hostname) && !parsed.username && !parsed.password; } catch { return false; } })();
+  const verified = Boolean(update);
+  const allowlisted = Boolean(update);
   useEffect(() => {
     let alive = true;
     const check = async () => {
@@ -396,7 +397,7 @@ function MobileUpdateBanner({ updateStatus, currentVersion, theme }: { updateSta
     const timer = setInterval(() => { setNow(Date.now()); check(); }, 60_000);
     return () => { alive = false; clearInterval(timer); };
   }, [version, mandatory]);
-  if (!verified || !allowlisted || !version || snoozed || !now) return null;
+  if (!update || !verified || !allowlisted || !version || snoozed || !now) return null;
   const colors = getThemeTokens(theme);
   const remind = async () => {
     if (mandatory) return;
@@ -408,7 +409,7 @@ function MobileUpdateBanner({ updateStatus, currentVersion, theme }: { updateSta
   return <View style={{ paddingHorizontal: 14, paddingVertical: 10, backgroundColor: mandatory ? colors.lossBg : colors.accentLight, borderBottomWidth: 1, borderColor: colors.border }}>
     <Text style={{ color: colors.text, fontWeight: "700" }}>{mandatory ? "Important update required" : `Update available: v${version} (you have v${update?.current_version || currentVersion})`}</Text>
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 7 }}>
-      <Text accessibilityRole="link" onPress={() => { if (allowlisted) void Linking.openURL(url); }} style={{ color: colors.accent, fontWeight: "700" }}>Download</Text>
+      <Text accessibilityRole="link" onPress={() => { if (allowlisted) void Linking.openURL(url).catch(() => undefined); }} style={{ color: colors.accent, fontWeight: "700" }}>Download</Text>
       <Text onPress={() => setShowNotes((value) => !value)} style={{ color: colors.accent }}>What's new</Text>
       {!mandatory && <Text onPress={() => void remind()} style={{ color: colors.accent }}>Remind me later</Text>}
     </View>
