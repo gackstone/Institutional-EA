@@ -4,7 +4,9 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  Copy,
   Database,
+  Download,
   FileText,
   Lock,
   LogOut,
@@ -36,6 +38,68 @@ export const LogsScreen: React.FC<{
 }> = ({ logs, onReload, onActionMessage }) => {
   const [severity, setSeverity] = useState("");
   const [component, setComponent] = useState("");
+
+  const formatLogsForExport = () =>
+    logs
+      .map((log) => {
+        const time = new Date(log.timestamp);
+        const timestamp = Number.isNaN(time.getTime()) ? log.timestamp : time.toISOString();
+        const metadata = [
+          log.instrument ? `instrument=${log.instrument}` : "",
+          log.ticket != null ? `ticket=${log.ticket}` : "",
+          log.correlation_id ? `correlation_id=${log.correlation_id}` : "",
+        ].filter(Boolean);
+        return `${timestamp} [${log.severity}] [${log.component}] ${log.message}${
+          metadata.length ? ` | ${metadata.join(" ")}` : ""
+        }`;
+      })
+      .join("\n");
+
+  const handleCopyLogs = async () => {
+    if (logs.length === 0) return;
+    const text = formatLogsForExport();
+    try {
+      if (navigator.clipboard?.writeText) {
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          // Fall through to the desktop-compatible selection copy path.
+          copyWithSelection(text);
+        }
+      } else {
+        copyWithSelection(text);
+      }
+      onActionMessage(`Copied ${logs.length} visible log entries.`);
+    } catch {
+      onActionMessage("Could not copy logs. Select the log text and press Ctrl+C.", true);
+    }
+  };
+
+  const copyWithSelection = (text: string) => {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.setAttribute("readonly", "");
+    textarea.className = "select-text fixed -left-[10000px] top-0 opacity-0";
+    document.body.appendChild(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    if (!copied) throw new Error("Clipboard access is unavailable.");
+  };
+
+  const handleDownloadLogs = () => {
+    if (logs.length === 0) return;
+    const blob = new Blob([formatLogsForExport()], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `institutional-ea-logs-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    onActionMessage(`Downloaded ${logs.length} visible log entries.`);
+  };
 
   const handleClear = async () => {
     await controlClient.clearLogs();
@@ -79,6 +143,24 @@ export const LogsScreen: React.FC<{
             Filter
           </button>
           <button
+            onClick={handleCopyLogs}
+            disabled={logs.length === 0}
+            className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
+            title="Copy the currently visible logs"
+          >
+            <Copy className="w-3.5 h-3.5" />
+            <span>Copy visible</span>
+          </button>
+          <button
+            onClick={handleDownloadLogs}
+            disabled={logs.length === 0}
+            className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
+            title="Download the currently visible logs as a text file"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download</span>
+          </button>
+          <button
             onClick={handleClear}
             className="px-4 py-1.5 bg-iea-danger hover:opacity-90 text-white font-semibold rounded-full inline-flex items-center space-x-1"
           >
@@ -88,12 +170,12 @@ export const LogsScreen: React.FC<{
         </div>
       </div>
 
-      <div className="iea-inset rounded-2xl p-4 font-mono text-[11px] max-h-[460px] overflow-y-auto space-y-1.5">
+      <div className="iea-inset select-text rounded-2xl p-4 font-mono text-[11px] max-h-[460px] overflow-y-auto space-y-1.5">
         {logs.length === 0 ? (
           <div className="text-iea-textMuted py-8 text-center font-sans">0 log entries.</div>
         ) : (
           logs.map((l) => (
-            <div key={l.id} className="flex items-start space-x-2">
+            <div key={l.id} className="select-text flex items-start space-x-2">
               <span className="text-iea-textMuted shrink-0">
                 {new Date(l.timestamp).toLocaleTimeString()}
               </span>
@@ -109,7 +191,7 @@ export const LogsScreen: React.FC<{
                 [{l.severity}]
               </span>
               <span className="text-iea-accent shrink-0">[{l.component}]</span>
-              <span className="text-iea-textPrimary break-all">{l.message}</span>
+              <span className="select-text text-iea-textPrimary break-all">{l.message}</span>
             </div>
           ))
         )}
