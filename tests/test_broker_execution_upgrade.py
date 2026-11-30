@@ -52,6 +52,18 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         self.ledger_file = os.path.join(self.temp_dir.name, "test_transactions.json")
         self.tx_mgr = TransactionManager(ledger_file=self.ledger_file)
 
+        # This suite isolates order submission/protection mechanics. The
+        # strict XAUUSD/BTCUSD allowlist has dedicated tests and should not
+        # prevent these lower-layer EURUSD fixtures from reaching the broker mock.
+        self.test_universe = MagicMock()
+        self.test_universe.validate_or_reject.return_value = (True, None)
+        self.test_universe.get_canonical_symbol.side_effect = lambda symbol: symbol
+        self.symbol_universe_patch = patch(
+            "src.core.symbol_universe.get_symbol_universe",
+            return_value=self.test_universe,
+        )
+        self.symbol_universe_patch.start()
+
         self.config = AppConfig()
         self.config.magic_number = 100101
         self.config.execution_mode = ExecutionMode.DEMO
@@ -98,6 +110,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         )
 
     def tearDown(self):
+        self.symbol_universe_patch.stop()
         self.temp_dir.cleanup()
 
     def test_two_phase_broker_verification_success(self):

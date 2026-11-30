@@ -147,7 +147,15 @@ def deploy_ea_pipeline(
     # 1. Programmatic DEMO account verification
     snap = mt5_sync.get_snapshot()
     if snap.get("connection_status") != "CONNECTED":
-        mt5_sync.connect(terminal_path=executable_path)
+        connected = mt5_sync.connect(terminal_path=executable_path)
+        if not connected:
+            connection_error = getattr(mt5_sync, "last_error", None) or "MT5 connection was refused."
+            detail = (
+                "Refused EA deployment: MT5 account is not verified DEMO. "
+                f"{connection_error}"
+            )
+            _record("verify_demo_account", False, detail)
+            return {"success": False, "message": detail, "steps": steps}
         snap = mt5_sync.sync_all(terminal_path=executable_path)
 
     account = snap.get("account") or {}

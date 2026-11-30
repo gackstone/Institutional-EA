@@ -285,6 +285,13 @@ class BTCUSDSampleTradingService:
             return False, "state/PAUSE is active. Resume trading before activation.", None
 
         if not self.mt5_sync.connect():
+            connection_error = str(getattr(self.mt5_sync, "last_error", "") or "")
+            if "DEMO Lock" in connection_error or "non-demo" in connection_error.lower():
+                return (
+                    False,
+                    f"LIVE/REAL account blocked: {connection_error} Only DEMO is allowed.",
+                    None,
+                )
             return False, "Cannot connect to MetaTrader 5 terminal.", None
 
         snap = self.mt5_sync.sync_all(["BTCUSD", "BTCUSD.m", "XAUUSD"])
