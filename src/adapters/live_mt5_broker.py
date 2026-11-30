@@ -55,6 +55,35 @@ class LiveMT5Broker(BrokerAdapter):
             return bool(ti and ti.connected)
         return False
 
+    def get_symbol_info(self, symbol: str) -> Optional[SymbolInfo]:
+        if self.bridge is not None:
+            return None
+        if not self._ensure_direct_mt5():
+            return None
+        import MetaTrader5 as mt5
+        from src.manual_mgmt.classifier import clean_base_symbol
+        raw = mt5.symbol_info(symbol)
+        if raw is None:
+            matches = [s for s in (mt5.symbols_get() or []) if clean_base_symbol(str(getattr(s, "name", ""))) == clean_base_symbol(symbol)]
+            raw = matches[0] if matches else None
+            symbol = str(getattr(raw, "name", symbol)) if raw else symbol
+        if raw is None:
+            return None
+        tick = mt5.symbol_info_tick(symbol)
+        point = float(getattr(raw, "point", 0.00001) or 0.00001)
+        return SymbolInfo(
+            symbol=symbol, digits=int(getattr(raw, "digits", 5)), point=point,
+            tick_size=float(getattr(raw, "trade_tick_size", point) or point),
+            tick_value=float(getattr(raw, "trade_tick_value", 1.0) or 1.0),
+            contract_size=float(getattr(raw, "trade_contract_size", 100000.0) or 100000.0),
+            min_lot=float(getattr(raw, "volume_min", 0.01)), max_lot=float(getattr(raw, "volume_max", 100.0)),
+            lot_step=float(getattr(raw, "volume_step", 0.01)), spread=float(getattr(raw, "spread", 0.0)),
+            ask=float(getattr(tick, "ask", 0.0)) if tick else 0.0,
+            bid=float(getattr(tick, "bid", 0.0)) if tick else 0.0,
+            stops_level=int(getattr(raw, "trade_stops_level", 0)),
+            freeze_level=int(getattr(raw, "trade_freeze_level", 0)),
+        )
+
     def get_account_info(self) -> AccountInfo:
         if self.bridge is not None:
             return self.bridge.get_account_info()

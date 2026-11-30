@@ -35,6 +35,7 @@ class MockBroker(BrokerAdapter):
         self._positions = []
         self.modify_calls = []
         self.order_calls = []
+        self.symbol_infos = {}
 
     def ping(self) -> bool:
         return True
@@ -52,6 +53,9 @@ class MockBroker(BrokerAdapter):
 
     def get_rates(self, symbol, timeframe, count):
         return []
+
+    def get_symbol_info(self, symbol):
+        return self.symbol_infos.get(symbol)
 
     def send_order(self, request: TradeRequest) -> OrderResult:
         self.order_calls.append(request)
@@ -104,6 +108,50 @@ class TestManualPositionManagement(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.temp_dir, ignore_errors=True)
+
+    def test_symbol_context_aliases_and_broker_fallback(self):
+        broker = MockBroker(self.account_demo)
+        detector = ManualPositionDetector(ManualMgmtConfig(), broker)
+        _, _, info = detector._fetch_symbol_context("BTCUSD.m", None, None, {"BTCUSD": self.symbol_eurusd})
+        self.assertIs(info, self.symbol_eurusd)
+        _, _, info = detector._fetch_symbol_context("BTCUSD", None, None, {"BTCUSD.m": self.symbol_eurusd})
+        self.assertIs(info, self.symbol_eurusd)
+        broker.symbol_infos["BTCUSD.m"] = self.symbol_eurusd
+        _, _, info = detector._fetch_symbol_context("BTCUSD.m", None, None, None)
+        self.assertIs(info, self.symbol_eurusd)
+        with self.assertRaisesRegex(RuntimeError, "Unable to resolve symbol information"):
+            detector._fetch_symbol_context("NOPE", None, None, None)
+
+    def test_grace_has_five_minute_cap_and_is_not_reset_by_edits(self):
+        config = ManualMgmtConfig(manual_grace_seconds=3600)
+        self.assertEqual(config.manual_grace_seconds, 300.0)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=3600)
+        self.assertEqual(registry.grace_seconds, 300.0)
+        start = datetime(2026, 11, 30, 10, 0, tzinfo=timezone.utc)
+        pos = Position(ticket=9901, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
+                       open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)
+        rec = registry.adopt_position(pos, now=start)
+        original_deadline = rec.grace_until
+        edited = Position(ticket=9901, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
+                          open_price=1.1, current_price=1.1, stop_loss=1.09, take_profit=0, profit=0, magic=0)
+        registry.update_position_state(edited, now=start + timedelta(seconds=200))
+        self.assertEqual(rec.grace_until, original_deadline)
+        self.assertFalse(rec.is_in_grace(start + timedelta(seconds=301)))
+
+    def test_oversized_naked_position_gets_noise_floor_stop(self):
+        config = ManualMgmtConfig(mode=ManagementMode.PROTECT, manual_oversize_policy="ALERT")
+        assessor = ManualPositionAssessor(config)
+        pos = Position(ticket=9902, symbol="EURUSD.m", order_type=OrderType.BUY, volume=50.0,
+                       open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)
+        rec = ManualPositionRecord(ticket=9902, symbol=pos.symbol, direction=OrderType.BUY, volume=50,
+                                   open_price=1.1, initial_sl=0, current_sl=0, initial_tp=0, current_tp=0,
+                                   adoption_time="now", assigned_mode="PROTECT")
+        result = assessor.assess(pos, rec, self.candles_m15, symbol_info=self.symbol_eurusd,
+                                account_info=AccountInfo(balance=1000, equity=1000))
+        self.assertTrue(result.is_oversized)
+        self.assertEqual(result.action, "SET_SL")
+        self.assertGreater(result.recommended_sl, 0)
+        self.assertAlmostEqual(pos.current_price - result.recommended_sl, result.noise_floor, places=4)
 
     # 1. Deterministic Classification
     def test_classification_logic(self):
@@ -687,6 +735,7 @@ class TestManualPositionManagement(unittest.TestCase):
         # Now simulate restart: broker only has p1 open (p2 was closed while offline)
         mock_broker = MockBroker(account_info=self.account_demo)
         mock_broker._positions = [p1]
+        mock_broker.symbol_infos["EURUSD.m"] = self.symbol_eurusd
 
         reg2 = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
         self.assertIsNotNone(reg2.get_record(514))

@@ -69,6 +69,10 @@ class BrokerAdapter(ABC):
         """Fetches active pending orders, optionally filtered by symbol."""
         return []
 
+    def get_symbol_info(self, symbol: str) -> Optional[Any]:
+        """Returns broker specifications for a symbol when the adapter supports it."""
+        return None
+
     @abstractmethod
     def get_rates(self, symbol: str, timeframe: str, count: int) -> List[Candle]:
         """Fetches historical OHLCV candle bars."""

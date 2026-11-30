@@ -238,7 +238,7 @@ class ManualPositionAssessor:
                     skills_used.append("atr_based_stop")
                 else:
                     # Step (c): Position is OVERSIZED! Do not place too-tight stop! [2C-v3.3]
-                    oversized_sl = (sl_ref_px - noise_floor) if is_buy else (sl_ref_px + noise_floor)
+                    oversized_sl = (current_px - noise_floor) if is_buy else (current_px + spread + noise_floor)
                     if symbol_info:
                         oversized_sl = symbol_info.round_price(oversized_sl)
                     oversized_dist = abs(open_px - oversized_sl)
@@ -320,11 +320,11 @@ class ManualPositionAssessor:
                             symbol=symbol,
                             direction=norm_dir,
                             classification=PositionClass.MANUAL,
-                            action="ALERT",
+                            action="ALERT" if is_pending else "SET_SL",
                             recommended_sl=oversized_sl,
                             reason=(
                                 f"MANUAL_OVERSIZED: Position {volume:.2f}L risks {atr_risk_pct:.2f}% "
-                                f"(hard cap {hard_max_risk_pct:.2f}%). Stop not tightened below noise floor ({noise_floor:.5f})."
+                                f"(hard cap {hard_max_risk_pct:.2f}%). Protective stop at noise floor ({noise_floor:.5f})."
                             ),
                             skills_used=skills_used + ["manual_oversized_guard"],
                             risk_pct=atr_risk_pct,
@@ -624,6 +624,7 @@ class ManualPositionAssessor:
 
         # 2C-v3.2: Noise floor calculation respecting stops_level and freeze_level
         min_broker_dist = max(int(symbol_info.stops_level), int(symbol_info.freeze_level)) * pt if symbol_info else 0.0
+        """Protective distance is max(ATR fraction, spread multiple, and broker stops/freeze level)."""
         noise_floor = max(
             self.config.manual_min_sl_atr * atr,
             self.config.manual_min_sl_spread_mult * spread,

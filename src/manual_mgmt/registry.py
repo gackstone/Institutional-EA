@@ -42,7 +42,7 @@ class ManualPositionRegistry:
             "guardian_controls.json"
         )
         self.lockout_minutes = lockout_minutes
-        self.grace_seconds = grace_seconds
+        self.grace_seconds = min(max(float(grace_seconds), 0.0), 300.0)
         self._lock = threading.RLock()
         self._records: Dict[int, ManualPositionRecord] = {}
         self._ignored_tickets: set[int] = set()
@@ -217,29 +217,8 @@ class ManualPositionRegistry:
         now: Optional[datetime] = None,
         exclude_ticket: Optional[int] = None,
     ) -> None:
-        """Restarts grace window for related tickets on the same symbol when a new ticket opens [2B-v3.1]."""
-        if self.grace_seconds <= 0:
-            return
-        current_time = now or datetime.now(timezone.utc)
-        new_grace = (current_time + timedelta(seconds=self.grace_seconds)).isoformat()
-        base_sym = clean_base_symbol(symbol)
-        changed = False
-        with self._lock:
-            for tkt, rec in self._records.items():
-                if exclude_ticket is not None and tkt == int(exclude_ticket):
-                    continue
-                if clean_base_symbol(rec.symbol) != base_sym:
-                    continue
-                if rec.is_user_owned() or rec.is_ignored:
-                    continue
-                bot_acted = (rec.last_bot_sl_update is not None or rec.last_bot_tp_update is not None)
-                if not bot_acted and rec.is_in_grace(current_time):
-                    rec.grace_until = new_grace
-                    rec.last_user_activity = current_time.isoformat()
-                    rec.notes.append(f"Grace restarted due to related ticket on {symbol}.")
-                    changed = True
-        if changed:
-            self.save_state()
+        """Kept for call compatibility; a new position never extends another's deadline."""
+        return
 
     def adopt_position(
         self,
@@ -413,18 +392,15 @@ class ManualPositionRegistry:
             vol_changed = abs(cur_vol - record.volume) > tol
             open_px_changed = abs(broker_open_px - record.open_price) > tol
 
-            # 1. User modification during grace period (before bot has acted) -> restart grace! [2B-v3.1]
+            # User changes are respected, but never extend the absolute adoption grace deadline.
             if not bot_has_acted and in_grace and (sl_changed or tp_changed or vol_changed or open_px_changed):
-                new_grace = current_time + timedelta(seconds=self.grace_seconds)
-                record.grace_until = new_grace.isoformat()
                 record.last_user_activity = now_iso
                 record.notes.append(
                     f"User modified trade during grace (SL={broker_sl:.5f}, TP={broker_tp:.5f}). "
-                    f"Grace restarted until {record.grace_until}."
+                    f"Original grace deadline remains {record.grace_until}."
                 )
                 logger.info(
-                    f"[GRACE_RESTARTED] Ticket #{ticket} grace reset to {self.grace_seconds}s "
-                    f"(until {record.grace_until})."
+                    f"[GRACE_EDIT] Ticket #{ticket} changed during grace; original deadline {record.grace_until} retained."
                 )
 
                 # Preserve user values

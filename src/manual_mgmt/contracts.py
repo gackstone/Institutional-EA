@@ -33,6 +33,14 @@ class GuardianMode(str, Enum):
     FULL = "FULL"
 
 
+class SkipReasonCode(str, Enum):
+    ALERT_ONLY_MODE = "ALERT_ONLY_MODE"
+    OVERSIZED_ALERT = "OVERSIZED_ALERT"
+    GRACE_PERIOD = "GRACE_PERIOD"
+    USER_OWNED = "USER_OWNED"
+    IGNORED = "IGNORED"
+
+
 class ManagementMode(str, Enum):
     OBSERVE = "OBSERVE"   # [SAFETY] Read-only: audit, monitor, recommend; zero orders (maps to ALERT_ONLY)
     PROTECT = "PROTECT"   # Adopt naked positions, set structure SL/TP, break-even at +1.0R (maps to SL_ONLY)
@@ -51,7 +59,7 @@ class ManualMgmtConfig:
     allowed_symbols: List[str] = field(default_factory=list)
 
     # Addendum v3 Workstream 2 Parameters
-    manual_grace_seconds: float = 90.0           # Grace window before guardian acts; resets on user edit
+    manual_grace_seconds: float = 90.0           # Grace window; bounded to 5 minutes and never extended by rechecks
     guardian_adopt_magics: List[int] = field(default_factory=list) # Magics allowed for adoption under OTHER_EA
     manual_structure_tf: str = "M15"             # Anchor timeframe for swing structure + ATR
     manual_min_sl_atr: float = 0.5               # Minimum SL distance in ATR units
@@ -102,6 +110,7 @@ class ManualMgmtConfig:
     min_modify_interval_seconds: float = 2.0     # Per-ticket cooldown between modifications [2E-v3]
 
     def __post_init__(self) -> None:
+        self.manual_grace_seconds = min(max(float(self.manual_grace_seconds), 0.0), 300.0)
         if isinstance(self.mode, str):
             try:
                 self.mode = ManagementMode(self.mode.upper())

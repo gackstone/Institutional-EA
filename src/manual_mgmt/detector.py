@@ -19,7 +19,8 @@ from src.manual_mgmt.contracts import (
     ManualMgmtConfig,
     ManualPositionRecord,
     Ownership,
-    PositionClass
+    PositionClass,
+    SkipReasonCode,
 )
 from src.manual_mgmt.classifier import classify_position, clean_base_symbol
 from src.manual_mgmt.registry import ManualPositionRegistry
@@ -57,6 +58,8 @@ class ManualPositionDetector:
         )
         self._sent_alerts: Dict[str, datetime] = {}
         self._alert_throttle_sec: float = 300.0  # Throttle duplicate alerts to 5m
+        self._logged_rejections: Dict[str, str] = {}
+        self.last_report: Dict[str, Any] = {}
 
     def _should_throttle_alert(self, alert_key: str, now: datetime) -> bool:
         last_time = self._sent_alerts.get(alert_key)
@@ -101,10 +104,26 @@ class ManualPositionDetector:
         market_data_candles_m15: Optional[Dict[str, List[Candle]]],
         market_data_candles_m5: Optional[Dict[str, List[Candle]]],
         symbol_info_map: Optional[Dict[str, SymbolInfo]],
-    ) -> tuple[List[Candle], List[Candle], Optional[SymbolInfo]]:
+    ) -> tuple[List[Candle], List[Candle], SymbolInfo]:
         m15 = (market_data_candles_m15 or {}).get(sym) or []
         m5 = (market_data_candles_m5 or {}).get(sym) or []
         s_info = (symbol_info_map or {}).get(sym)
+        if s_info is None:
+            # Brokers commonly append .m, .pro, .raw, _ecn, or similar suffixes.
+            # Resolve supplied symbol metadata in either direction by comparing
+            # the canonical base symbol, while preferring exact matches above.
+            base = clean_base_symbol(sym).upper()
+            for alias, info in (symbol_info_map or {}).items():
+                if clean_base_symbol(alias).upper() == base:
+                    s_info = info
+                    break
+        if s_info is None:
+            try:
+                s_info = self.broker.get_symbol_info(sym)
+            except Exception as exc:
+                raise RuntimeError(f"Unable to resolve symbol information for {sym}: {exc}") from exc
+        if s_info is None:
+            raise RuntimeError(f"Unable to resolve symbol information for {sym}: no exact, alias, or broker result")
         if not m15:
             try:
                 m15 = self.broker.get_rates(symbol=sym, timeframe=self.config.manual_structure_tf, count=100)
@@ -143,6 +162,9 @@ class ManualPositionDetector:
             "rejected_actions": [],
             "alerts": []
         }
+        report["guardian_mode"] = mode_name
+        report["guardian_status"] = "ACTIVE" if g_mode != GuardianMode.OFF else "OFF"
+        self.last_report = report
 
         if g_mode == GuardianMode.OFF:
             return report
@@ -309,11 +331,15 @@ class ManualPositionDetector:
                 "type": pos.order_type.value,
                 "volume": pos.volume,
                 "magic": pos.magic,
-                "classification": cls.value
+                "classification": cls.value,
+                "guardian_status": "UNMANAGED",
+                "guardian_mode": mode_name,
+                "skip_reason_code": None,
             }
 
             # If position is OTHER_EA or UNKNOWN: alert-only by default, never modify [2A-v3]
             if cls in (PositionClass.OTHER_EA, PositionClass.UNKNOWN):
+                report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
                 alert_key = f"{cls.value}_{ticket}"
                 if not self._should_throttle_alert(alert_key, current_time):
                     alert_msg = (
@@ -326,11 +352,15 @@ class ManualPositionDetector:
 
             # Only MANUAL positions are processed for guardian management [2A-v3]
             if cls != PositionClass.MANUAL:
+                report["detected_positions"][ticket]["skip_reason_code"] = (
+                    SkipReasonCode.IGNORED.value if cls == PositionClass.EXCLUDED else SkipReasonCode.USER_OWNED.value
+                )
                 continue
 
             # Check if ticket or symbol is explicitly ignored (/ignore) [2B-v3.2]
             if self.registry.is_ignored(ticket, symbol=pos.symbol):
                 logger.debug(f"Ticket #{ticket} ({pos.symbol}) is ignored. Monitoring only.")
+                report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.IGNORED.value
                 continue
 
             # Directional conflict alert against bot positions (never blocks manual entry) [2D-v3]
@@ -349,6 +379,14 @@ class ManualPositionDetector:
 
             # Update or adopt position in registry
             record, user_override = self.registry.update_position_state(pos, now=current_time)
+            if record.is_user_owned():
+                report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.USER_OWNED.value
+                continue
+            if record.is_ignored:
+                report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.IGNORED.value
+                continue
+            if record.is_in_grace(current_time):
+                report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.GRACE_PERIOD.value
             if user_override:
                 logger.warning(f"[OVERRIDE_ACTIVE] Ticket #{ticket} permanently transferred to USER ownership [2B-v3].")
 
@@ -388,6 +426,10 @@ class ManualPositionDetector:
 
             # 6. Handle Alert Action (Oversized, Underwater, or Observation) [2C-v3, 2E-v3]
             if assessment.action == "ALERT":
+                report["detected_positions"][ticket]["skip_reason_code"] = (
+                    SkipReasonCode.OVERSIZED_ALERT.value if assessment.is_oversized
+                    else SkipReasonCode.ALERT_ONLY_MODE.value
+                )
                 alert_key = f"{assessment.action}_{ticket}"
                 if not self._should_throttle_alert(alert_key, current_time):
                     hint = f"To opt out this trade, send: <code>/ignore {ticket}</code>"
@@ -407,7 +449,11 @@ class ManualPositionDetector:
                         f"• Hint: {hint}"
                     )
                     report["alerts"].append({"ticket": ticket, "message": alert_body})
-                    logger.warning(alert_body)
+                setup_key = str(record.plan.get("setup_id") or ticket)
+                rejection_reason = report["detected_positions"][ticket]["skip_reason_code"] or assessment.reason
+                if self._logged_rejections.get(setup_key) != rejection_reason:
+                    logger.warning(f"[GUARDIAN_REJECTED] #{ticket} {pos.symbol}: {assessment.reason}")
+                    self._logged_rejections[setup_key] = str(rejection_reason)
 
                 # Check underwater timeout handling [2C-v3.5]
                 if assessment.is_underwater:
@@ -455,6 +501,8 @@ class ManualPositionDetector:
                     continue
 
             if assessment.action == "NONE":
+                if not report["detected_positions"][ticket]["skip_reason_code"]:
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
                 continue
 
             # 7. Validate proposed action against policy guards [SAFETY]
@@ -468,12 +516,21 @@ class ManualPositionDetector:
             )
 
             if not allowed:
+                if "grace period" in policy_reason.lower():
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.GRACE_PERIOD.value
+                elif "ownership is user" in policy_reason.lower():
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.USER_OWNED.value
+                elif "alert_only" in policy_reason.lower() or "observe" in policy_reason.lower():
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
                 report["rejected_actions"].append({
                     "ticket": ticket,
                     "action": assessment.action,
                     "reason": policy_reason
                 })
-                logger.info(f"[ACTION_DECLINED] #{ticket} {assessment.action}: {policy_reason}")
+                log_key = str(record.plan.get("setup_id") or ticket)
+                if self._logged_rejections.get(log_key) != policy_reason:
+                    logger.info(f"[ACTION_DECLINED] #{ticket} {assessment.action}: {policy_reason}")
+                    self._logged_rejections[log_key] = policy_reason
                 continue
 
             # 8. Execute validated action atomically [2B-v3.5, 2E-v3]
@@ -484,6 +541,8 @@ class ManualPositionDetector:
                 symbol_info=s_info
             )
             if success:
+                report["detected_positions"][ticket]["guardian_status"] = "MANAGED"
+                report["detected_positions"][ticket]["skip_reason_code"] = None
                 report["executed_actions"].append({
                     "ticket": ticket,
                     "action": assessment.action,
@@ -500,6 +559,8 @@ class ManualPositionDetector:
                 )
                 report["alerts"].append({"ticket": ticket, "message": exec_notification})
             else:
+                if not report["detected_positions"][ticket]["skip_reason_code"]:
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
                 report["rejected_actions"].append({
                     "ticket": ticket,
                     "action": assessment.action,

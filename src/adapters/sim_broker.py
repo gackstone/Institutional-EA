@@ -63,6 +63,14 @@ class SimBroker(BrokerAdapter):
             "spread": info.spread * info.point
         }
 
+    def get_symbol_info(self, symbol: str) -> Optional[SymbolInfo]:
+        from src.manual_mgmt.classifier import clean_base_symbol
+        exact = self._symbol_infos.get(symbol)
+        if exact is not None:
+            return exact
+        base = clean_base_symbol(symbol)
+        return next((info for name, info in self._symbol_infos.items() if clean_base_symbol(name) == base), None)
+
     def update_market_price(self, symbol: str, bid: float, ask: float) -> None:
         """Updates instantaneous quote prices and evaluates open position triggers."""
         self._current_prices[symbol] = {
