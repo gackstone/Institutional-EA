@@ -475,6 +475,7 @@ class MobileSyncManager:
         snap = self.ctx.mt5_sync.get_snapshot()
         acc = snap.get("account") or {}
         positions = snap.get("positions") or []
+        pending_orders = snap.get("pending_orders") or []
         balance = float(acc.get("balance", 0.0) or 0.0)
         equity = float(acc.get("equity", 0.0) or 0.0)
         floating = round(equity - balance, 2) if (balance or equity) else round(
@@ -493,6 +494,7 @@ class MobileSyncManager:
             "broker": str(acc.get("broker") or "Not Connected"),
             "accountMasked": _mask_account_number(acc.get("account_number")),
             "openPositionsCount": len(positions),
+            "pendingOrdersCount": len(pending_orders),
             "updatedAt": snap.get("last_sync_at"),
         }
 
@@ -507,7 +509,8 @@ class MobileSyncManager:
             sum(float(p.get("profit", 0.0) or 0.0) for p in positions), 2
         )
 
-        trades = self.ctx.repo.get_trade_records(limit=2000) or []
+        get_all = getattr(self.ctx.repo, "get_all_trade_records", None)
+        trades = (get_all() if callable(get_all) else self.ctx.repo.get_trade_records(limit=2000)) or []
         closed = [
             t for t in trades
             if str(t.get("status", "")).upper() == "CLOSED" or bool(t.get("closed_at"))
@@ -534,6 +537,7 @@ class MobileSyncManager:
 
         deals_count = len(closed)
         open_positions_count = len(positions)
+        pending_orders_count = len(snap.get("pending_orders") or [])
         trades_today = today_closed_count + open_positions_count
         today_pnl = round(today_realized_pnl + floating_pnl, 2)
         total_profit = round(realized_total_profit, 2) if deals_count > 0 else today_pnl
@@ -544,6 +548,7 @@ class MobileSyncManager:
             "todayRealizedPnl": round(today_realized_pnl, 2),
             "todayClosedCount": today_closed_count,
             "openPositionsCount": open_positions_count,
+            "pendingOrdersCount": pending_orders_count,
             "totalProfit": total_profit,
             "winRate": win_rate,
             "dealsCount": deals_count,
@@ -574,6 +579,7 @@ class MobileSyncManager:
                 ownership = "BOT_OWN"
             out.append({
                 "ticket": int(p.get("ticket", 0) or 0),
+                "positionId": p.get("position_id", p.get("identifier")),
                 "symbol": sym or canon,
                 "canonicalSymbol": canon or sym,
                 "type": pos_type,
@@ -583,6 +589,7 @@ class MobileSyncManager:
                 "sl": float(sl_val) if sl_val is not None and float(sl_val) > 0 else None,
                 "tp": float(tp_val) if tp_val is not None and float(tp_val) > 0 else None,
                 "profit": round(float(p.get("profit", 0.0) or 0.0), 2),
+                "commission": round(float(p.get("commission", 0.0) or 0.0), 2),
                 "swap": round(float(p.get("swap", 0.0) or 0.0), 2),
                 "openTime": int(open_ts),
                 "digits": digits,
@@ -594,6 +601,51 @@ class MobileSyncManager:
             "currency": str(acc.get("currency") or "USD"),
             "updatedAt": snap.get("last_sync_at"),
         }
+
+    def build_orders_payload(self) -> Dict[str, Any]:
+        """Returns the complete current pending-order snapshot from MT5."""
+        snap = self.ctx.mt5_sync.get_snapshot()
+        orders = []
+        for order in snap.get("pending_orders") or []:
+            symbol = str(order.get("symbol") or "")
+            if not symbol:
+                continue
+            order_type = order.get("type", "")
+            try:
+                order_type = int(order_type)
+            except (TypeError, ValueError):
+                order_type = str(order_type)
+            mt5_order_types = {
+                2: ("BUY_LIMIT", "BUY"), 3: ("SELL_LIMIT", "SELL"),
+                4: ("BUY_STOP", "BUY"), 5: ("SELL_STOP", "SELL"),
+                6: ("BUY_STOP_LIMIT", "BUY"), 7: ("SELL_STOP_LIMIT", "SELL"),
+            }
+            type_name, direction = mt5_order_types.get(order_type, (str(order_type), "UNKNOWN"))
+            created = order.get("time_setup", order.get("created_at", order.get("time", 0)))
+            if isinstance(created, (int, float)):
+                created_at = int(created)
+            else:
+                created_at = int(_parse_iso_ts(created) or 0)
+            expiry = order.get("time_expiration", order.get("expires_at"))
+            if isinstance(expiry, (int, float)):
+                expires_at = int(expiry) if expiry > 0 else None
+            else:
+                expires_at = int(_parse_iso_ts(expiry) or 0) or None
+            orders.append({
+                "ticket": int(order.get("ticket", 0) or 0),
+                "symbol": symbol,
+                "canonicalSymbol": canonical_symbol(symbol),
+                "type": type_name,
+                "direction": direction,
+                "volume": float(order.get("volume", 0.0) or 0.0),
+                "price": float(order.get("price", order.get("price_open", 0.0)) or 0.0),
+                "sl": float(order.get("sl", 0.0) or 0.0) or None,
+                "tp": float(order.get("tp", 0.0) or 0.0) or None,
+                "createdAt": created_at,
+                "expiresAt": expires_at,
+                "status": "PENDING",
+            })
+        return {"orders": orders, "updatedAt": snap.get("last_sync_at")}
 
     def build_trades_payload(self, query: Dict[str, List[str]]) -> Dict[str, Any]:
         snap = self.ctx.mt5_sync.get_snapshot()
@@ -611,8 +663,10 @@ class MobileSyncManager:
         from_ts = _parse_iso_ts(from_iso)
         to_ts = _parse_iso_ts(to_iso)
 
+        get_all = getattr(self.ctx.repo, "get_all_trade_records", None)
+        records = get_all() if callable(get_all) else self.ctx.repo.get_trade_records(limit=2000)
         raw_trades = [
-            t for t in (self.ctx.repo.get_trade_records(limit=2000) or [])
+            t for t in (records or [])
             if str(t.get("status", "")).upper() == "CLOSED" or bool(t.get("closed_at"))
         ]
         normalized: List[Dict[str, Any]] = []
@@ -662,6 +716,7 @@ class MobileSyncManager:
 
             normalized.append({
                 "ticket": ticket,
+                "positionId": t.get("correlation_id"),
                 "symbol": sym or canon,
                 "canonicalSymbol": canon or sym,
                 "direction": direction,
@@ -671,6 +726,8 @@ class MobileSyncManager:
                 "sl": float(sl_p) if sl_p is not None and float(sl_p) > 0 else None,
                 "tp": float(tp_p) if tp_p is not None and float(tp_p) > 0 else None,
                 "pnl": pnl,
+                "commission": round(float(t.get("commission", 0.0) or 0.0), 2),
+                "swap": round(float(t.get("swap", 0.0) or 0.0), 2),
                 "openedAt": str(opened_at) if opened_at else None,
                 "closedAt": str(closed_at) if closed_at else None,
                 "durationSec": duration_sec,
@@ -892,6 +949,7 @@ class MobileSyncManager:
                 "account": self.build_account_payload(),
                 "stats": self.build_stats_payload(),
                 "positions": self.build_positions_payload()["positions"],
+                "orders": self.build_orders_payload()["orders"],
                 "symbols": self.build_symbols_payload(),
             },
         }
@@ -914,9 +972,15 @@ class MobileSyncManager:
         positions_payload = self.build_positions_payload()["positions"]
         symbols_payload = self.build_symbols_payload()["symbols"]
 
-        # Closed trades only (up to 150 most recent)
-        trades_page = self.build_trades_payload({"page": ["1"], "limit": ["150"]})
-        closed_trades = trades_page.get("items") or []
+        # Keep the cloud mirror complete: the API endpoint remains paginated, while the
+        # snapshot publishes every persisted closed trade for backward compatibility.
+        trades_page = self.build_trades_payload({"page": ["1"], "limit": ["100"]})
+        closed_trades = list(trades_page.get("items") or [])
+        while trades_page.get("hasMore"):
+            trades_page = self.build_trades_payload({
+                "page": [str(int(trades_page.get("page", 1)) + 1)], "limit": ["100"]
+            })
+            closed_trades.extend(trades_page.get("items") or [])
 
         # Signals (up to 40)
         try:
@@ -978,6 +1042,7 @@ class MobileSyncManager:
             "account": account_payload,
             "stats": stats_payload,
             "positions": positions_payload,
+            "orders": self.build_orders_payload()["orders"],
             "trades": closed_trades,
             "signals": signals,
             "symbols": symbols_payload,
@@ -995,7 +1060,8 @@ class MobileSyncManager:
         sync_ts = _parse_iso_ts(last_sync_at)
         lag_sec = round(max(0.0, now_ts - sync_ts), 2) if sync_ts else None
 
-        trades = self.ctx.repo.get_trade_records(limit=2000) or []
+        get_all = getattr(self.ctx.repo, "get_all_trade_records", None)
+        trades = (get_all() if callable(get_all) else self.ctx.repo.get_trade_records(limit=2000)) or []
         closed_count = len([t for t in trades if str(t.get("status", "")).upper() == "CLOSED" or bool(t.get("closed_at"))])
         eq_snaps = self.ctx.repo.get_balance_snapshots(limit=500) or []
         positions = snap.get("positions") or []
@@ -1186,6 +1252,8 @@ class MobileSyncManager:
                     self._send_json(200, manager.build_stats_payload())
                 elif path == "/api/mobile/v1/positions":
                     self._send_json(200, manager.build_positions_payload())
+                elif path == "/api/mobile/v1/orders":
+                    self._send_json(200, manager.build_orders_payload())
                 elif path == "/api/mobile/v1/trades":
                     self._send_json(200, manager.build_trades_payload(query))
                 elif path == "/api/mobile/v1/candles":

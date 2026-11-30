@@ -20,6 +20,7 @@ import {
   MobilePairingQrPayloadSchema,
   MobilePairResponseSchema,
   MobilePositionsResponseSchema,
+  MobileOrdersResponseSchema,
   MobileSseEventSchema,
   MobileStatsSchema,
   MobileStatusSchema,
@@ -35,6 +36,7 @@ import {
   type MobilePairingQrPayload,
   type MobilePairResponse,
   type MobilePositionsResponse,
+  type MobileOrdersResponse,
   type MobileSseEvent,
   type MobileStats,
   type MobileStatus,
@@ -700,6 +702,7 @@ export class MobileSyncClient {
 
       return {
         ticket,
+        positionId: t.positionId ?? t.position_id ?? t.correlation_id ?? null,
         symbol: sym,
         canonicalSymbol: canon,
         direction: String(t.direction || "BUY").toUpperCase() === "SELL" ? ("SELL" as const) : ("BUY" as const),
@@ -709,6 +712,8 @@ export class MobileSyncClient {
         sl: slRaw !== undefined && slRaw !== null && Number(slRaw) > 0 ? Number(slRaw) : null,
         tp: tpRaw !== undefined && tpRaw !== null && Number(tpRaw) > 0 ? Number(tpRaw) : null,
         pnl: Number(Number(t.pnl ?? t.profit ?? 0).toFixed(2)),
+        commission: Number(t.commission ?? 0),
+        swap: Number(t.swap ?? 0),
         openedAt,
         closedAt,
         durationSec,
@@ -819,6 +824,7 @@ export class MobileSyncClient {
         }
         return {
           ticket,
+          positionId: p.positionId ?? p.position_id ?? p.identifier ?? null,
           symbol: sym,
           canonicalSymbol: canon,
           type: rawDirection as "BUY" | "SELL",
@@ -828,6 +834,7 @@ export class MobileSyncClient {
           sl,
           tp,
           profit: Number(p.profit ?? 0),
+          commission: Number(p.commission ?? 0),
           swap: Number(p.swap ?? 0),
           openTime: openTimeSec,
           digits: Number(p.digits ?? (canon.includes("JPY") ? 3 : 2)),
@@ -847,6 +854,15 @@ export class MobileSyncClient {
     const res = await this.requestJson("GET", "/api/mobile/v1/positions", MobilePositionsResponseSchema, signal);
     this.diagnostics.streamTimes.positions = res.updatedAt;
     return res;
+  }
+
+  async getPendingOrders(signal?: AbortSignal): Promise<MobileOrdersResponse> {
+    if (this.isCloudMode()) {
+      const snap = await this.fetchCloudSnapshot(signal);
+      const raw = Array.isArray(snap.orders) ? snap.orders : [];
+      return MobileOrdersResponseSchema.parse({ orders: raw, updatedAt: snap.updatedAt || null });
+    }
+    return this.requestJson("GET", "/api/mobile/v1/orders", MobileOrdersResponseSchema, signal);
   }
 
   async getSymbols(signal?: AbortSignal): Promise<MobileSymbolsResponse> {

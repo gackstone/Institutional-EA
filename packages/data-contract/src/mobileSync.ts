@@ -69,6 +69,7 @@ export const MobileAccountSchema = z.object({
   broker: z.string(),
   accountMasked: z.string(),
   openPositionsCount: z.number().int().nonnegative(),
+  pendingOrdersCount: z.number().int().nonnegative().optional(),
   updatedAt: z.string().nullable(),
 });
 export type MobileAccount = z.infer<typeof MobileAccountSchema>;
@@ -78,6 +79,7 @@ export const MobileStatsSchema = z.object({
   todayRealizedPnl: z.number().finite().optional(),
   todayClosedCount: z.number().int().nonnegative().optional(),
   openPositionsCount: z.number().int().nonnegative().optional(),
+  pendingOrdersCount: z.number().int().nonnegative().optional(),
   totalProfit: z.number().finite(),
   winRate: z.number().min(0).max(100),
   dealsCount: z.number().int().nonnegative(),
@@ -91,6 +93,7 @@ export type MobileStats = z.infer<typeof MobileStatsSchema>;
 
 export const MobilePositionSchema = z.object({
   ticket: z.number().int().positive(),
+  positionId: z.union([z.number().int(), z.string()]).nullable().optional(),
   symbol: z.string().min(1),
   canonicalSymbol: z.string().min(1),
   type: z.enum(["BUY", "SELL"]),
@@ -100,6 +103,7 @@ export const MobilePositionSchema = z.object({
   sl: z.number().finite().nullable(),
   tp: z.number().finite().nullable(),
   profit: z.number().finite(),
+  commission: z.number().finite().optional(),
   swap: z.number().finite().default(0),
   openTime: z.number().int().nonnegative(),
   digits: z.number().int().min(0).max(8).default(2),
@@ -116,8 +120,31 @@ export const MobilePositionsResponseSchema = z.object({
 });
 export type MobilePositionsResponse = z.infer<typeof MobilePositionsResponseSchema>;
 
+export const MobilePendingOrderSchema = z.object({
+  ticket: z.number().int().nonnegative(),
+  symbol: z.string(),
+  canonicalSymbol: z.string().optional(),
+  type: z.union([z.number(), z.string()]),
+  direction: z.enum(["BUY", "SELL", "UNKNOWN"]).optional(),
+  volume: z.number().nonnegative(),
+  price: z.number().finite(),
+  sl: z.number().finite().nullable(),
+  tp: z.number().finite().nullable(),
+  createdAt: z.number().int().nonnegative(),
+  expiresAt: z.number().int().nonnegative().nullable(),
+  status: z.string().default("PENDING"),
+});
+export type MobilePendingOrder = z.infer<typeof MobilePendingOrderSchema>;
+
+export const MobileOrdersResponseSchema = z.object({
+  orders: z.array(MobilePendingOrderSchema),
+  updatedAt: z.string().nullable().optional(),
+});
+export type MobileOrdersResponse = z.infer<typeof MobileOrdersResponseSchema>;
+
 export const MobileTradeRecordSchema = z.object({
   ticket: z.number().int(),
+  positionId: z.union([z.number().int(), z.string()]).nullable().optional(),
   symbol: z.string().min(1),
   canonicalSymbol: z.string().min(1),
   direction: z.enum(["BUY", "SELL"]),
@@ -127,6 +154,8 @@ export const MobileTradeRecordSchema = z.object({
   sl: z.number().finite().nullable(),
   tp: z.number().finite().nullable(),
   pnl: z.number().finite(),
+  commission: z.number().finite().optional(),
+  swap: z.number().finite().optional(),
   openedAt: z.string().nullable(),
   closedAt: z.string().nullable(),
   durationSec: z.number().nonnegative().nullable(),

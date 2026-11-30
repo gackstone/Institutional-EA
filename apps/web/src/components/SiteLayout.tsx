@@ -41,10 +41,10 @@ export const SiteHeader: React.FC = () => {
           />
           <div className="leading-tight">
             <div className="text-sm font-bold tracking-wide text-[#F3F4F6]">
-              INSTITUTIONAL EA
+              Institutional EA
             </div>
-            <div className="font-mono text-[10px] uppercase tracking-wider text-[#6B7280]">
-              MT5 Algorithmic Ecosystem
+            <div className="text-[12px] font-normal tracking-normal text-[#64748b] dark:text-[#94a3b8]">
+              powered by arcade fx
             </div>
           </div>
         </Link>

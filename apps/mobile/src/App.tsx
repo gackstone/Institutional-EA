@@ -28,6 +28,7 @@ import {
   MOBILE_SYNC_SCHEMA_VERSION,
   MobileAccountSchema,
   MobilePositionSchema,
+  MobilePendingOrderSchema,
   MobileStatsSchema,
   MobileStatusSchema,
   MobileSymbolsResponseSchema,
@@ -37,6 +38,7 @@ import {
   type MobileDrawingsResponse,
   type MobileEquityResponse,
   type MobilePosition,
+  type MobilePendingOrder,
   type MobileStats,
   type MobileStatus,
   type MobileSymbolsResponse,
@@ -59,6 +61,7 @@ export default function App(): React.ReactElement {
   const [account, setAccount] = useState<MobileAccount | null>(null);
   const [stats, setStats] = useState<MobileStats | null>(null);
   const [positions, setPositions] = useState<MobilePosition[]>([]);
+  const [pendingOrders, setPendingOrders] = useState<MobilePendingOrder[]>([]);
   const [symbolsData, setSymbolsData] = useState<MobileSymbolsResponse | null>(null);
   const [equityRange, setEquityRange] = useState<EquityRange>("1W");
   const [equity, setEquity] = useState<MobileEquityResponse | null>(null);
@@ -134,6 +137,7 @@ export default function App(): React.ReactElement {
         setAccount(cached.account);
         setStats(cached.stats);
         setPositions(cached.positions || []);
+        setPendingOrders(cached.pendingOrders || []);
         setSymbolsData(cached.symbols);
         setEquity(cached.equity);
         setActivity(cached.activity || []);
@@ -173,6 +177,7 @@ export default function App(): React.ReactElement {
       account: MobileAccount | null;
       stats: MobileStats | null;
       positions: MobilePosition[];
+      pendingOrders: MobilePendingOrder[];
       symbols: MobileSymbolsResponse | null;
       equity: MobileEquityResponse | null;
       activity: MobileActivityEvent[];
@@ -196,6 +201,7 @@ export default function App(): React.ReactElement {
         account: nextAccount,
         stats: overrides?.stats !== undefined ? overrides.stats : stats,
         positions: overrides?.positions !== undefined ? overrides.positions : positions,
+        pendingOrders: overrides?.pendingOrders !== undefined ? overrides.pendingOrders : pendingOrders,
         symbols: overrides?.symbols !== undefined ? overrides.symbols : symbolsData,
         candlesByKey: candlesCacheRef.current,
         drawingsByKey: drawingsCacheRef.current,
@@ -203,7 +209,7 @@ export default function App(): React.ReactElement {
         activity: overrides?.activity !== undefined ? overrides.activity : activity,
       }).catch(() => {});
     },
-    [credentials?.deviceId, status, account, stats, positions, symbolsData, equity, activity]
+    [credentials?.deviceId, status, account, stats, positions, pendingOrders, symbolsData, equity, activity]
   );
 
   const handleRevoked = useCallback(async () => {
@@ -262,11 +268,12 @@ export default function App(): React.ReactElement {
       else setIsLoading(true);
 
       try {
-        const [st, acc, stStats, posRes, symRes, eqRes, actRes] = await Promise.all([
+        const [st, acc, stStats, posRes, ordersRes, symRes, eqRes, actRes] = await Promise.all([
           client.getStatus(),
           client.getAccount(),
           client.getStats(),
           client.getPositions(),
+          client.getPendingOrders(),
           client.getSymbols(),
           client.getEquity(equityRange),
           client.getActivity(40),
@@ -289,6 +296,7 @@ export default function App(): React.ReactElement {
         setAccount(acc);
         setStats(stStats);
         setPositions(posRes.positions);
+        setPendingOrders(ordersRes.orders);
         setSymbolsData(symRes);
         setEquity(eqRes);
         setActivity(actRes.events);
@@ -310,6 +318,7 @@ export default function App(): React.ReactElement {
           account: acc,
           stats: stStats,
           positions: posRes.positions,
+          pendingOrders: ordersRes.orders,
           symbols: symRes,
           equity: eqRes,
           activity: actRes.events,
@@ -374,6 +383,9 @@ export default function App(): React.ReactElement {
             if (p.stats) setStats(MobileStatsSchema.parse(p.stats));
             if (Array.isArray(p.positions)) {
               setPositions(z.array(MobilePositionSchema).parse(p.positions));
+            }
+            if (Array.isArray(p.orders)) {
+              setPendingOrders(z.array(MobilePendingOrderSchema).parse(p.orders));
             }
             if (p.symbols) {
               const parsedSyms = MobileSymbolsResponseSchema.parse(p.symbols);
@@ -641,6 +653,7 @@ export default function App(): React.ReactElement {
             account={account}
             stats={stats}
             positions={positions}
+            pendingOrders={pendingOrders}
             equity={equity}
             equityRange={equityRange}
             onSelectEquityRange={setEquityRange}

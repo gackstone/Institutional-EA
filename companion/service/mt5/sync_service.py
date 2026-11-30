@@ -105,6 +105,8 @@ class MT5SyncService:
             "timestamp": None,
         }
         self._previous_sl_tp: Dict[int, Tuple[float, float]] = {}
+        self._trade_history_cursor_ts = 0
+        self._trade_entry_deals: Dict[int, Any] = {}
 
     def _get_mt5(self) -> Any:
         if self._mt5_override is not None:
@@ -421,6 +423,8 @@ class MT5SyncService:
                                     "price": float(o.price_open),
                                     "sl": float(o.sl),
                                     "tp": float(o.tp),
+                                    "time_setup": int(getattr(o, "time_setup", 0) or 0),
+                                    "time_expiration": int(getattr(o, "time_expiration", 0) or 0),
                                     "magic": int(getattr(o, "magic", 0)),
                                 }
                             )
@@ -725,6 +729,7 @@ class MT5SyncService:
 
             item = {
                 "ticket": ticket_id,
+                "position_id": getattr(p, "identifier", None),
                 "symbol": p.symbol,
                 "direction": p.order_type.value if hasattr(p.order_type, "value") else str(p.order_type),
                 "volume": float(p.volume),
@@ -790,9 +795,11 @@ class MT5SyncService:
             return
         try:
             now_ts = int(time.time()) + 86400
-            start_ts = max(0, now_ts - 90 * 86400)
-            deals = history_fn(start_ts, now_ts) or []
-            if not deals:
+            # First sync imports complete account history; later syncs overlap one day
+            # so late broker corrections and partial closes are reconciled idempotently.
+            start_ts = max(0, self._trade_history_cursor_ts - 86400)
+            deals = history_fn(start_ts, now_ts)
+            if deals is None:
                 return
 
             in_deals: Dict[int, Any] = {}
@@ -805,16 +812,16 @@ class MT5SyncService:
                 pos_id = int(getattr(d, "position_id", 0) or getattr(d, "order", 0) or getattr(d, "ticket", 0))
                 if entry_kind == 0 and pos_id > 0:
                     in_deals[pos_id] = d
+                    self._trade_entry_deals[pos_id] = d
                 elif entry_kind in (1, 2):
                     out_deals.append(d)
 
-            # Persist the most recent 250 closed deals
-            for d in out_deals[-250:]:
+            for d in out_deals:
                 deal_ticket = int(getattr(d, "ticket", 0) or 0)
                 if deal_ticket <= 0:
                     continue
                 pos_id = int(getattr(d, "position_id", 0) or deal_ticket)
-                in_d = in_deals.get(pos_id)
+                in_d = in_deals.get(pos_id) or self._trade_entry_deals.get(pos_id)
                 sym = str(getattr(d, "symbol", "") or "")
                 d_type = int(getattr(d, "type", 0) or 0)
                 # Closing deal type is opposite to original position direction unless in_d is present
@@ -868,6 +875,7 @@ class MT5SyncService:
                         "closed_at": closed_iso,
                     }
                 )
+            self._trade_history_cursor_ts = max(self._trade_history_cursor_ts, now_ts - 86400)
         except Exception:
             pass
 

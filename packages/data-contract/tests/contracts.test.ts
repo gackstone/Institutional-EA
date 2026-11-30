@@ -16,6 +16,7 @@ import {
   MobileStatusSchema,
   MobilePairingQrPayloadSchema,
   MobileTradesPageSchema,
+  MobileOrdersResponseSchema,
   MobileDrawingsResponseSchema,
   checkSyncSchemaCompatibility,
   normalizeDrawingsCounts,
@@ -247,6 +248,26 @@ test("MobileTradesPageSchema validates empty state and v1.1.0 nextCursor", () =>
   assert.equal(emptyPage.summary.count, 0);
   assert.equal(emptyPage.items.length, 0);
   assert.equal(emptyPage.nextCursor, null);
+});
+
+test("MobileOrdersResponseSchema accepts additive pending order telemetry", () => {
+  const parsed = MobileOrdersResponseSchema.parse({
+    orders: [{
+      ticket: 990001,
+      symbol: "XAUUSD.m",
+      canonicalSymbol: "XAUUSD",
+      type: "BUY_STOP",
+      direction: "BUY",
+      volume: 0.02,
+      price: 2700,
+      sl: 2690,
+      tp: 2720,
+      createdAt: 1764000000,
+      expiresAt: null,
+    }],
+  });
+  assert.equal(parsed.orders[0].direction, "BUY");
+  assert.equal(parsed.orders[0].status, "PENDING");
 });
 
 test("normalizeDrawingsCounts populates both camelCase and uppercase layer keys for ChartsScreen parity", () => {

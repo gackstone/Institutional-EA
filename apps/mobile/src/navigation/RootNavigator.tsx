@@ -35,6 +35,7 @@ import type {
   MobileDrawingsResponse,
   MobileEquityResponse,
   MobilePosition,
+  MobilePendingOrder,
   MobileStats,
   MobileSymbolSpec,
   MobileTradeRecord,
@@ -60,6 +61,7 @@ interface RootNavigatorProps {
   account: MobileAccount | null;
   stats: MobileStats | null;
   positions: MobilePosition[];
+  pendingOrders: MobilePendingOrder[];
   equity: MobileEquityResponse | null;
   equityRange: EquityRange;
   onSelectEquityRange: (r: EquityRange) => void;
@@ -294,6 +296,7 @@ export function RootNavigator(props: RootNavigatorProps): React.ReactElement {
           <TradesScreen
             theme={theme}
             client={props.client}
+            pendingOrders={props.pendingOrders}
             symbols={props.symbols}
             onShowTradeOnChart={props.onShowTradeOnChart}
           />

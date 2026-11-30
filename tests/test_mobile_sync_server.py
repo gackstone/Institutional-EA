@@ -20,6 +20,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any, Dict, Tuple
 
 import pytest
@@ -98,6 +99,11 @@ def control_and_mobile_env(tmp_path: Path):
         "XAUUSD.m": {"digits": 2, "point": 0.01, "bid": 2712.50, "ask": 2712.70, "spread_points": 20.0},
         "USDJPY.m": {"digits": 3, "point": 0.001, "bid": 154.210, "ask": 154.225, "spread_points": 15.0},
     }
+    ctx.mt5_sync.pending_orders = [{
+        "ticket": 990001, "symbol": "XAUUSD.m", "type": 4, "volume": 0.02,
+        "price": 2700.0, "sl": 2690.0, "tp": 2720.0,
+        "time_setup": int(time.time()) - 30, "time_expiration": 0,
+    }]
 
     # Bind mobile server to 127.0.0.1 ephemeral port during tests
     ctx.mobile_sync.bind_host = "127.0.0.1"
@@ -214,6 +220,33 @@ def test_mobile_sync_strict_read_only_rejects_all_mutations(control_and_mobile_e
         assert body.get("error") == "READ_ONLY_ENFORCED"
 
 
+def test_mt5_history_import_has_no_250_deal_cutoff(control_and_mobile_env):
+    _, _, ctx = control_and_mobile_env
+    base_ts = int(time.time()) - 1000
+    deals = []
+    for index in range(270):
+        pos_id = 20000 + index
+        deals.append(SimpleNamespace(
+            ticket=30000 + index, position_id=pos_id, order=pos_id, entry=0,
+            symbol="XAUUSD.m", type=0, price=2700.0, time=base_ts + index,
+            volume=0.01, profit=0.0, commission=0.0, swap=0.0, magic=100101,
+        ))
+        deals.append(SimpleNamespace(
+            ticket=40000 + index, position_id=pos_id, order=pos_id, entry=1,
+            symbol="XAUUSD.m", type=1, price=2701.0, time=base_ts + index + 1,
+            volume=0.01, profit=1.0, commission=-0.1, swap=0.0, magic=100101,
+        ))
+
+    class HistoryBroker:
+        @staticmethod
+        def history_deals_get(_start, _end):
+            return deals
+
+    ctx.mt5_sync._sync_closed_deals(HistoryBroker())
+    records = ctx.repo.get_all_trade_records(status="CLOSED")
+    assert len(records) == 270
+
+
 def test_mobile_sync_rate_limiting_and_revocation(control_and_mobile_env):
     desktop_url, desktop_headers, ctx = control_and_mobile_env
     _, st = _http_req(f"{desktop_url}/api/mobile-sync/enable", method="POST", headers=desktop_headers, body={})
@@ -250,6 +283,7 @@ def test_mobile_sync_rate_limiting_and_revocation(control_and_mobile_env):
     assert acc["balance"] == 12500.0
     assert acc["equity"] == 12615.5
     assert acc["openPositionsCount"] == 1
+    assert acc["pendingOrdersCount"] == 1
     assert acc["balance"] == desktop_mt5["account"]["balance"]
     assert acc["equity"] == desktop_mt5["account"]["equity"]
 
@@ -263,12 +297,19 @@ def test_mobile_sync_rate_limiting_and_revocation(control_and_mobile_env):
     assert pos["positions"][0]["sl"] == desktop_position["sl"]
     assert pos["positions"][0]["tp"] == desktop_position["tp"]
 
+    code, orders = _http_req(f"{mobile_url}/api/mobile/v1/orders", headers=mobile_headers)
+    assert code == 200
+    assert len(orders["orders"]) == 1
+    assert orders["orders"][0]["ticket"] == 990001
+    assert orders["orders"][0]["price"] == 2700.0
+
     # The initial LAN SSE snapshot exposes the same core account/position values.
     sse_snapshot = ctx.mobile_sync.build_full_snapshot_event()["payload"]
     assert sse_snapshot["account"]["balance"] == acc["balance"]
     assert sse_snapshot["account"]["equity"] == acc["equity"]
     assert sse_snapshot["positions"][0]["sl"] == pos["positions"][0]["sl"]
     assert sse_snapshot["positions"][0]["tp"] == pos["positions"][0]["tp"]
+    assert sse_snapshot["orders"][0]["ticket"] == 990001
 
     code, stats = _http_req(f"{mobile_url}/api/mobile/v1/stats", headers=mobile_headers)
     assert code == 200
@@ -374,6 +415,8 @@ def test_cloud_bundle_sync_health_closed_deals_reconciliation_and_secret_scan(co
     assert len(bundle["symbols"]) == 2
     assert len(bundle["equityPoints"]) >= 2
     assert bundle["trades"] == []
+    assert bundle["orders"][0]["ticket"] == 990001
+    assert bundle["account"]["pendingOrdersCount"] == 1
 
     # 4. Fetch /api/sync/health
     code_h, health = _http_req(f"{desktop_url}/api/sync/health", headers=desktop_headers)

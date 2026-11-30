@@ -32,12 +32,14 @@ import type {
   MobileSymbolSpec,
   MobileTradeRecord,
   MobileTradesPage,
+  MobilePendingOrder,
 } from "@institutional-ea/data-contract";
 
 interface TradesScreenProps {
   theme: ThemeMode;
   client: MobileSyncClient | null;
   symbols: MobileSymbolSpec[];
+  pendingOrders: MobilePendingOrder[];
   onShowTradeOnChart: (trade: MobileTradeRecord) => void;
 }
 
@@ -49,6 +51,7 @@ export const TradesScreen = memo(function TradesScreen({
   theme,
   client,
   symbols,
+  pendingOrders,
   onShowTradeOnChart,
 }: TradesScreenProps): React.ReactElement {
   const tokens = getThemeTokens(theme);
@@ -469,6 +472,22 @@ export const TradesScreen = memo(function TradesScreen({
           removeClippedSubviews
           maxToRenderPerBatch={15}
           windowSize={7}
+          ListHeaderComponent={
+            <View style={[styles.pendingOrders, { backgroundColor: tokens.card, borderColor: tokens.borderSubtle }]}>
+              <Text style={[styles.pendingTitle, { color: tokens.text }]}>Pending Orders ({pendingOrders.length})</Text>
+              {pendingOrders.length === 0 ? (
+                <Text style={{ color: tokens.textDim, paddingVertical: 8 }}>No pending orders</Text>
+              ) : pendingOrders.map((order) => (
+                <View key={String(order.ticket)} style={[styles.pendingRow, { borderTopColor: tokens.borderSubtle }]}>
+                  <View>
+                    <Text style={{ color: tokens.text, fontWeight: "700" }}>{order.canonicalSymbol || order.symbol} · #{order.ticket}</Text>
+                    <Text style={{ color: tokens.textMuted }}>{order.type}{order.direction && order.direction !== "UNKNOWN" ? ` (${order.direction})` : ""} · {order.volume} lots</Text>
+                  </View>
+                  <Text style={{ color: tokens.accent, fontWeight: "700" }}>{formatPrice(order.price, 5)}</Text>
+                </View>
+              ))}
+            </View>
+          }
           ListEmptyComponent={
             !loading ? (
               <View style={styles.centerBox}>
@@ -674,6 +693,24 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     padding: 12,
     marginBottom: 8,
+  },
+  pendingOrders: {
+    borderRadius: 10,
+    borderWidth: 1,
+    padding: 12,
+    marginBottom: 12,
+  },
+  pendingTitle: {
+    fontSize: 15,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  pendingRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    borderTopWidth: 1,
+    paddingVertical: 9,
   },
   tradeTop: {
     flexDirection: "row",

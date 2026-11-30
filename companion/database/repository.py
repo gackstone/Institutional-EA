@@ -408,6 +408,22 @@ class CompanionRepository:
             finally:
                 conn.close()
 
+    def get_all_trade_records(self, status: Optional[str] = None) -> List[Dict[str, Any]]:
+        """Return all persisted records for complete mobile history and analytics."""
+        with self._lock:
+            conn = self._conn()
+            try:
+                if status:
+                    rows = conn.execute(
+                        "SELECT * FROM trade_records WHERE status = ? ORDER BY id DESC",
+                        (status.upper(),),
+                    ).fetchall()
+                else:
+                    rows = conn.execute("SELECT * FROM trade_records ORDER BY id DESC").fetchall()
+                return [dict(r) for r in rows]
+            finally:
+                conn.close()
+
     def cleanup_stale_open_trade_records(self, active_open_tickets: List[int]) -> int:
         """Removes stale status='OPEN' rows whose tickets are no longer open in MT5."""
         with self._lock:

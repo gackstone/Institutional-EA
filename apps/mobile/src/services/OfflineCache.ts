@@ -17,6 +17,7 @@ import {
   type MobileDrawingsResponse,
   type MobileEquityResponse,
   type MobilePosition,
+  type MobilePendingOrder,
   type MobileStats,
   type MobileStatus,
   type MobileSymbolsResponse,
@@ -59,6 +60,7 @@ export interface CachedTelemetrySnapshot {
   account: MobileAccount | null;
   stats: MobileStats | null;
   positions: MobilePosition[];
+  pendingOrders?: MobilePendingOrder[];
   symbols: MobileSymbolsResponse | null;
   candlesByKey: Record<string, MobileCandlesResponse>;
   drawingsByKey: Record<string, MobileDrawingsResponse>;
