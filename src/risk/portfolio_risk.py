@@ -57,6 +57,8 @@ class PortfolioRiskEngine:
         self.peak_equity: float = 0.0
         self.daily_starting_equity: float = 0.0
         self.daily_starting_balance: float = 0.0
+        self.daily_loss_pct: float = 0.0
+        self.daily_loss_tripped: bool = False
         self.daily_realized_loss: float = 0.0
         self.weekly_starting_equity: float = 0.0
         self.weekly_realized_loss: float = 0.0
@@ -100,11 +102,23 @@ class PortfolioRiskEngine:
         self.emergency_pause_active = False
         self.emergency_pause_reason = None
 
-    def initialize_day(self, equity: float, balance: Optional[float] = None) -> None:
-        """Called at start of day/session or first tick to calibrate baseline."""
-        today = datetime.now(timezone.utc).date()
-        if today != self.current_day or self.daily_starting_equity <= 0:
+    def initialize_day(
+        self,
+        equity: float,
+        balance: Optional[float] = None,
+        now_utc: Optional[datetime] = None,
+    ) -> None:
+        """Calibrates daily baselines and releases the daily lock at UTC midnight."""
+        now = now_utc or datetime.now(timezone.utc)
+        if now.tzinfo is None:
+            now = now.replace(tzinfo=timezone.utc)
+        today = now.astimezone(timezone.utc).date()
+        new_day = today != self.current_day
+        if new_day:
             self.current_day = today
+            self.daily_loss_tripped = False
+            self.daily_loss_pct = 0.0
+        if new_day or self.daily_starting_equity <= 0:
             self.daily_starting_equity = equity
             self.daily_starting_balance = balance if balance is not None and balance > 0 else equity
             self.daily_realized_loss = 0.0
@@ -131,6 +145,8 @@ class PortfolioRiskEngine:
         else:
             eq_val = float(equity)
             bal_val = float(balance) if balance is not None else eq_val
+
+        self.initialize_day(eq_val, bal_val)
 
         if self.initial_balance <= 0:
             self.initial_balance = bal_val
@@ -162,13 +178,16 @@ class PortfolioRiskEngine:
             self.peak_equity = eq_val
 
         # 1. Daily Loss %
-        day_ref = (
-            self.daily_starting_balance
-            if self.profile.drawdown_type == DrawdownType.DAILY_START_BALANCE
-            else self.daily_starting_equity
-        )
+        # The daily guard uses the UTC day-start equity baseline so realized
+        # losses (reflected in balance/equity) and floating losses both count.
+        day_ref = self.daily_starting_equity
         daily_loss_money = max(0.0, day_ref - eq_val)
         daily_loss_pct = (daily_loss_money / day_ref * 100.0) if day_ref > 0 else 0.0
+        self.daily_loss_pct = daily_loss_pct
+        daily_limit_enabled = bool(getattr(self.config, "max_daily_loss_enabled", False))
+        daily_limit_pct = float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0)
+        if daily_limit_enabled and daily_limit_pct > 0 and daily_loss_pct >= daily_limit_pct:
+            self.daily_loss_tripped = True
 
         # 2. Total Drawdown %
         if self.profile.drawdown_type == DrawdownType.STATIC:
@@ -184,9 +203,7 @@ class PortfolioRiskEngine:
             dd_money = max(0.0, ref - eq_val)
             dd_pct = (dd_money / ref * 100.0) if ref > 0 else 0.0
 
-        # Check safety buffer and hard limit for institutional prop firm and live profiles
-        # Note: Daily-loss limits have been completely removed per architecture directive.
-        # Drawdown tracking remains for total account drawdown metrics only.
+        # Check safety buffer and hard limit for institutional prop firm and live profiles.
         if getattr(self.profile, "profile_name", None) in [AccountProfile.PROP, AccountProfile.LIVE]:
             dd_limit = float(getattr(self.profile, "max_total_drawdown_percent", 10.0))
             buffer_ratio = float(getattr(self.profile, "safety_buffer_percent", 80.0)) / 100.0
@@ -214,13 +231,12 @@ class PortfolioRiskEngine:
 
     def reset_state(self, current_balance: float) -> None:
         """
-        Sets challenge baseline, day-start balance, and peak equity to current balance,
-        and clears daily counters.
+        Resets challenge and non-daily counters. Daily loss state remains locked
+        until its UTC rollover so a manual reset cannot bypass the configured cap.
         """
         self.initial_balance = current_balance
         self.peak_equity = current_balance
-        self.daily_starting_balance = current_balance
-        self.daily_starting_equity = current_balance
+        # Daily loss protection is day-scoped and can only reset at UTC rollover.
         self.last_known_balance = current_balance
         self.daily_realized_loss = 0.0
         self.weekly_realized_loss = 0.0
@@ -241,6 +257,14 @@ class PortfolioRiskEngine:
             "peak_equity": self.peak_equity,
             "daily_starting_balance": self.daily_starting_balance,
             "daily_starting_equity": self.daily_starting_equity,
+            "daily_loss_pct": self.daily_loss_pct,
+            "daily_loss_limit_enabled": bool(getattr(self.config, "max_daily_loss_enabled", False))
+            and float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0) > 0,
+            "daily_loss_limit_percent": float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0),
+            "daily_loss_tripped": self.daily_loss_tripped,
+            "daily_loss_resets_at_utc": datetime.combine(
+                self.current_day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc
+            ).isoformat(),
             "daily_realized_loss": self.daily_realized_loss,
             "consecutive_losses": self.consecutive_losses,
             "session_trades_count": self.session_trades_count,
@@ -271,15 +295,23 @@ class PortfolioRiskEngine:
                     is_same_day = True
                 else:
                     self.current_day = today
+                    self.daily_starting_equity = 0.0
+                    self.daily_starting_balance = 0.0
             except Exception:
                 self.current_day = today
 
         if is_same_day:
+            self.daily_loss_pct = float(data.get("daily_loss_pct", 0.0) or 0.0)
+            self.daily_loss_tripped = bool(data.get("daily_loss_tripped", False))
             if "daily_realized_loss" in data:
                 self.daily_realized_loss = float(data["daily_realized_loss"])
             if "session_trades_count" in data:
                 self.session_trades_count = int(data["session_trades_count"])
         else:
+            self.daily_starting_equity = 0.0
+            self.daily_starting_balance = 0.0
+            self.daily_loss_pct = 0.0
+            self.daily_loss_tripped = False
             self.daily_realized_loss = 0.0
             self.session_trades_count = 0
 
@@ -508,7 +540,7 @@ class PortfolioRiskEngine:
         and institutional prop firm rules.
         Returns: (is_permitted, rejection_reason)
         """
-        self.initialize_day(account.equity)
+        self.initialize_day(account.equity, account.balance)
         self.update_equity(account)
         self._auto_recover_consecutive_loss_breaker()
 
@@ -517,6 +549,17 @@ class PortfolioRiskEngine:
             return False, f"Kill switch is ACTIVE: {self.kill_switch_reason or 'STOP.flag present'}"
         if self.emergency_pause_active:
             return False, f"Emergency trading pause is ACTIVE: {self.emergency_pause_reason or 'Paused'}"
+
+        if (
+            bool(getattr(self.config, "max_daily_loss_enabled", False))
+            and float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0) > 0
+            and self.daily_loss_tripped
+        ):
+            limit_pct = float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0)
+            return False, (
+                f"Daily loss limit reached ({self.daily_loss_pct:.2f}% / {limit_pct:.2f}%); "
+                "new entries are blocked until the next UTC day."
+            )
 
         # 0b. DEMO Account Safety Lock (refuse REAL account when LIVE_TRADING_ENABLED is false)
         acct_mode = str(getattr(account, "trade_mode", "DEMO") or "DEMO").upper()
@@ -601,8 +644,8 @@ class PortfolioRiskEngine:
             if margin_level < 150.0:
                 return False, f"Margin level critical ({margin_level:.1f}% < 150.0% min requirement)."
 
-        # Note: Daily-loss limits and daily loss budget guards have been completely removed
-        # per architecture directive. Trades are evaluated based on structural risk and margin.
+        # The configured equity-based daily entry lock is checked before the
+        # structural and margin guards above; existing position management is unaffected.
 
         # 2c-2. Maximum Aggregate Open Risk Guard (using true effective open risk)
         max_agg_risk_pct = float(getattr(self.config, "max_aggregate_risk_percent", getattr(self.config, "max_aggregate_open_risk_percent", 0.50)))

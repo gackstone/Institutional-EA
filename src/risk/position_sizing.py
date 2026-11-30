@@ -289,7 +289,8 @@ class PositionSizingEngine:
             margin_req = (min_lot * symbol_info.margin_required) if getattr(symbol_info, "margin_required", 0) > 0 else 0.0
             min_loss_str = f"{min_lot_loss_native:,.2f} {native_curr} (${min_lot_loss_normalized:.2f} USD)" if is_cent else f"${min_lot_loss_normalized:.2f}"
             reason = (
-                f"MIN_VOLUME_EXCEEDS_RISK_BUDGET (MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET): Min lot {min_lot:.2f} risks {min_loss_str} "
+                f"MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET: Min lot {min_lot:.2f} risks {min_loss_str} "
+                f"[MIN_VOLUME_EXCEEDS_RISK_BUDGET] "
                 f"({min_lot_risk_pct:.2f}% of capital {capital_base:.2f} {native_curr}), exceeding target risk ({target_pct:.2f}%). "
                 f"Required margin: {margin_req:.2f} {native_curr}, estimated monetary risk: {min_lot_loss_native:.2f} {native_curr}. "
                 f"Required raw lot: {raw_volume:.4f}. Min balance needed: ${min_balance_needed:.2f}."

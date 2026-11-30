@@ -842,6 +842,7 @@ class EngineController:
                 pass
 
             portfolio_capacity = {}
+            risk_state = self.risk_engine.to_dict()
             try:
                 from src.risk.portfolio_capacity import DynamicPortfolioCapacityEngine
                 from src.core.contracts import AccountInfo, Position, OrderType
@@ -871,6 +872,9 @@ class EngineController:
                     margin=float(acc_d.get("margin", 0.0) or 0.0),
                     free_margin=float(acc_d.get("free_margin", 0.0) or 0.0),
                 )
+                if acc_obj.equity > 0 and acc_obj.balance > 0:
+                    self.risk_engine.update_equity(acc_obj)
+                    risk_state = self.risk_engine.to_dict()
                 pos_objs = [
                     Position(
                         ticket=int(p.get("ticket", 0) or 0),
@@ -922,7 +926,7 @@ class EngineController:
                 "last_signal": self.last_signal,
                 "last_trade": self.last_trade,
                 "last_execution_error": self.last_execution_error,
-                "risk_state": self.risk_engine.to_dict(),
+                "risk_state": risk_state,
                 "portfolio_capacity": portfolio_capacity,
                 "circuit_breaker_active": self.risk_engine.circuit_breaker_active,
                 "circuit_breaker_reason": self.risk_engine.circuit_breaker_reason,

@@ -706,6 +706,25 @@ class OrderManager:
                 candidate.rejection_reasons.extend(check.rejection_reasons)
                 return None
 
+            # A caller may supply a prevalidated checklist result. Refresh the
+            # equity-based daily guard at the final execution boundary so a
+            # loss reached after validation cannot authorize a stale order.
+            self.portfolio_risk.update_equity(account)
+            daily_limit_enabled = (
+                getattr(self.portfolio_risk.config, "max_daily_loss_enabled", False) is True
+                and float(
+                    getattr(self.portfolio_risk.config, "max_daily_loss_percent", 0.0) or 0.0
+                ) > 0
+            )
+            if daily_limit_enabled and self.portfolio_risk.daily_loss_tripped:
+                candidate.status = "REJECTED"
+                candidate.rejection_reasons.append(
+                    f"Daily loss limit reached ({self.portfolio_risk.daily_loss_pct:.2f}% / "
+                    f"{self.portfolio_risk.config.max_daily_loss_percent:.2f}%); "
+                    "new entries are blocked until the next UTC day."
+                )
+                return None
+
             # Re-verify capacity against any concurrent in-flight reservations
             in_flight_risk = sum(self._in_flight_risk_usd.values())
             if in_flight_risk > 0:

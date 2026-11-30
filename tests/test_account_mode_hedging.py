@@ -85,7 +85,8 @@ class TestAccountModeHedging(unittest.TestCase):
         )
         self.assertTrue(allowed, f"4th BUY position should be allowed under Hedging within risk caps. Reason: {reason}")
 
-        # Propose conflicting SELL position on XAUUSD.m -> must be rejected
+        # The default DEMO profile permits hedging, so the opposite SELL is
+        # independently authorized while the aggregate risk remains in budget.
         conflict_sell_cand = SignalCandidate(
             id="SIG_SELL_CONFLICT",
             symbol="XAUUSD.m",
@@ -106,8 +107,8 @@ class TestAccountModeHedging(unittest.TestCase):
             active_positions=active_positions,
             account=account
         )
-        self.assertFalse(allowed_conflict, "Opposite direction trade on same symbol must be blocked to prevent conflicting hedge exposure")
-        self.assertIn("Conflicting open position", reason_conflict)
+        self.assertTrue(allowed_conflict, f"DEMO hedging policy should permit the opposite position: {reason_conflict}")
+        self.assertIsNone(reason_conflict)
 
     def test_hedging_ticket_level_closing_logic(self):
         """Verifies closing specific position ticket leaves others intact."""

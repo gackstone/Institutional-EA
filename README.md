@@ -1,12 +1,11 @@
 # Institutional Multi-Timeframe MT5 Algorithmic Day-Trading Bot
 
 [![Platform](https://img.shields.io/badge/Platform-MetaTrader%205%20%7C%20Python%203.10%2B-blue.svg)]()
-[![Architecture](https://img.shields.io/badge/Architecture-Modular%20SMC%2FICT%20IPC-orange.svg)]()
-[![Tests](https://img.shields.io/badge/Tests-294%2F294%20Passing-brightgreen.svg)]()
-[![Build](https://img.shields.io/badge/MQL5%20Build-0%20Errors%20%7C%200%20Warnings-success.svg)]()
-[![Account Adaptation](https://img.shields.io/badge/Account%20Floor-%245%20Micro%2FCent-blueviolet.svg)]()
+[![Architecture](https://img.shields.io/badge/Architecture-Python%20%2B%20MQL5%20%2B%20Companion-orange.svg)]()
 
-Institutional-grade, multi-timeframe algorithmic trading system combining MetaTrader 5 (MQL5) with a high-performance Python quantitative engine. The bot features universal account-size adaptation (supporting any account from a $5 minimum floor upward, including Cent accounts), quantitative validation (Bailey & Lopez de Prado DSR, CSCV PBO, Monte Carlo ruin), dynamic regime detection, meta-labeling, GARCH/EWMA volatility modeling, fractional Kelly risk capping, execution TCA, and real-time CUSUM decay monitoring.
+Institutional EA is a MetaTrader 5 trading system with a Python strategy and risk engine, an MQL5 bridge, a Windows control companion, and a read-only Android companion. It contains multi-timeframe market-structure and liquidity analysis, configurable position sizing and portfolio checks, broker order validation, trade management, notifications, and monitoring tools.
+
+The repository also includes research and optional components for volatility/regime analysis, strategy evaluation, and adaptive learning. Their presence does not mean every module is enabled in a given configuration, that results are calibrated for every broker, or that the system is profitable. Trading results and execution quality must be evaluated on the intended broker and account using controlled demo testing.
 
 ---
 
@@ -17,43 +16,34 @@ Institutional-grade, multi-timeframe algorithmic trading system combining MetaTr
                     │               MetaTrader 5                   │
                     │  ┌────────────────────────────────────────┐  │
                     │  │           PythonBridgeEA.mq5           │  │
-                    │  │  - Single chart attachment (e.g. M15)  │  │
-                    │  │  - Chart labels & visual levels (PWH)  │  │
-                    │  │  - Local execution & order safety gate │  │
-                    │  │  - WebRequest fallback notifications   │  │
+                    │  │  - Account, symbol and market data     │  │
+                    │  │  - Native order checks and execution   │  │
+                    │  │  - Position and order responses        │  │
                     │  └──────────────────┬─────────────────────┘  │
                     └─────────────────────┼────────────────────────┘
-                                          │ TCP Socket IPC (Localhost)
-                                          │ Port 5555 (Data & Trade)
-                                          │ Port 5556 (Admin/Monitor)
+                                          │ Local TCP socket bridge
                     ┌─────────────────────┴────────────────────────┐
                     │            Python Algorithmic Engine         │
                     │  ┌────────────────────────────────────────┐  │
-                    │  │           src/core/bridge_server       │  │
-                    │  │  - Asynchronous event dispatcher       │  │
-                    │  │  - Heartbeat & connection supervisor   │  │
+                    │  │ src/core + src/smc + src/strategies    │  │
+                    │  │  - Data analysis and setup generation  │  │
                     │  └──────────────────┬─────────────────────┘  │
                     │                     │                        │
                     │  ┌──────────────────┴─────────────────────┐  │
-                    │  │      src/smc/ & src/risk/              │  │
-                    │  │  - Weekly / Daily liquidity sweeps     │  │
-                    │  │  - MTF cascading structure (W1->M15)   │  │
-                    │  │  - Exact tick-value lot sizing         │  │
-                    │  │  - Reward-to-Risk (min 1:2) filter     │  │
+                    │  │ src/risk + src/execution              │  │
+                    │  │  - Sizing, risk checks and order flow  │  │
+                    │  │  - Position and trade lifecycle logic │  │
                     │  └──────────────────┬─────────────────────┘  │
                     │                     │                        │
                     │  ┌──────────────────┴─────────────────────┐  │
-                    │  │      src/notifications/                │  │
-                    │  │  - 6-tier continuous activity feed     │  │
-                    │  │  - 10s silent batch digest queue       │  │
-                    │  │  - Immediate loud alerts (SIGNAL/TRADE)│  │
-                    │  │  - Telegram 429 rate-limit backoff     │  │
-                    │  │  - Interactive bot command handler     │  │
+                    │  │ src/notifications/ and companion events│  │
+                    │  │  - Telegram notifications and commands │  │
+                    │  │  - Companion state and event streams  │  │
                     │  └──────────────────┬─────────────────────┘  │
                     └─────────────────────┼────────────────────────┘
-                                          │ HTTPS (Proxy Supported)
-                                          ▼
-                                   Telegram Bot API
+                                          ├── Windows Companion (Electron/React)
+                                          ├── Android Companion (Expo, read-only)
+                                          └── Telegram Bot API (optional)
 ```
 
 ### Directory Structure
@@ -62,36 +52,40 @@ Institutional-grade, multi-timeframe algorithmic trading system combining MetaTr
 │   ├── Experts/PythonBridgeEA.mq5   # Native MT5 Expert Advisor bridge (compiled with MetaEditor)
 │   └── Sounds/                     # Native audio cues (signal.wav, trade.wav, alert.wav)
 ├── src/
-│   ├── core/                       # TCP bridge server, data contracts, session clock
+│   ├── core/                       # Orchestrator, data contracts, sessions and config
 │   ├── data/                       # Multi-timeframe loader, UTC conversion, broker cost model
 │   ├── smc/                        # Liquidity levels, market structure, FVG/OB, MTF analyzer
-│   ├── regime/                     # Gaussian volatility state classifier, shadow mode
-│   ├── risk/                       # Position sizing ($5 floor), GARCH/EWMA vol, Kelly, drawdown throttle, exposure
-│   ├── execution/                  # Pre-trade checklist, bridge client, order dispatcher
-│   │   └── analytics/              # TCA engine, slippage audit, time-of-day spread filter, idempotency
+│   ├── regime/                     # Regime classification components
+│   ├── risk/                       # Position sizing, portfolio risk and trade management
+│   ├── manual_mgmt/                # Manual-position detection, assessment and management
+│   ├── execution/                  # Pre-trade checks, MT5 bridge client and order management
+│   │   └── analytics/              # Execution cost, spread and idempotency components
 │   ├── monitoring/                 # CLI dashboard, CUSUM decay guard, PSI feature drift, deal reconciler
 │   ├── notifications/              # Telegram feed manager, transport, commands, formatting
-│   └── learning/                   # Champion/challenger evaluator, walk-forward, DSR, PBO, meta-labeling
+│   └── learning/                   # Research, evaluation and adaptive-learning components
 ├── companion/
 │   ├── database/                   # Embedded SQLite WAL schema, migrations & CompanionRepository
-│   ├── service/                    # Authenticated localhost-only Control Service & SSE event bus
-│   │   ├── api/                    # HTTP REST + /api/events SSE server (127.0.0.1:8765)
-│   │   ├── configuration/          # Versioned config validation, DEMO lock & rollback
-│   │   ├── mt5/                    # MT5 terminal sync, DEMO check & position ownership reconciliation
+│   ├── service/                    # Local control service, MT5 sync and event streams
+│   │   ├── api/                    # Authenticated REST API and SSE server
+│   │   ├── configuration/          # Config validation and history
+│   │   ├── mt5/                    # MT5 sync, account checks and deployment helpers
 │   │   ├── operations/             # Fixed-allowlist PowerShell & script Operations Runner
 │   │   ├── orchestration/          # Single-instance EngineController (start/pause/stop/emergency)
 │   │   └── security/               # Token auth, localhost bind guard & secret redaction
 │   ├── electron/                   # Electron main & preload IPC bridge
-│   └── src/                        # 16-screen React 19 + TypeScript Dark Trading Terminal UI
+│   └── src/                        # React + TypeScript desktop companion UI
+├── apps/mobile/                    # Expo Android/iOS read-only companion
+├── apps/web/                       # Vite web app for account and product flows
+├── supabase/                       # Cloud pairing, sync and account-related functions
 ├── config/
-│   ├── account_tiers.json          # $5-$50,000+ tiers (MICRO, MINI, SMALL, STANDARD, LARGE)
+│   ├── account_tiers.json          # Configured account-size profiles and thresholds
 │   ├── account_profiles.json       # DEMO, LIVE, and PROP firm parameters
-│   ├── instruments.json            # Per-instrument Gold (XAUUSD) & BTCUSD trading profiles
-│   ├── settings.json               # Authoritative runtime settings (DEMO mode, LIVE_TRADING_ENABLED=false)
-│   ├── risk_config.json            # Max daily loss, max trade risk %, drawdown caps
+│   ├── instruments.json            # Per-instrument settings, broker aliases and thresholds
+│   ├── settings.json               # Runtime mode, symbols and bridge settings
+│   ├── risk_config.json            # Daily-loss entry lock, sizing and portfolio limits
 │   ├── sessions.json               # London, NY, Asian session definitions
 │   ├── symbols.json                # Per-symbol minimum history and parameters
-│   └── strategy_config.json        # Unfiltered execution & strategy parameters
+│   └── strategy_config.json        # Strategy behavior and analysis settings
 ├── scripts/
 │   ├── start_supervisor.bat        # Launches supervisor (bridge server + trading bot)
 │   ├── supervisor.py               # Process supervisor with heartbeat & auto-recovery
@@ -102,7 +96,7 @@ Institutional-grade, multi-timeframe algorithmic trading system combining MetaTr
 │   ├── promotion_check.py          # Stage 8 empirical promotion gate evaluation (fail-closed)
 │   ├── verify_deep.py              # Deep architecture and regression test
 │   └── verify_all.py               # Comprehensive end-to-end regression suite
-├── tests/                          # 294 automated unit, integration & Golden Master test suites
+├── tests/                          # Python tests; JS/TS tests are in workspaces and packages
 ├── reports/                        # Sizing matrices, market profiles, validation reports
 ├── docs/                           # ARCHITECTURE.md, STRATEGY.md, SECURITY.md
 ├── CHANGELOG.md                    # Detailed version history and defect resolutions
@@ -149,7 +143,7 @@ Key libraries:
    ```
    https://api.telegram.org
    ```
-4. Attach `PythonBridgeEA` to **ONE chart only** (recommended: `EURUSD` or `XAUUSD`, timeframe `M15`).
+4. Attach `PythonBridgeEA` to **ONE chart only**, using a symbol approved by the configured trading universe (for example, `XAUUSD`). The EA chart timeframe is not a substitute for the Python engine's configured analysis timeframes.
 
 ### Step 3: Configure Environment Secrets (.env)
 Copy the template `.env.example` to `.env`:
@@ -221,10 +215,16 @@ cd companion
 npm start
 ```
 Key Capabilities:
-- **16-Screen Dark Trading Terminal:** Dashboard, Trading Engine, Market Watch, Signals, Open Positions & Pending Orders, Trade History, Risk Manager, Instruments (Gold & BTC), Configuration (with diff preview & rollback), MT5 Connection, Operations Centre, Error Centre, Structured Logs, Analytics, System Health, and Settings.
-- **Strict DEMO Safety Lock:** `LIVE_TRADING_ENABLED=false` and `execution_mode=DEMO` are enforced across configuration, MT5 account verification, and UI controls. Five DEMO operating modes are supported (`OBSERVE`, `DRY_RUN`, `DEMO_SCALPING`, `DEMO_FAST`, `DEMO_MANUAL_ASSIST`).
+- **Trading and monitoring interface:** Dashboard, engine controls, market watch, signals, positions and orders, trade history, risk, configuration, MT5 connection, operations, logs, analytics, health, and settings.
+- **Demo-first configuration:** The Python app defaults to DEMO. Selecting a real execution mode requires `LIVE_TRADING_ENABLED=true`; account-mode checks also exist in execution and companion paths. Verify the effective config and account mode before use.
 - **Fixed-Allowlist Operations Centre:** Executes approved PowerShell and Python maintenance/test operations without arbitrary command execution, with secret redaction and full SQLite audit trails.
 - **Persistent Error Centre:** Tracks `ACTIVE` issues with recommended recovery actions and preserves `RESOLVED` history in SQLite.
+
+### Android companion and pairing
+
+The Expo mobile app is intended for read-only monitoring. It can pair to the desktop companion over the local network or use the cloud pairing/sync flow. Pairing issues a separate mobile device credential; local credentials are stored as hashes by the companion service, and paired devices can be revoked. The sync API exposes snapshots and event updates for account, positions, orders, trades, charts, and activity. Mobile does not provide order execution or risk-setting controls. See [docs/MOBILE_REMOTE_ACCESS.md](docs/MOBILE_REMOTE_ACCESS.md) and [docs/mobile-sync.md](docs/mobile-sync.md).
+
+The web app under `apps/web/` contains website, account, and subscription-related flows. It is distinct from the Windows trading companion and local MT5 execution bridge.
 
 
 
@@ -232,48 +232,55 @@ Key Capabilities:
 
 ## 5. Account Profiles & Risk Controls
 
-The system supports three strict risk execution profiles configured in `config/account_profiles.json`:
+Risk configuration is loaded from `config/risk_config.json`; account-profile settings are in `config/account_profiles.json`. Values differ by profile and can also be overridden by the selected configuration directory or environment. Review the effective configuration before connecting a terminal.
 
-| Parameter | DEMO | LIVE | PROP (FTMO / MFF / Funded) |
-|---|---|---|---|
-| **MaxRiskPercentPerTrade** | 2.0% | 1.0% | 0.5% |
-| **MaxDailyLossPercent** | 5.0% | 3.0% | 4.0% |
-| **MaxTotalDrawdownPercent** | 10.0% | 6.0% | 8.0% |
-| **MinRewardToRisk** | 1:2.0 | 1:2.0 | 1:2.5 |
-| **ForceMinLotRiskFloor** | Active | Active | Active |
+### Signal analysis
 
-### Mathematical Position Sizing
-Lot sizes are calculated strictly according to account balance and broker contract specifications:
-$$\text{Loss Per Lot} = \frac{|\text{Entry} - \text{SL}|}{\text{Tick Size}} \times \text{Tick Value}$$
-$$\text{Calculated Lots} = \left\lfloor \frac{\text{Balance} \times \text{Risk \%}}{\text{Loss Per Lot} \times \text{Volume Step}} \right\rfloor \times \text{Volume Step}$$
+The primary market-structure pipeline combines weekly/daily reference levels, swing structure, liquidity interactions, fair value gaps, order blocks, and lower-timeframe confirmation. Additional components provide session-liquidity, SMT, volatility/regime, and strategy-specific analysis. Which checks are active depends on the runtime configuration.
 
-- **No Round-Up Risk Inflation:** Volumes are rounded *down* to `SYMBOL_VOLUME_STEP` and clamped between `SYMBOL_VOLUME_MIN` and `SYMBOL_VOLUME_MAX`.
-- **Minimum Lot Safety Floor:** If the minimum tradeable volume (`0.01` lots) risks more than `MaxRiskPercentPerTrade`, the trade is **automatically skipped** and logged with the exact risk percentage.
-- **Unified Profit Calculation:** Stop-loss risk and take-profit gains are computed using `OrderCalcProfit` through a shared code path including commission and spread estimates.
+The multi-timeframe analyzer gives directional votes the following weights: W1 = 1, D1 = 2, H4 = 4, H1 = 2, and M15 = 1. A bullish or bearish score of at least 7 is classified as strong bias; a score of at least 5 is weak bias; otherwise the result is ranging. This weighted classification is one input to setup evaluation. It is not a win probability or a guarantee of direction. See [src/smc/mtf_analyzer.py](src/smc/mtf_analyzer.py) and [src/smc/strategy_engine.py](src/smc/strategy_engine.py).
+
+### Current configuration and daily-loss behavior
+The checked-in `config/risk_config.json` sets `risk_percentage` to `0.25`, `max_risk_per_trade_percent` to `2.0`, `max_daily_loss_enabled` to `true`, and `max_daily_loss_percent` to `1.0`. The daily-loss guard currently **blocks new entries after the configured UTC-day equity-loss threshold is reached**. It does not currently reduce size in tiers. The engine keeps its day-start equity baseline and daily-loss state in persisted risk state.
+
+There is also a top-level `MAX_DAILY_LOSS_ENABLED` setting in `config/settings.json`. It maps to a separate legacy field; the portfolio risk engine uses the nested `risk_config.json` setting. Keep both values consistent in deployments to avoid confusing status screens or operators.
+
+### Position-sizing calculation
+
+The sizing engine starts with risk money from the selected account capital basis and risk percentage:
+
+```text
+risk_money = capital_base × risk_percent / 100
+```
+
+It estimates the stop-loss cash risk for one lot using MT5 `OrderCalcProfit` when available, otherwise symbol tick-size/tick-value data. It adds estimated spread cost and the current fixed commission assumption of 7.0 native-currency units per lot, then calculates and floors raw volume to the broker's lot step:
+
+```text
+raw_volume = risk_money / (stop_loss_risk_per_lot + spread_estimate_per_lot + commission_estimate_per_lot)
+volume = floor(raw_volume / volume_step) × volume_step
+```
+
+The result is bounded by broker symbol limits and may be reduced for margin. A valid stop loss is required. If the floored volume is below the broker's minimum, or another sizing check fails, the sizing engine returns a rejected result; it does not force the minimum lot through. A minimum lot can therefore represent risk above the requested risk budget if it were traded manually, so verify account and symbol suitability before use.
+
+These calculations depend on broker-provided contract specifications and the availability/quality of MT5 data. The fallback estimates and commission assumption are not a guarantee of exact realized loss, fill price, or slippage.
+
+### Other entry and portfolio checks
+
+The entry pipeline also evaluates stop/target validity, reward-to-risk, symbol/session rules, portfolio exposure/capacity, margin, and broker preflight results. Layering uses the order-entry path for strategy-created layers, but manual-management add-ons are sized by their own assessor and passed to the executor separately. Do not assume every entry source shares identical sizing logic.
+
+When the bridge is connected, the order manager can run MT5 `OrderCheck` before submission, handles selected transient failures, reconciles uncertain responses against broker positions/orders, and verifies the resulting position. A preflight timeout may proceed to controlled submission. These checks improve observability and recovery; they cannot guarantee the requested fill price, eliminate slippage, or prevent broker-side rejection.
 
 ---
 
-## 6. Startup Warm-Up & History Validation
+## 6. Startup, Market Data and Readiness
 
-Before any trade setup is evaluated, `PythonBridgeEA` executes a 7-point pre-flight checklist:
-1. **Bridge Socket Connection:** Verifies TCP ping-pong response.
-2. **Symbol Selection:** Ensures all enabled symbols are selected in Market Watch.
-3. **History Depth Check:** Asynchronously verifies and force-loads bars:
-   - W1: 52 bars
-   - D1: 200 bars
-   - H4: 300 bars
-   - H1: 500 bars
-   - M15: 500 bars
-4. **Hard Floor Indicator Enforcement:** Calculates mathematical floor from longest active indicator periods. Trading is permanently blocked if bars fall below this floor.
-5. **Broker UTC Offset Detection:** Synchronizes server clock to UTC.
-6. **Spread & ATR Readability:** Validates tick data and market liquidity.
-7. **Single-Instance Mutex:** Prevents duplicate EA instances on the same account.
+The MQL5 EA opens the configured local socket connection to the Python bridge and exposes account, symbol, candle, order-check, and execution operations. The Python engine requests the configured timeframes, checks for minimum market-history availability, and applies symbol, schedule, spread, risk, and execution checks during the trading cycle. Some freshness and execution filters are configuration-dependent. Check the startup logs and companion health view to confirm the terminal, bridge, and data are actually available; an installed EA or a running process alone does not prove trading readiness.
 
 ---
 
 ## 7. Structured Telegram Notification Layer & Commands
 
-The bot uses a structured 3-tier notification layer (`src/notifications/`, documented in [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)) with 28 typed event payloads and centralized HTML templates (`src/notifications/templates/`):
+The bot uses structured notification events, routing policies, and centralized templates under `src/notifications/` (see [`docs/NOTIFICATIONS.md`](docs/NOTIFICATIONS.md)). Delivery depends on Telegram configuration and network availability; local logs and companion events are separate from Telegram delivery.
 
 - **Tier 1 — `LOUD` (Immediate push with sound)**: `TradeSetup`, `TradeOpened`, `TargetHit`, `StopLossHit`, `OrderRejected`, `ConnectionLost`, `DailyLossLimitHit`, `DrawdownWarning`, `MarginWarning`, `BotStopped`, `UnauthorizedAccess`, and escalated `CRITICAL` alerts.
 - **Tier 2 — `SILENT` (`disable_notification=true`)**: `BreakEvenMoved`, `PartialClosed`, `SessionOpen`, `SessionClose`, `NewsBlackout`, `DailySummary`, `WeeklySummary`, `BotStarted`, `BotPaused`, `BotResumed`, `ConnectionRestored`, `SpreadWarning`, `DailyLossWarning`, `WarmupProgress`, `ConfigChanged`, `HealthOK`.
@@ -303,6 +310,8 @@ The bot uses a structured 3-tier notification layer (`src/notifications/`, docum
 ---
 
 ## 8. Testing & Quality Verification
+
+Test and build outcomes depend on the current commit and local environment. Do not treat older test-count badges or report files as current verification. On 2026-11-30, the isolated full Python test run on the reviewed branch completed with **43 failed, 747 passed, and 2 skipped**; the JavaScript workspace suite completed with **98 passed**, and desktop, web, and mobile TypeScript checks passed. This is not a fully passing Python baseline. Resolve and review the Python failures before treating the repository as release-verified. These results are local automated checks only; they do not establish profitability or live-broker execution accuracy.
 
 ### Run Unit and Integration Tests
 ```bash
@@ -336,9 +345,9 @@ Get-Content compile.log
 
 ---
 
-## 9. Production Deployment & Autonomous Windows Supervisor
+## 9. Windows Supervisor Helpers
 
-The repository provides an autonomous, multi-process supervisor (`scripts/supervisor.py`) designed for 24/7 continuous operation on Windows 10/11 and Windows VPS environments without human intervention:
+The repository includes Windows scripts and a process supervisor (`scripts/supervisor.py`) for launching and monitoring the bridge and bot processes. Configure the terminal path, account mode, startup behavior, and recovery policy for the target machine. Process supervision cannot guarantee broker connectivity, market-data freshness, uninterrupted operation, or safe trading without monitoring:
 
 - **Dual-Process Supervision:** Runs `python scripts/run_bridge_server.py` and `python scripts/start_bot.py` independently.
 - **MT5 Process Gating:** Monitors `terminal64.exe` (or configured `MT5_TERMINAL_PATH`). Children run while MT5 is active and gracefully stop when MT5 exits, restarting automatically when MT5 reopens.
@@ -396,22 +405,21 @@ powershell -ExecutionPolicy Bypass -File scripts\uninstall_autostart.ps1
 
 ## 10. Manual Position Adoption & Trade Management
 
-The bot features a dedicated **Manual Position Management Subsystem** (`src/manual_mgmt/`) that detects trades opened manually by the user in the MT5 desktop, mobile, or WebTrader terminal and manages their risk lifecycle using the 28 transferred strategy skills.
+The repository contains a **Manual Position Management Subsystem** in `src/manual_mgmt/`. It classifies broker positions, assesses configured management actions, records ownership/state, and can request stop changes, partial closes, closes, or add-on entries through its executor. Actual behavior depends on the selected management mode and configuration.
 
 ### Key Capabilities
 - **Deterministic Classification:** Categorizes account positions into `BOT_OWN`, `MANUAL`, `OTHER_EA`, `EXCLUDED`, or `UNKNOWN`.
-- **Naked Position Adoption (`PROTECT` mode):** Detects positions opened without a stop loss, computes structural invalidation levels using `protected_swing_marker`, and places the initial protective stop.
-- **Cost-Covering Break-Even (`+1.0R`):** Advances stop loss to entry price + spread/commission buffer once structure reaches +1.0R (`[VIDEO 12]`).
-- **Structural Trailing Stops (`+1.5R`, `ASSIST` mode):** Progressively trails stops behind confirmed higher lows / lower highs using `swing_hierarchy` and `structure_momentum_monitor` (`[VIDEO 15]`).
-- **User Supremacy Invariant `[SAFETY]`:** If the trader modifies SL or TP directly in MT5, the bot immediately cedes control and locks itself out for 30 minutes.
-- **Tighten-Only Stop Policy (R9.3):** The engine mathematically forbids widening stops or removing stops; it can only reduce risk.
-- **Real Account Barrier:** Real accounts (`account_info.trade_mode == REAL`) are hard-locked in `OBSERVE` (read-only) mode unless `allow_real_account_management: true` is explicitly configured.
+- **Position classification:** Distinguishes bot-owned, manual, other-EA, excluded, and unknown positions using position metadata and registry state.
+- **Protective management:** The assessor can propose protective stops, break-even changes, trailing stops, and close/partial-close actions under configured policies.
+- **User changes and ownership:** Policy and registry logic track user changes and can suspend management according to the configured ownership rules.
+- **Separate add-on path:** Manual-management add-ons are calculated by the assessor and sent by the executor; they do not currently pass through the main `PositionSizingEngine` path. Treat this as a separate sizing path when reviewing risk settings.
+- **Account-mode checks:** The subsystem includes real-account management policy checks. Confirm the effective configuration and behavior on a demo account before relying on it.
 
 ```powershell
 # Run the Manual Position Replay Harness:
 python scripts/run_manual_replay.py --mode PROTECT --entry 1.1000 --sl 0.0 --steps 12
 
-# Run the 13-scenario unit test suite:
+# Run the manual-management tests:
 python -m unittest -v tests/test_manual_management.py
 ```
 For complete operational procedures, refer to [docs/manual_management_runbook.md](docs/manual_management_runbook.md).
@@ -420,75 +428,13 @@ For complete operational procedures, refer to [docs/manual_management_runbook.md
 
 ---
 
-## 11. Three-Instrument Specialization & Directional Scheduling Architecture
+## 11. Supported Trading Universe and Symbol Mapping
 
-The bot has been specialized exclusively for three institutional instruments:
-1. **XAUUSD** — Gold (Primary weekday instrument)
-2. **BTCUSD** — Bitcoin (Primary weekend 24/7 cryptocurrency)
-3. **USDJPY** — US Dollar / Japanese Yen (Secondary weekday instrument with inverse directional coordination)
+The checked-in runtime settings list `XAUUSD` and `BTCUSD`, and the primary orchestrator enforces the specialized approved-symbol universe. `config/instruments.json` contains instrument-specific settings and broker aliases; listing an instrument or alias there does not by itself authorize it for automated entries. Confirm the canonical universe and effective configuration before enabling a new symbol.
 
-```
-                            ┌────────────────────────────────────────┐
-                            │    Institutional EA Specialized Universe        │
-                            │      [XAUUSD, BTCUSD, USDJPY]          │
-                            └──────────────────┬─────────────────────┘
-                                               │
-                       ┌───────────────────────┴───────────────────────┐
-                       ▼                                               ▼
-         ┌───────────────────────────┐                   ┌───────────────────────────┐
-         │    WEEKDAY_GOLD_MODE      │                   │     WEEKEND_BTC_MODE      │
-         │ (Monday 00:00 - Fri 22:00)│                   │  (Fri 22:00 - Sun 22:00)  │
-         └─────────────┬─────────────┘                   └─────────────┬─────────────┘
-                       │                                               │
-         ┌─────────────┴─────────────┐                                 │
-         ▼                           ▼                                 ▼
-   Priority 1: XAUUSD         Priority 2: USDJPY                Priority 1: BTCUSD
-   (Primary Scanner)         (Inverse Coordination)             (24/7 Crypto Scalp)
-         │                           ▲                                 │
-         └─────── Inverse Bias ──────┘                    (XAUUSD & USDJPY Paused)
-              (BUY -> SELL / SELL -> BUY)
-```
+Broker symbol names may include suffixes or aliases. The symbol-universe and broker-resolution code maps supported broker names to canonical symbols and checks the result at the engine and bridge boundaries. Broker-specific mappings vary; verify the resolved symbol and contract properties from the connected demo terminal before trading.
 
-### 11.1 Broker-Aware Symbol Resolution
-MT5 brokers frequently append suffixes (e.g., `XAUUSD.m`, `BTCUSD.pro`, `USDJPY.raw`, `GOLD`, `BITCOIN`). The `SpecializedSymbolUniverse` and `BrokerSymbolResolver` dynamically query broker specifications upon connection, map variants to the canonical 3-symbol taxonomy, and reject unauthorized symbols (`EURUSD`, `GBPUSD`, `NAS100`, etc.) throughout the entire execution pipeline.
-
-### 11.2 Weekday XAUUSD Primary Trading Mode (`WEEKDAY_GOLD_MODE`)
-- **Active Window:** Monday 00:00 UTC through Friday market close (~22:00 UTC).
-- **Priority 1 (Gold):** Continuous scanning across M1/M5/M15 scalping and SMC structures. Gold setups always take precedence in execution capacity.
-- **Priority 2 (USDJPY):** Scanned immediately following Gold. Evaluated under the **Inverse Directional Coordination Engine**.
-- **Priority 3 (BTCUSD):** Disabled during standard weekday operation unless explicitly enabled as a fallback via `"weekday_btc_fallback_enabled": true`.
-
-### 11.3 Inverse Directional Coordination Model (`XAUUSD` & `USDJPY`)
-Gold and USDJPY exhibit strong macroeconomic inverse correlation driven by USD dollar flows and global risk sentiment:
-- **Directional Bias:**
-  - Gold **BUY** bias $\to$ USDJPY preferred direction: **SELL**
-  - Gold **SELL** bias $\to$ USDJPY preferred direction: **BUY**
-- **Rolling Correlation Analysis:** Computes 15- to 30-bar Pearson correlation $r$ of percentage returns across 4 distinct regimes:
-  - `INVERSE_STRONG` ($r \le -0.50$): Robust inverse relationship; aligned USDJPY setups receive a $+10$ confluence bonus; opposing setups are suppressed unless independent technical score is exceptionally high ($\ge 80.0$).
-  - `INVERSE_MODERATE` ($-0.50 < r \le -0.20$): Standard inverse relationship.
-  - `UNCORRELATED` ($-0.20 < r < 0.20$): Temporary divergence; USDJPY executes strictly on independent technical merits without bias penalties.
-  - `POSITIVE_BREAKDOWN` ($r \ge 0.20$): Inverse relationship broken down (positive co-movement); coordination is temporarily suspended to prevent false hedging.
-- **Core Invariants:**
-  - **Non-Blocking Invariant:** A valid XAUUSD trade is **NEVER** blocked or delayed if USDJPY fails to confirm.
-  - **Independent Validation Invariant:** USDJPY is **NEVER** forced into a trade without its own independently qualified technical setup.
-
-### 11.4 Weekend BTCUSD Exclusive Trading Mode (`WEEKEND_BTC_MODE`)
-- **Active Window:** Friday 22:00 UTC through Sunday 22:00 UTC.
-- **Operational Behaviour:** Continuous 24/7 scanning on `BTCUSD`.
-- **Forex/Gold Freeze:** New entry generation for `XAUUSD` and `USDJPY` is paused.
-- **Position Retention Invariant:** Existing open positions in all instruments continue active lifecycle management (dynamic take-profit, trailing stops, break-even ratchet) across schedule transitions without forced closures.
-
-### 11.5 Configuration Parameters (`config/settings.json`)
-```json
-{
-  "symbols": ["XAUUSD", "BTCUSD", "USDJPY"],
-  "strict_three_symbol_universe": true,
-  "weekday_gold_mode_enabled": true,
-  "inverse_coordination_enabled": true,
-  "weekend_btc_mode_enabled": true,
-  "weekday_btc_fallback_enabled": false
-}
-```
+Trading schedules can limit new entries by instrument and time window. Existing-position management is handled separately from candidate scanning. See [config/settings.json](config/settings.json), [src/core/symbol_universe.py](src/core/symbol_universe.py), and [src/core/trading_schedule.py](src/core/trading_schedule.py).
 
 ---
 

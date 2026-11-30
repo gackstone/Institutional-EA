@@ -249,6 +249,14 @@ export interface ControlStatusPayload {
     last_trade: Record<string, any> | null;
     last_execution_error: string | null;
     portfolio_capacity?: Record<string, any>;
+    risk_state?: {
+      daily_loss_limit_enabled?: boolean;
+      daily_loss_limit_percent?: number;
+      daily_loss_pct?: number;
+      daily_loss_tripped?: boolean;
+      daily_loss_resets_at_utc?: string;
+      [key: string]: unknown;
+    };
   };
   mt5: {
     connection_status: string;

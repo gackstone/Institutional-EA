@@ -92,8 +92,9 @@ class TestStage0AAdaptation(unittest.TestCase):
             raw_equity=500.0
         )
         self.assertTrue(acct_cent.is_cent_account)
-        self.assertAlmostEqual(acct_cent.balance, 5.0, places=2)
-        self.assertAlmostEqual(acct_cent.equity, 5.0, places=2)
+        self.assertAlmostEqual(acct_cent.normalized_balance, 5.0, places=2)
+        self.assertAlmostEqual(acct_cent.normalized_equity, 5.0, places=2)
+        self.assertEqual(acct_cent.balance, 500.0)  # Native USC amount remains intact.
 
         # Tier for $5.00 is MICRO
         tier_def, _, _ = self.tier_mgr.evaluate_account(acct_cent)
@@ -173,7 +174,7 @@ class TestStage0AAdaptation(unittest.TestCase):
             stop_loss=1.08400  # 10 pips
         )
         self.assertTrue(res_huge.is_approved)
-        self.assertLessEqual(res_huge.volume, self.sizing.max_lot_cap)
+        self.assertLessEqual(res_huge.volume, self.symbols["EURUSD.m"].max_lot)
 
         # 4. Deposit mid-session
         acct.balance = 500.0

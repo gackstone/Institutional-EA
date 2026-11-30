@@ -20,10 +20,11 @@ from src.core.contracts import (
     AccountInfo, OrderType, Position, SignalCandidate, SetupType,
     ExecutionMode, SymbolInfo, Timeframe
 )
-from src.core.config import AppConfig
+from src.core.config import AppConfig, RiskConfig
 from src.execution.bridge_client import BridgeClient
 from src.execution.order_manager import OrderManager, PreTradeCheckResult
 from src.execution.transaction_manager import TransactionManager, TransactionRecord
+from src.risk.portfolio_risk import PortfolioRiskEngine
 from src.monitoring.alerts_telegram import TelegramAlertManager
 from src.notifications.telegram_config import TelegramConfig
 
@@ -50,6 +51,18 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         self.temp_dir = tempfile.TemporaryDirectory()
         self.ledger_file = os.path.join(self.temp_dir.name, "test_transactions.json")
         self.tx_mgr = TransactionManager(ledger_file=self.ledger_file)
+
+        # This suite isolates order submission/protection mechanics. The
+        # strict XAUUSD/BTCUSD allowlist has dedicated tests and should not
+        # prevent these lower-layer EURUSD fixtures from reaching the broker mock.
+        self.test_universe = MagicMock()
+        self.test_universe.validate_or_reject.return_value = (True, None)
+        self.test_universe.get_canonical_symbol.side_effect = lambda symbol: symbol
+        self.symbol_universe_patch = patch(
+            "src.core.symbol_universe.get_symbol_universe",
+            return_value=self.test_universe,
+        )
+        self.symbol_universe_patch.start()
 
         self.config = AppConfig()
         self.config.magic_number = 100101
@@ -97,6 +110,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         )
 
     def tearDown(self):
+        self.symbol_universe_patch.stop()
         self.temp_dir.cleanup()
 
     def test_two_phase_broker_verification_success(self):
@@ -156,6 +170,33 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         self.assertEqual(tx.execution_status, "FILLED")
         self.assertEqual(tx.position_ticket, 88001)
         self.assertEqual(tx.actual_fill_price, 1.10025)
+
+    def test_prevalidated_order_is_blocked_if_daily_loss_trips_before_execution(self):
+        risk = PortfolioRiskEngine(
+            RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
+        )
+        risk.initialize_day(self.account.equity, self.account.balance)
+        self.order_manager.portfolio_risk = risk
+        self.account.equity = 9700.0
+        candidate = make_candidate("SIG_DAILY_LOSS_LOCK", symbol="XAUUSD")
+        prevalidated = PreTradeCheckResult(
+            passed=True,
+            calculated_volume=0.10,
+            monetary_risk=50.0,
+        )
+
+        order = self.order_manager.execute_signal(
+            candidate=candidate,
+            account=self.account,
+            symbol_info=self.symbol_info,
+            active_positions=[],
+            prevalidated=prevalidated,
+        )
+
+        self.assertIsNone(order)
+        self.assertEqual(candidate.status, "REJECTED")
+        self.assertTrue(any("Daily loss limit reached" in r for r in candidate.rejection_reasons))
+        self.mock_bridge.execute_trade.assert_not_called()
 
     def test_unconfirmed_execution_when_position_missing(self):
         """
