@@ -47,6 +47,9 @@ jobs:
       - name: Install workspace dependencies
         run: npm install --legacy-peer-deps
 
+      - name: Generate unconfigured mobile public config for CI checks
+        run: node scripts/generate_mobile_public_config.mjs
+
       - name: Typecheck Desktop Companion, Web, and Mobile
         run: |
           npm --workspace=companion exec -- tsc --noEmit
