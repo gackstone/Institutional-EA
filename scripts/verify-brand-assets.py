@@ -143,14 +143,17 @@ def check_configurations(report: ValidationReport) -> None:
     else:
         report.ok("apps/web/index.html & manifest.webmanifest references valid")
 
-    # 2. Web App.tsx — must use /logo.png and no legacy IEA text badge
+    # 2. The web entrypoint mounts SiteLayout; branding is rendered by that shell.
     web_app = (REPO_ROOT / "apps/web/src/App.tsx").read_text(encoding="utf-8")
-    if 'src="/logo.png"' not in web_app:
-        report.fail("apps/web/src/App.tsx does not reference /logo.png")
-    if re.search(r">\s*IEA\s*</span>", web_app):
-        report.fail("apps/web/src/App.tsx still contains legacy 'IEA' text badge placeholder")
+    web_layout = (REPO_ROOT / "apps/web/src/components/SiteLayout.tsx").read_text(encoding="utf-8")
+    if "import { SiteLayout } from \"./components/SiteLayout\";" not in web_app or "<SiteLayout>" not in web_app:
+        report.fail("apps/web/src/App.tsx does not mount the branded SiteLayout")
+    if 'src="/logo.png"' not in web_layout:
+        report.fail("apps/web/src/components/SiteLayout.tsx does not reference /logo.png")
+    if re.search(r">\s*IEA\s*</span>", web_layout):
+        report.fail("apps/web/src/components/SiteLayout.tsx still contains legacy 'IEA' text badge placeholder")
     else:
-        report.ok("apps/web/src/App.tsx uses official /logo.png without legacy placeholders")
+        report.ok("apps/web SiteLayout uses official /logo.png without legacy placeholders")
 
     # 3. Companion index.html, fallback.html, App.tsx, SVG wrapper
     comp_html = (REPO_ROOT / "companion/index.html").read_text(encoding="utf-8")
