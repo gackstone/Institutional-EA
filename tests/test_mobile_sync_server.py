@@ -215,7 +215,7 @@ def test_mobile_sync_strict_read_only_rejects_all_mutations(control_and_mobile_e
 
 
 def test_mobile_sync_rate_limiting_and_revocation(control_and_mobile_env):
-    desktop_url, desktop_headers, _ctx = control_and_mobile_env
+    desktop_url, desktop_headers, ctx = control_and_mobile_env
     _, st = _http_req(f"{desktop_url}/api/mobile-sync/enable", method="POST", headers=desktop_headers, body={})
     mobile_url = f"http://127.0.0.1:{st['port']}"
 
@@ -235,16 +235,40 @@ def test_mobile_sync_rate_limiting_and_revocation(control_and_mobile_env):
     assert "50987654" not in json.dumps(status_payload)
     assert status_payload["accountMasked"] == "50***654"
 
+    # Android and the Windows REST views must derive telemetry from the same snapshot.
+    _, desktop_status = _http_req(f"{desktop_url}/api/status", headers=desktop_headers)
+    _, desktop_mt5 = _http_req(f"{desktop_url}/api/mt5/snapshot", headers=desktop_headers)
+    _, desktop_engine = _http_req(f"{desktop_url}/api/engine/status", headers=desktop_headers)
+    assert status_payload["botState"] == str(
+        desktop_engine.get("engine_state") or desktop_engine.get("state") or "STOPPED"
+    ).upper()
+    assert status_payload["mt5Connected"] == (desktop_mt5["connection_status"] == "CONNECTED")
+    assert desktop_status["mt5"]["account"]["balance"] == 12500.0
+
     code, acc = _http_req(f"{mobile_url}/api/mobile/v1/account", headers=mobile_headers)
     assert code == 200
     assert acc["balance"] == 12500.0
     assert acc["equity"] == 12615.5
     assert acc["openPositionsCount"] == 1
+    assert acc["balance"] == desktop_mt5["account"]["balance"]
+    assert acc["equity"] == desktop_mt5["account"]["equity"]
 
     code, pos = _http_req(f"{mobile_url}/api/mobile/v1/positions", headers=mobile_headers)
     assert code == 200
     assert len(pos["positions"]) == 1
     assert pos["positions"][0]["ticket"] == 880011
+    desktop_position = desktop_mt5["positions"][0]
+    assert pos["positions"][0]["symbol"] == desktop_position["symbol"]
+    assert pos["positions"][0]["volume"] == desktop_position["volume"]
+    assert pos["positions"][0]["sl"] == desktop_position["sl"]
+    assert pos["positions"][0]["tp"] == desktop_position["tp"]
+
+    # The initial LAN SSE snapshot exposes the same core account/position values.
+    sse_snapshot = ctx.mobile_sync.build_full_snapshot_event()["payload"]
+    assert sse_snapshot["account"]["balance"] == acc["balance"]
+    assert sse_snapshot["account"]["equity"] == acc["equity"]
+    assert sse_snapshot["positions"][0]["sl"] == pos["positions"][0]["sl"]
+    assert sse_snapshot["positions"][0]["tp"] == pos["positions"][0]["tp"]
 
     code, stats = _http_req(f"{mobile_url}/api/mobile/v1/stats", headers=mobile_headers)
     assert code == 200

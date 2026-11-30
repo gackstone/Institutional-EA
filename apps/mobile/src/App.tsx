@@ -85,6 +85,8 @@ export default function App(): React.ReactElement {
 
   const clientRef = useRef<MobileSyncClient | null>(null);
   const chartAbortRef = useRef<AbortController | null>(null);
+  const lastStreamChartRefreshMsRef = useRef(0);
+  const lastStreamEquityRefreshMsRef = useRef(0);
   const candlesCacheRef = useRef<Record<string, MobileCandlesResponse>>({});
   const drawingsCacheRef = useRef<Record<string, MobileDrawingsResponse>>({});
 
@@ -295,7 +297,7 @@ export default function App(): React.ReactElement {
         const nextSym =
           selectedSymbol && symRes.symbols.some((s) => s.symbol === selectedSymbol)
             ? selectedSymbol
-            : symRes.symbols[0]?.symbol ?? "XAUUSD";
+            : symRes.symbols[0]?.symbol ?? null;
         if (nextSym && nextSym !== selectedSymbol) {
           setSelectedSymbol(nextSym);
         }
@@ -383,6 +385,17 @@ export default function App(): React.ReactElement {
           } catch {
             // Ignore partial/malformed frame safely
           }
+          // LAN snapshots carry account state; fetch the selected market and persisted
+          // equity history alongside them so those views advance with the same stream.
+          const nowMs = Date.now();
+          if (selectedSymbol && nowMs - lastStreamChartRefreshMsRef.current >= 5_000) {
+            lastStreamChartRefreshMsRef.current = nowMs;
+            fetchChartData(selectedSymbol, selectedTimeframe, true);
+          }
+          if (nowMs - lastStreamEquityRefreshMsRef.current >= 15_000) {
+            lastStreamEquityRefreshMsRef.current = nowMs;
+            client.getEquity(equityRange).then(setEquity).catch(() => {});
+          }
         } else if (ev.type === "status" && ev.payload) {
           try {
             const st = MobileStatusSchema.parse(ev.payload);
@@ -404,7 +417,7 @@ export default function App(): React.ReactElement {
         handleRevoked();
       },
     });
-  }, [fetchFullSnapshot, handleRevoked, selectedSymbol]);
+  }, [equityRange, fetchChartData, fetchFullSnapshot, handleRevoked, selectedSymbol, selectedTimeframe]);
 
   useEffect(() => {
     if (!credentials) return;

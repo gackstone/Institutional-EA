@@ -42,3 +42,10 @@ The Windows UI's local API schema differs structurally from the mobile sync sche
 ## Runtime information still needed
 
 To prove which live cause produced the exact numbers in the report, inspect a redacted Android pairing mode/companion name/device ID, the associated cloud snapshot's companion name and `updatedAt`/sequence number (or LAN host and status), and whether the Windows app's cloud publisher is running. Never share pairing tokens, account passwords or full account numbers.
+
+## Implemented follow-up
+
+- Removed production fallbacks that could invent a symbol, broker suffix, position ticket/volume, or closed-trade ticket when cloud telemetry omitted those fields. Invalid position rows now fail the snapshot parse, and an empty symbol list remains empty.
+- The Android live LAN snapshot handler now refreshes the selected symbol/timeframe's candles and overlays plus persisted equity history. Cached/offline/stale data is visually dimmed and the connection banner always shows a last-updated time when one is available.
+- Cloud polling no longer substitutes the phone's current time when the publisher omitted its timestamp; missing producer time remains unknown/stale.
+- Added an Android data-layer regression test for malformed positions/no invented symbols, and a local API parity test covering status, balance, equity, positions, SL/TP and the initial SSE snapshot.

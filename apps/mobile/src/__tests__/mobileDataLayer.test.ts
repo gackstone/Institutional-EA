@@ -205,6 +205,26 @@ test("mapCloudPairingError maps wrong code, expired, consumed, 429, 404, and off
   assert.match(mapCloudPairingError(0, "NETWORK_ERROR", "Failed to fetch"), /No internet/i);
 });
 
+test("cloud sync does not invent production positions or broker symbols", async () => {
+  const client = new MobileSyncClient({
+    mode: "cloud",
+    cloudUrl: "https://example.supabase.co",
+    host: "example.supabase.co",
+    hosts: ["example.supabase.co"],
+    port: 443,
+    deviceId: "device_test",
+    deviceToken: "iea_ro_test_token_value",
+    companionName: "Windows Companion",
+    pairedAt: new Date().toISOString(),
+  });
+  (client as any).cloudCache = { positions: [{ symbol: "EURUSD" }], symbols: [] };
+  (client as any).cloudCacheAtMs = Date.now();
+
+  await assert.rejects(client.getPositions(), /ticket or volume/i);
+  const symbols = await client.getSymbols();
+  assert.deepEqual(symbols.symbols, []);
+});
+
 test("SecureStorage stores and retrieves Cloud PairingCredentials", async () => {
   await SecureStorage.setPairingCredentials({
     mode: "cloud",

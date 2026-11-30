@@ -239,6 +239,8 @@ export function RootNavigator(props: RootNavigatorProps): React.ReactElement {
       <View
         style={[
           styles.content,
+          (isShowingCache || ["CONNECTING", "RECONNECTING", "STALE", "UPDATE_NEEDED", "COMPANION_OFFLINE", "MT5_DISCONNECTED"].includes(connectionState)) &&
+            { opacity: 0.62 },
           hideChrome && { paddingTop: Math.max(insets.top, 4) },
         ]}
       >
