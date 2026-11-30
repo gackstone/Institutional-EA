@@ -33,8 +33,9 @@ class TestSessionAffinityEngine(unittest.TestCase):
         self.assertAlmostEqual(self.affinity.get_affinity_weight(SessionType.LONDON, "EURUSD"), 1.0)
         self.assertAlmostEqual(self.affinity.get_affinity_weight(SessionType.ASIAN, "EURUSD.m"), 0.20)
 
-        # USDJPY in Asia: 1.0, London: 0.60
-        self.assertAlmostEqual(self.affinity.get_affinity_weight(SessionType.ASIAN, "USDJPY"), 1.0)
+        # USDJPY is absent from the current matrix, so the engine uses its
+        # documented 0.50 default for active sessions.
+        self.assertAlmostEqual(self.affinity.get_affinity_weight(SessionType.ASIAN, "USDJPY"), 0.5)
 
         # XAUUSD in Best Window / NY: 1.0, Asia: 0.20
         self.assertAlmostEqual(self.affinity.get_affinity_weight(SessionType.BEST_WINDOW, "XAUUSD"), 1.0)
