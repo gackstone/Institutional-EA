@@ -301,11 +301,12 @@ class ManualPositionAssessor:
                             symbol=symbol,
                             direction=norm_dir,
                             classification=PositionClass.MANUAL,
-                            action="ALERT",
+                            action="ALERT" if is_pending else "SET_SL",
                             recommended_sl=oversized_sl,
                             reason=(
                                 f"MANUAL_OVERSIZED: Position {volume:.2f}L risks {atr_risk_pct:.2f}% "
-                                f"(hard cap {hard_max_risk_pct:.2f}%). Cannot reduce below min lot."
+                                f"(hard cap {hard_max_risk_pct:.2f}%). Cannot reduce below min lot; "
+                                f"protective stop placed at noise floor ({noise_floor:.5f})."
                             ),
                             skills_used=skills_used + ["manual_oversized_guard"],
                             risk_pct=atr_risk_pct,
@@ -602,6 +603,7 @@ class ManualPositionAssessor:
         Evaluates a manual position using closed candles only [VIDEO 6, 10, 15] and Addendum 2C-v3.
         Produces structured recommendations for SL placement, TP placement, Break-Even,
         Trailing, Add-ons, or Strategy-Based Closure.
+        Noise floor is the maximum of an ATR fraction, spread multiple, and broker stop/freeze distance.
         """
         ticket = int(pos.ticket)
         symbol = pos.symbol
@@ -624,7 +626,6 @@ class ManualPositionAssessor:
 
         # 2C-v3.2: Noise floor calculation respecting stops_level and freeze_level
         min_broker_dist = max(int(symbol_info.stops_level), int(symbol_info.freeze_level)) * pt if symbol_info else 0.0
-        """Protective distance is max(ATR fraction, spread multiple, and broker stops/freeze level)."""
         noise_floor = max(
             self.config.manual_min_sl_atr * atr,
             self.config.manual_min_sl_spread_mult * spread,

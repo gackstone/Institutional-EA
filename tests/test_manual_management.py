@@ -13,13 +13,16 @@ from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock
 
 from src.adapters.broker_interface import BrokerAdapter, OrderResult, TradeRequest
+from src.adapters.sim_broker import SimBroker
 from src.core.contracts import AccountInfo, Candle, OrderType, Position, SymbolInfo
 from src.manual_mgmt.contracts import (
     AdoptionAssessment,
+    GuardianMode,
     ManagementMode,
     ManualMgmtConfig,
     ManualPositionRecord,
-    PositionClass
+    PositionClass,
+    SkipReasonCode,
 )
 from src.manual_mgmt.classifier import classify_position, clean_base_symbol
 from src.manual_mgmt.registry import ManualPositionRegistry
@@ -138,6 +141,25 @@ class TestManualPositionManagement(unittest.TestCase):
         self.assertEqual(rec.grace_until, original_deadline)
         self.assertFalse(rec.is_in_grace(start + timedelta(seconds=301)))
 
+    def test_guardian_places_initial_stop_when_grace_expires(self):
+        broker = MockBroker(self.account_demo)
+        pos = Position(ticket=9905, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
+                       open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)
+        broker._positions = [pos]
+        broker.symbol_infos["EURUSD.m"] = self.symbol_eurusd
+        config = ManualMgmtConfig(mode=ManagementMode.PROTECT, guardian_mode=GuardianMode.SL_ONLY,
+                                  manual_grace_seconds=90, auto_tp_enabled=False)
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=90)
+        detector = ManualPositionDetector(config, broker, registry=registry)
+        start = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+        args = {"market_data_candles_m15": {"EURUSD.m": self.candles_m15},
+                "symbol_info_map": {"EURUSD.m": self.symbol_eurusd}}
+        first = detector.run_cycle(now=start, **args)
+        self.assertEqual(first["detected_positions"][9905]["skip_reason_code"], SkipReasonCode.GRACE_PERIOD.value)
+        second = detector.run_cycle(now=start + timedelta(seconds=91), **args)
+        self.assertTrue(any(item["ticket"] == 9905 for item in second["executed_actions"]))
+        self.assertGreater(broker.modify_calls[-1][1], 0)
+
     def test_oversized_naked_position_gets_noise_floor_stop(self):
         config = ManualMgmtConfig(mode=ManagementMode.PROTECT, manual_oversize_policy="ALERT")
         assessor = ManualPositionAssessor(config)
@@ -152,6 +174,95 @@ class TestManualPositionManagement(unittest.TestCase):
         self.assertEqual(result.action, "SET_SL")
         self.assertGreater(result.recommended_sl, 0)
         self.assertAlmostEqual(pos.current_price - result.recommended_sl, result.noise_floor, places=4)
+
+        minimum_lot_config = ManualMgmtConfig(mode=ManagementMode.PROTECT, manual_oversize_policy="REDUCE_VOLUME")
+        minimum_lot_assessor = ManualPositionAssessor(minimum_lot_config)
+        minimum_pos = Position(ticket=9903, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.01,
+                               open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)
+        minimum_record = ManualPositionRecord(ticket=9903, symbol=minimum_pos.symbol, direction=OrderType.BUY,
+                                              volume=0.01, open_price=1.1, initial_sl=0, current_sl=0,
+                                              initial_tp=0, current_tp=0, adoption_time="now", assigned_mode="PROTECT")
+        minimum_result = minimum_lot_assessor.assess(minimum_pos, minimum_record, self.candles_m15,
+                                                    symbol_info=self.symbol_eurusd,
+                                                    account_info=AccountInfo(balance=10, equity=10))
+        self.assertEqual(minimum_result.action, "SET_SL")
+        self.assertGreater(minimum_result.recommended_sl, 0)
+
+    def test_skip_reason_codes_and_duplicate_rejection_log_throttle(self):
+        now = datetime(2026, 11, 30, 12, 0, tzinfo=timezone.utc)
+
+        def cycle(ticket, mode, grace=0, ignored=False, record_owner=None, assessor=None, registry=None):
+            broker = MockBroker(self.account_demo)
+            pos = Position(ticket=ticket, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
+                           open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)
+            broker._positions = [pos]
+            broker.symbol_infos["EURUSD.m"] = self.symbol_eurusd
+            config = ManualMgmtConfig(mode=ManagementMode.PROTECT, guardian_mode=mode,
+                                      manual_grace_seconds=grace,
+                                      ignored_tickets=[ticket] if ignored else [], auto_tp_enabled=False)
+            registry = registry or ManualPositionRegistry(state_file=os.path.join(self.temp_dir, f"{ticket}.json"),
+                                                          history_file=self.hist_file, grace_seconds=grace)
+            if record_owner:
+                owned = registry.adopt_position(pos, now=now - timedelta(minutes=5))
+                owned.ownership = record_owner
+                registry.save_state()
+            detector = ManualPositionDetector(config, broker, registry=registry, assessor=assessor)
+            report = detector.run_cycle(market_data_candles_m15={"EURUSD.m": self.candles_m15},
+                                        symbol_info_map={"EURUSD.m": self.symbol_eurusd}, now=now)
+            return report["detected_positions"][ticket]["skip_reason_code"], detector, broker, pos
+
+        self.assertEqual(cycle(9910, GuardianMode.ALERT_ONLY)[0], SkipReasonCode.ALERT_ONLY_MODE.value)
+        self.assertEqual(cycle(9911, GuardianMode.SL_ONLY, grace=90)[0], SkipReasonCode.GRACE_PERIOD.value)
+        self.assertEqual(cycle(9912, GuardianMode.SL_ONLY, record_owner="USER")[0], SkipReasonCode.USER_OWNED.value)
+        self.assertEqual(cycle(9913, GuardianMode.SL_ONLY, ignored=True)[0], SkipReasonCode.IGNORED.value)
+
+        broker_off = MockBroker(self.account_demo)
+        broker_off._positions = [Position(ticket=9915, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
+                                           open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0, profit=0, magic=0)]
+        off_report = ManualPositionDetector(ManualMgmtConfig(guardian_mode=GuardianMode.OFF), broker_off).run_cycle()
+        self.assertEqual(off_report["detected_positions"][9915]["skip_reason_code"], SkipReasonCode.ALERT_ONLY_MODE.value)
+
+        alert_assessor = MagicMock()
+        alert_assessor.assess.return_value = AdoptionAssessment(
+            ticket=9914, symbol="EURUSD.m", direction=OrderType.BUY, classification=PositionClass.MANUAL,
+            action="ALERT", reason="oversized risk", is_oversized=True, noise_floor=0.0004
+        )
+        code, detector, broker, pos = cycle(9914, GuardianMode.SL_ONLY, assessor=alert_assessor)
+        self.assertEqual(code, SkipReasonCode.OVERSIZED_ALERT.value)
+        with self.assertLogs("ManualPositionDetector", level="WARNING") as logs:
+            detector.run_cycle(market_data_candles_m15={"EURUSD.m": self.candles_m15},
+                               symbol_info_map={"EURUSD.m": self.symbol_eurusd}, now=now + timedelta(seconds=1))
+            alert_assessor.assess.return_value.reason = "changed risk reason"
+            detector.run_cycle(market_data_candles_m15={"EURUSD.m": self.candles_m15},
+                               symbol_info_map={"EURUSD.m": self.symbol_eurusd}, now=now + timedelta(seconds=2))
+        self.assertEqual(len(logs.output), 1)  # First call was before capture; only changed reason is logged inside.
+
+    def test_sim_broker_manual_oversized_alert_only_and_ignored_positions(self):
+        sim = SimBroker(initial_balance=1000.0)
+        info = self.symbol_eurusd
+        sim.register_symbol_info(info)
+        def pos(ticket, volume, magic=0):
+            return Position(ticket=ticket, symbol="EURUSD.m", order_type=OrderType.BUY, volume=volume,
+                            open_price=1.1, current_price=1.1, stop_loss=0, take_profit=0,
+                            profit=0, magic=magic)
+        manual = pos(9920, 0.1)
+        oversized = pos(9921, 50.0)
+        alert_only = pos(9922, 0.1, magic=777)
+        ignored = pos(9923, 0.1)
+        sim._positions = {p.ticket: p for p in (manual, oversized, alert_only, ignored)}
+        config = ManualMgmtConfig(enabled=True, mode=ManagementMode.PROTECT, guardian_mode=GuardianMode.SL_ONLY,
+                                  manual_grace_seconds=0, auto_tp_enabled=False, ignored_tickets=[ignored.ticket],
+                                  manual_oversize_policy="ALERT")
+        registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file, grace_seconds=0)
+        detector = ManualPositionDetector(config, sim, registry=registry)
+        result = detector.run_cycle(market_data_candles_m15={"EURUSD.m": self.candles_m15},
+                                    symbol_info_map={"EURUSD.m": info})
+        self.assertEqual(result["detected_positions"][alert_only.ticket]["skip_reason_code"], SkipReasonCode.ALERT_ONLY_MODE.value)
+        self.assertEqual(result["detected_positions"][ignored.ticket]["skip_reason_code"], SkipReasonCode.IGNORED.value)
+        self.assertGreater(result["assessments"][manual.ticket]["recommended_sl"], 0)
+        self.assertTrue(result["assessments"][oversized.ticket]["is_oversized"])
+        self.assertGreater(result["assessments"][oversized.ticket]["recommended_sl"], 0)
+        self.assertTrue(any(item["ticket"] == oversized.ticket for item in result["executed_actions"]))
 
     # 1. Deterministic Classification
     def test_classification_logic(self):

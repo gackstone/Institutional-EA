@@ -174,6 +174,21 @@ class ManualPositionDetector:
         self.last_report = report
 
         if g_mode == GuardianMode.OFF:
+            try:
+                for pos in self.broker.get_positions() or []:
+                    ticket = int(pos.ticket)
+                    report["detected_positions"][ticket] = {
+                        "symbol": pos.symbol,
+                        "type": pos.order_type.value,
+                        "volume": pos.volume,
+                        "magic": pos.magic,
+                        "classification": classify_position(pos, bot_magic=self.bot_magic).value,
+                        "guardian_status": "UNMANAGED",
+                        "guardian_mode": mode_name,
+                        "skip_reason_code": SkipReasonCode.ALERT_ONLY_MODE.value,
+                    }
+            except Exception as exc:
+                logger.error(f"[DETECTOR_ERROR] Failed fetching positions while guardian is OFF: {exc}")
             return report
 
         # Sync opt-out controls from disk in case Telegram handler ran in another process

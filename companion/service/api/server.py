@@ -112,7 +112,7 @@ class ControlServiceContext:
                     code = "USER_OWNED"
                 elif row.get("is_ignored"):
                     code = "IGNORED"
-                elif mode == "ALERT_ONLY":
+                elif mode in ("ALERT_ONLY", "OFF"):
                     code = "ALERT_ONLY_MODE"
                 else:
                     try:

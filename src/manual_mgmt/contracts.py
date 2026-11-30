@@ -67,7 +67,7 @@ class ManualMgmtConfig:
     manual_sl_atr_mult: float = 1.5              # Fallback ATR stop multiplier
     manual_min_rr: float = 1.5                   # Minimum reward-to-risk ratio (after spread)
     max_risk_pct: float = 2.0                    # Hard cap per trade risk percent
-    manual_oversize_policy: str = "ALERT"        # ALERT | REDUCE_VOLUME | PLACE_AT_NOISE_FLOOR
+    manual_oversize_policy: str = "PLACE_AT_NOISE_FLOOR" # ALERT | REDUCE_VOLUME | PLACE_AT_NOISE_FLOOR
     manual_underwater_timeout_minutes: float = 10.0 # Timeout before automated underwater policy execution
     manual_underwater_policy: str = "PROTECT_AT_NOISE_FLOOR" # PROTECT_AT_NOISE_FLOOR | CLOSE | LEAVE
     manual_pending_policy: str = "SET_AT_PLACEMENT" # SET_AT_PLACEMENT | SET_AT_FILL
@@ -184,7 +184,7 @@ class ManualMgmtConfig:
             manual_sl_atr_mult=float(data.get("manual_sl_atr_mult", 1.5)),
             manual_min_rr=float(data.get("manual_min_rr", 1.5)),
             max_risk_pct=max_risk,
-            manual_oversize_policy=str(data.get("manual_oversize_policy", "ALERT")).upper(),
+            manual_oversize_policy=str(data.get("manual_oversize_policy", "PLACE_AT_NOISE_FLOOR")).upper(),
             manual_underwater_timeout_minutes=float(data.get("manual_underwater_timeout_minutes", 10.0)),
             manual_underwater_policy=str(data.get("manual_underwater_policy", "PROTECT_AT_NOISE_FLOOR")).upper(),
             manual_pending_policy=str(data.get("manual_pending_policy", "SET_AT_PLACEMENT")).upper(),

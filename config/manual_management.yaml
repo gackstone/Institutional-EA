@@ -43,7 +43,7 @@ max_risk_pct: 2.0                    # Hard cap per trade monetary risk percent 
 
 # Policy for Oversized Trades [Addendum 2C-v3.3]:
 # ALERT (default) | REDUCE_VOLUME | PLACE_AT_NOISE_FLOOR
-manual_oversize_policy: "ALERT"
+manual_oversize_policy: "PLACE_AT_NOISE_FLOOR"
 
 # Adverse / Underwater Position Policy [Addendum 2C-v3.5]:
 manual_underwater_timeout_minutes: 10.0
