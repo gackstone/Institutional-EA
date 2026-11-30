@@ -252,6 +252,19 @@ export interface ControlStatusPayload {
   };
   mt5: {
     connection_status: string;
+    service_version?: string;
+    min_client_app_version?: string;
+    update_status?: {
+      current_version?: string;
+      latest_version?: string | null;
+      update_available?: boolean;
+      manifest_verified?: boolean;
+      mandatory?: boolean;
+      critical?: boolean;
+      release_notes?: string;
+      download_url?: string;
+      sha256?: string;
+    };
     last_sync_at: string | null;
     last_error: string | null;
     reconnect_attempts: number;

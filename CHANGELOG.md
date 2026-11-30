@@ -2,6 +2,13 @@
 
 All notable changes to the Institutional Multi-Timeframe Algorithmic Trading Bot (`Institutional EA`) are documented in this file.
 
+## [1.3.8] - 2026-11-30
+
+### Added
+- Signed release update metadata with version checks, verified download hashes, persistent update notices, and user-controlled reminders for Windows and Android.
+- Redacted Windows event log copy and save-as exports with version and export-time headers.
+- Canonical release version propagation and release documentation for changelog validation and CI signing secrets.
+
 ## [3.17.0] - 2026-11-28 (Video-Derived Updates — Part 2: P12–P19 & S11–S21)
 
 ### Added & Extended - Video-Derived SMC/ICT Primitives, Setups, Scoreboard & Kestrel Research Module

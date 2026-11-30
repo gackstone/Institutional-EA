@@ -64,6 +64,7 @@ declare global {
       getAccountMetrics: () => Promise<AccountMetrics>;
       getPositions: () => Promise<ActivePosition[]>;
       getLogs: (limit?: number) => Promise<LogMessage[]>;
+      saveLogExport?: (filename: string, content: string) => Promise<{ saved: boolean; canceled?: boolean; error?: string }>;
       clearLogs: () => Promise<boolean>;
       onLogReceived: (callback: (log: LogMessage) => void) => () => void;
       onStateChanged: (callback: (state: BotState) => void) => () => void;

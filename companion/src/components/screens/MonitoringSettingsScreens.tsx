@@ -30,18 +30,31 @@ import {
 } from "../../types";
 import { SHORT_FORM_GLOSSARY, UI_COPY } from "../../constants/uiCopy";
 import { DESIGN_TOKENS } from "../../styles/designTokens";
+import { redactLogText, redactLogValue } from "../../utils/logRedaction";
 
 export const LogsScreen: React.FC<{
   logs: ControlLogEntry[];
+  appVersion: string;
+  serviceVersion?: string;
   onReload: (filters?: { severity?: string; component?: string }) => Promise<void>;
   onActionMessage: (msg: string, isError?: boolean) => void;
-}> = ({ logs, onReload, onActionMessage }) => {
+}> = ({ logs, appVersion, serviceVersion, onReload, onActionMessage }) => {
   const [severity, setSeverity] = useState("");
   const [component, setComponent] = useState("");
+  const [search, setSearch] = useState("");
+  const visibleLogs = useMemo(() => {
+    const needle = search.trim().toLowerCase();
+    return needle ? logs.filter((entry) => `${entry.timestamp} ${entry.severity} ${entry.component} ${entry.message}`.toLowerCase().includes(needle)) : logs;
+  }, [logs, search]);
 
-  const formatLogsForExport = () =>
-    logs
-      .map((log) => {
+  const exportHeader = () =>
+    `Institutional EA Event Log Export\nApp version: ${appVersion}\nService version: ${serviceVersion || "unknown"}\nPlatform: Windows\nExported at: ${new Date().toISOString()}\n`;
+
+  const formatLogsForExport = async () => {
+    const chunks: string[] = [];
+    for (let start = 0; start < visibleLogs.length; start += 100) {
+      chunks.push(visibleLogs.slice(start, start + 100).map((rawLog) => {
+        const log = redactLogValue(rawLog);
         const time = new Date(log.timestamp);
         const timestamp = Number.isNaN(time.getTime()) ? log.timestamp : time.toISOString();
         const metadata = [
@@ -49,15 +62,18 @@ export const LogsScreen: React.FC<{
           log.ticket != null ? `ticket=${log.ticket}` : "",
           log.correlation_id ? `correlation_id=${log.correlation_id}` : "",
         ].filter(Boolean);
-        return `${timestamp} [${log.severity}] [${log.component}] ${log.message}${
+        return redactLogText(`${timestamp} [${log.severity}] [${log.component}] ${log.message}${
           metadata.length ? ` | ${metadata.join(" ")}` : ""
-        }`;
-      })
-      .join("\n");
+        }`);
+      }).join("\n"));
+      if (start + 100 < visibleLogs.length) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+    }
+    return exportHeader() + chunks.join("\n");
+  };
 
   const handleCopyLogs = async () => {
-    if (logs.length === 0) return;
-    const text = formatLogsForExport();
+    if (visibleLogs.length === 0) return;
+    const text = await formatLogsForExport();
     try {
       if (navigator.clipboard?.writeText) {
         try {
@@ -69,7 +85,7 @@ export const LogsScreen: React.FC<{
       } else {
         copyWithSelection(text);
       }
-      onActionMessage(`Copied ${logs.length} visible log entries.`);
+      onActionMessage(`Copied ${visibleLogs.length} visible log entries.`);
     } catch {
       onActionMessage("Could not copy logs. Select the log text and press Ctrl+C.", true);
     }
@@ -87,18 +103,27 @@ export const LogsScreen: React.FC<{
     if (!copied) throw new Error("Clipboard access is unavailable.");
   };
 
-  const handleDownloadLogs = () => {
-    if (logs.length === 0) return;
-    const blob = new Blob([formatLogsForExport()], { type: "text/plain;charset=utf-8" });
+  const handleDownloadLogs = async () => {
+    if (visibleLogs.length === 0) return;
+    const text = await formatLogsForExport();
+    const stamp = new Date().toISOString();
+    const filename = `institutional-ea-logs-${stamp.slice(0, 10).replace(/-/g, "")}-${stamp.slice(11, 19).replace(/:/g, "")}.log`;
+    const nativeSave = await window.electronAPI?.saveLogExport?.(filename, text);
+    if (nativeSave) {
+      if (nativeSave.saved) onActionMessage(`Saved ${visibleLogs.length} visible log entries.`);
+      else if (!nativeSave.canceled) onActionMessage(nativeSave.error || "Could not save logs.", true);
+      return;
+    }
+    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `institutional-ea-logs-${new Date().toISOString().replace(/[:.]/g, "-")}.txt`;
+    anchor.download = filename;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onActionMessage(`Downloaded ${logs.length} visible log entries.`);
+    onActionMessage(`Downloaded ${visibleLogs.length} visible log entries.`);
   };
 
   const handleClear = async () => {
@@ -112,7 +137,7 @@ export const LogsScreen: React.FC<{
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-lg font-bold text-iea-textPrimary flex items-center space-x-2">
           <FileText className="w-5 h-5 text-iea-accent" />
-          <span>Event Logs ({logs.length})</span>
+          <span>Event Logs ({visibleLogs.length} visible)</span>
         </h2>
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <select
@@ -136,6 +161,14 @@ export const LogsScreen: React.FC<{
             placeholder="Module..."
             className="iea-input rounded-full px-3.5 py-1.5 text-iea-textPrimary"
           />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search visible logs..."
+            className="iea-input rounded-full px-3.5 py-1.5 text-iea-textPrimary"
+            aria-label="Search visible event logs"
+          />
           <button
             onClick={() => onReload({ severity: severity || undefined, component: component || undefined })}
             className="iea-pill-control px-4 py-1.5 text-iea-textPrimary font-semibold"
@@ -144,7 +177,7 @@ export const LogsScreen: React.FC<{
           </button>
           <button
             onClick={handleCopyLogs}
-            disabled={logs.length === 0}
+            disabled={visibleLogs.length === 0}
             className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
             title="Copy the currently visible logs"
           >
@@ -153,7 +186,7 @@ export const LogsScreen: React.FC<{
           </button>
           <button
             onClick={handleDownloadLogs}
-            disabled={logs.length === 0}
+            disabled={visibleLogs.length === 0}
             className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
             title="Download the currently visible logs as a text file"
           >
@@ -171,10 +204,10 @@ export const LogsScreen: React.FC<{
       </div>
 
       <div className="iea-inset select-text rounded-2xl p-4 font-mono text-[11px] max-h-[460px] overflow-y-auto space-y-1.5">
-        {logs.length === 0 ? (
+        {visibleLogs.length === 0 ? (
           <div className="text-iea-textMuted py-8 text-center font-sans">0 log entries.</div>
         ) : (
-          logs.map((l) => (
+          visibleLogs.map((l) => (
             <div key={l.id} className="select-text flex items-start space-x-2">
               <span className="text-iea-textMuted shrink-0">
                 {new Date(l.timestamp).toLocaleTimeString()}

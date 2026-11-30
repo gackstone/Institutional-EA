@@ -27,6 +27,8 @@ from companion.service.mt5.sync_service import MT5SyncService
 from companion.service.operations.ps_runner import OperationsRunner
 from companion.service.orchestration.engine_controller import EngineController
 from companion.service.security.auth import LocalAuthManager
+from companion.service.updates import ReleaseUpdateChecker
+from companion.service.version import APP_VERSION
 from companion.service.trading.btcusd_sample_service import BTCUSDSampleTradingService
 from src.notifications.telegram_config import TelegramConfig
 from src.notifications.telegram_service import TelegramCommandHandler, TelegramNotifier
@@ -71,6 +73,11 @@ class ControlServiceContext:
         self.telegram_notifier = telegram_notifier
         self.ati = ati
         self.mobile_sync = MobileSyncManager(self)
+        self.update_checker = ReleaseUpdateChecker(
+            current_version=APP_VERSION,
+            cache_path=self.data_dir / "state" / "latest-verified-update.json",
+        )
+        self.update_checker.start()
 
     def guardian_snapshot(self) -> Dict[str, Any]:
         """Adds optional guardian metadata to the backward-compatible MT5 snapshot."""
@@ -87,6 +94,9 @@ class ControlServiceContext:
         mode = str(cfg.get("guardian_mode") or cfg.get("mode") or "ALERT_ONLY").upper()
         snap["guardian_mode"] = mode
         snap["guardian_status"] = "OFF" if mode == "OFF" else "ACTIVE"
+        snap["service_version"] = APP_VERSION
+        snap["update_status"] = self.update_checker.payload("windows")
+        snap["min_client_app_version"] = snap["update_status"].get("min_supported_version", "1.0.0")
 
         records: Dict[str, Any] = {}
         for state_path in (self.data_dir / "state" / "manual_positions.json", self.project_root / "state" / "manual_positions.json"):

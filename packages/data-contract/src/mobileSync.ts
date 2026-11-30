@@ -33,7 +33,7 @@ export const MobileSyncMetaSchema = z.object({
   schemaVersion: z.string().min(1).default(MOBILE_SYNC_SCHEMA_VERSION),
   minClientSchemaVersion: z.string().default("1.0.0"),
   supportedVersions: z.array(z.string()).default(["1.0.0", "1.1.0"]),
-  producerVersion: z.string().min(1).default("1.3.7"),
+  producerVersion: z.string().min(1).default("unknown"),
   generatedAt: z.string(),
   sequenceNo: z.number().int().nonnegative().default(0),
   timezoneRule: z.string().default("UTC_00_00"),
@@ -53,6 +53,9 @@ export const MobileStatusSchema = z.object({
   lastHeartbeat: z.string().nullable(),
   serverTime: z.string(),
   readOnlyEnforced: z.literal(true),
+  serviceVersion: z.string().optional(),
+  minClientAppVersion: z.string().optional(),
+  updateStatus: z.record(z.unknown()).nullable().optional(),
 });
 export type MobileStatus = z.infer<typeof MobileStatusSchema>;
 

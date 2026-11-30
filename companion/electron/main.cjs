@@ -8,6 +8,11 @@ const https = require("https");
 const { spawn, execSync } = require("child_process");
 const os = require("os");
 const crypto = require("crypto");
+const companionVersion = require("../package.json").version;
+let updateManifestPublicKey = process.env.IEA_UPDATE_MANIFEST_PUBLIC_KEY || "";
+try {
+  updateManifestPublicKey = updateManifestPublicKey || require("./update-public-key.cjs").publicKey || "";
+} catch {}
 
 const isPackaged = app.isPackaged;
 const PROJECT_ROOT = isPackaged
@@ -2417,6 +2422,22 @@ ipcMain.handle("get-positions", async () => {
   return activePositions;
 });
 ipcMain.handle("get-logs", (_e, limit = 200) => logHistory.slice(-limit));
+ipcMain.handle("save-log-export", async (_e, filename, content) => {
+  if (typeof content !== "string" || content.length > 20 * 1024 * 1024) {
+    return { saved: false, error: "Log export is invalid or exceeds 20 MB." };
+  }
+  const safeName = typeof filename === "string" && /^[a-zA-Z0-9._-]+\.(log|txt)$/i.test(filename)
+    ? filename
+    : `institutional-ea-logs-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${new Date().toISOString().slice(11, 19).replace(/:/g, "")}.log`;
+  const result = await dialog.showSaveDialog(mainWindow, {
+    title: "Save Event Logs",
+    defaultPath: safeName,
+    filters: [{ name: "Log files", extensions: ["log", "txt"] }],
+  });
+  if (result.canceled || !result.filePath) return { saved: false, canceled: true };
+  await fs.promises.writeFile(result.filePath, content, { encoding: "utf8" });
+  return { saved: true };
+});
 ipcMain.handle("clear-logs", () => { logHistory.length = 0; return true; });
 
 // MT5 Operations
@@ -2913,6 +2934,8 @@ async function startControlService() {
           INSTITUTIONAL_EA_APP_DATA_DIR: INSTITUTIONAL_EA_DATA_DIR,
           PYTHONPATH: PROJECT_ROOT,
           PYTHONUNBUFFERED: "1",
+          IEA_APP_VERSION: companionVersion,
+          IEA_UPDATE_MANIFEST_PUBLIC_KEY: updateManifestPublicKey,
         },
         windowsHide: true,
         stdio: ["ignore", "pipe", "pipe"],

@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   getAccountMetrics: () => ipcRenderer.invoke("get-account-metrics"),
   getPositions: () => ipcRenderer.invoke("get-positions"),
   getLogs: (limit) => ipcRenderer.invoke("get-logs", limit),
+  saveLogExport: (filename, content) => ipcRenderer.invoke("save-log-export", filename, content),
   clearLogs: () => ipcRenderer.invoke("clear-logs"),
   scanMT5Terminals: () => ipcRenderer.invoke("scan-mt5-terminals"),
   launchMT5: (executablePath) => ipcRenderer.invoke("launch-mt5", executablePath),

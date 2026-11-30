@@ -32,9 +32,9 @@ from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from companion.service.market.drawings_engine import canonical_symbol
+from companion.service.version import APP_VERSION
 
 MOBILE_SYNC_SCHEMA_VERSION = "1.1.0"
-APP_VERSION = "1.3.7"
 DEFAULT_MOBILE_PORT = 8766
 PAIRING_CODE_TTL_SEC = 300
 PAIR_RATE_LIMIT_MAX_ATTEMPTS = 5
@@ -460,6 +460,12 @@ class MobileSyncManager:
         return {
             "schemaVersion": MOBILE_SYNC_SCHEMA_VERSION,
             "appVersion": APP_VERSION,
+            "serviceVersion": str(snap.get("service_version") or APP_VERSION),
+            "minClientAppVersion": str((snap.get("update_status") or {}).get("min_supported_version") or "1.0.0"),
+            "updateStatus": (
+                self.ctx.update_checker.payload("android")
+                if getattr(self.ctx, "update_checker", None) else snap.get("update_status")
+            ),
             "botState": raw_state,
             "mt5Connected": mt5_status == "CONNECTED",
             "mt5Status": mt5_status,
@@ -1034,6 +1040,7 @@ class MobileSyncManager:
                 "minClientSchemaVersion": "1.0.0",
                 "supportedVersions": ["1.0.0", "1.1.0"],
                 "producerVersion": APP_VERSION,
+                "serviceVersion": APP_VERSION,
                 "generatedAt": now_iso,
                 "timezoneRule": "UTC_00_00",
                 "brokerUtcOffsetHours": int(getattr(self.ctx.mt5_sync, "broker_utc_offset_seconds", 0) // 3600),

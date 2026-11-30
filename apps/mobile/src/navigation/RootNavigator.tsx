@@ -1,5 +1,6 @@
-import React from "react";
-import { View, Text, StyleSheet, TouchableOpacity, Image } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, StyleSheet, TouchableOpacity, Image, Linking } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { type ThemeMode, getThemeTokens } from "../theme/themeTokens.ts";
 import {
@@ -39,6 +40,7 @@ import type {
   MobileStats,
   MobileSymbolSpec,
   MobileTradeRecord,
+  MobileStatus,
 } from "@institutional-ea/data-contract";
 
 const BRAND_LOGO = require("../../assets/logo.png");
@@ -52,6 +54,7 @@ interface RootNavigatorProps {
   onSelectTab: (tab: MobileTab) => void;
   connectionState: ConnectionState;
   botState: MobileBotState | null;
+  updateStatus?: MobileStatus["updateStatus"];
   lastSyncedMs: number | null;
   syncDiagnostics?: SyncDiagnosticsState | null;
   isShowingCache: boolean;
@@ -165,6 +168,7 @@ export function RootNavigator(props: RootNavigatorProps): React.ReactElement {
 
   return (
     <View style={[styles.screen, { backgroundColor: tokens.background }]}>
+      <MobileUpdateBanner updateStatus={props.updateStatus} currentVersion={props.updateStatus && (props.updateStatus as any).current_version || "unknown"} theme={theme} />
       {/* Top Header */}
       {!hideChrome && (
         <View
@@ -366,6 +370,51 @@ export function RootNavigator(props: RootNavigatorProps): React.ReactElement {
       )}
     </View>
   );
+}
+
+function MobileUpdateBanner({ updateStatus, currentVersion, theme }: { updateStatus: unknown; currentVersion: string; theme: ThemeMode }) {
+  const [snoozed, setSnoozed] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
+  const [now, setNow] = useState(Date.now());
+  const update = updateStatus && typeof updateStatus === "object" ? updateStatus as Record<string, any> : null;
+  const version = typeof update?.latest_version === "string" ? update.latest_version : "";
+  const url = typeof update?.download_url === "string" ? update.download_url : "";
+  const mandatory = Boolean(update?.critical || update?.mandatory);
+  const verified = update?.manifest_verified === true && update?.update_available === true &&
+    /^([a-f0-9]{64})$/i.test(String(update?.sha256 || ""));
+  const allowlisted = (() => { try { const parsed = new URL(url); return parsed.protocol === "https:" && ["github.com", "arcadefx.live"].includes(parsed.hostname) && !parsed.username && !parsed.password; } catch { return false; } })();
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      try {
+        const raw = await AsyncStorage.getItem("iea_update_snooze_v1");
+        const saved = raw ? JSON.parse(raw) : null;
+        if (alive) setSnoozed(!mandatory && saved?.version === version && Number(saved.until) > Date.now());
+      } catch { if (alive) setSnoozed(false); }
+    };
+    check();
+    const timer = setInterval(() => { setNow(Date.now()); check(); }, 60_000);
+    return () => { alive = false; clearInterval(timer); };
+  }, [version, mandatory]);
+  if (!verified || !allowlisted || !version || snoozed || !now) return null;
+  const colors = getThemeTokens(theme);
+  const remind = async () => {
+    if (mandatory) return;
+    try {
+      await AsyncStorage.setItem("iea_update_snooze_v1", JSON.stringify({ version, until: Date.now() + 86_400_000 }));
+      setSnoozed(true);
+    } catch { /* Keep the update visible if preferences cannot be saved. */ }
+  };
+  return <View style={{ paddingHorizontal: 14, paddingVertical: 10, backgroundColor: mandatory ? colors.lossBg : colors.accentLight, borderBottomWidth: 1, borderColor: colors.border }}>
+    <Text style={{ color: colors.text, fontWeight: "700" }}>{mandatory ? "Important update required" : `Update available: v${version} (you have v${update?.current_version || currentVersion})`}</Text>
+    <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 7 }}>
+      <Text accessibilityRole="link" onPress={() => { if (allowlisted) void Linking.openURL(url); }} style={{ color: colors.accent, fontWeight: "700" }}>Download</Text>
+      <Text onPress={() => setShowNotes((value) => !value)} style={{ color: colors.accent }}>What's new</Text>
+      {!mandatory && <Text onPress={() => void remind()} style={{ color: colors.accent }}>Remind me later</Text>}
+    </View>
+    <Text selectable style={{ color: colors.textMuted, fontSize: 10, marginTop: 5 }}>SHA-256 {update.sha256}</Text>
+    {showNotes && <Text selectable style={{ color: colors.textMuted, marginTop: 6 }}>{update.release_notes || "Release notes are not available."}</Text>}
+  </View>;
 }
 
 const styles = StyleSheet.create({

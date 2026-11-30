@@ -29,7 +29,8 @@ import { formatClockTime, formatShortDateTime } from "../utils/formatters.ts";
 import { triggerLightHaptic } from "../services/haptics.ts";
 import type { PairingCredentials } from "../services/SecureStorage.ts";
 
-const APP_VERSION = "1.3.7";
+import { MOBILE_APP_VERSION } from "../version.ts";
+const APP_VERSION = MOBILE_APP_VERSION;
 
 interface SecurityScreenProps {
   theme: ThemeMode;

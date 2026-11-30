@@ -644,6 +644,7 @@ export default function App(): React.ReactElement {
             }}
             connectionState={deriveConnectionState()}
             botState={status?.botState ?? null}
+            updateStatus={status?.updateStatus}
             lastSyncedMs={producerUpdatedMs ?? lastSyncedMs}
             syncDiagnostics={syncDiagnostics}
             isShowingCache={isShowingCache}

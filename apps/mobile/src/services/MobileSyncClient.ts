@@ -44,6 +44,7 @@ import {
   type MobileTradeRecord,
   type MobileTradesPage,
 } from "@institutional-ea/data-contract";
+import { MOBILE_APP_VERSION } from "../version.ts";
 import type { PairingCredentials } from "./SecureStorage.ts";
 import { getMobileSupabaseConfig } from "../config/supabase.ts";
 
@@ -419,7 +420,7 @@ export class MobileSyncClient {
   private diagnostics: SyncDiagnosticsState = {
     schemaVersion: MOBILE_SYNC_SCHEMA_VERSION,
     producerSchemaVersion: "1.1.0",
-    producerVersion: "1.3.7",
+    producerVersion: MOBILE_APP_VERSION,
     compatible: true,
     updateNeeded: false,
     compatibilityReason: "Compatible",
@@ -566,7 +567,7 @@ export class MobileSyncClient {
       const compat = checkSyncSchemaCompatibility(prodSchema, MOBILE_SYNC_SCHEMA_VERSION);
 
       this.diagnostics.producerSchemaVersion = prodSchema;
-      this.diagnostics.producerVersion = String(meta.producerVersion || st.appVersion || "1.3.7");
+      this.diagnostics.producerVersion = String(meta.producerVersion || st.appVersion || MOBILE_APP_VERSION);
       this.diagnostics.compatible = compat.compatible;
       this.diagnostics.updateNeeded = compat.updateNeeded;
       this.diagnostics.compatibilityReason = compat.reason;
@@ -594,7 +595,7 @@ export class MobileSyncClient {
       const meta = snap.meta || st._meta || {};
       const res = MobileStatusSchema.parse({
         schemaVersion: String(meta.schemaVersion || snap.schemaVersion || st.schemaVersion || MOBILE_SYNC_SCHEMA_VERSION),
-        appVersion: String(meta.producerVersion || st.appVersion || "1.3.7"),
+        appVersion: String(meta.producerVersion || st.appVersion || MOBILE_APP_VERSION),
         botState: st.botState || "UNKNOWN",
         mt5Connected: Boolean(st.mt5Connected),
         mt5Status: st.mt5Status || (st.mt5Connected ? "CONNECTED" : "DISCONNECTED"),

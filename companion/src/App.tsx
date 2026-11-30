@@ -55,6 +55,7 @@ import { TelegramPairingModal } from "./components/TelegramPairingModal";
 import { MobileSyncModal } from "./components/MobileSyncModal";
 import { DiagnosticsModal } from "./components/DiagnosticsModal";
 import { TradeReplayModal } from "./components/TradeReplayModal";
+import { UpdateBanner } from "./components/UpdateBanner";
 
 import {
   AuditLogRecord,
@@ -76,6 +77,7 @@ import {
 import { DESIGN_TOKENS } from "./styles/designTokens";
 import { UI_COPY } from "./constants/uiCopy";
 import { readVersionedState, writeVersionedState } from "./utils/persistedState";
+import companionPackage from "../package.json";
 
 type SidebarGroupKey = "Monitor" | "Control" | "Diagnose";
 
@@ -1387,6 +1389,7 @@ export const App: React.FC = () => {
         className="iea-no-drag relative z-10 flex-1 min-w-0 flex flex-col h-screen overflow-hidden"
       >
         <div className="iea-main-panel flex-1 min-h-0 flex flex-col overflow-hidden">
+          <UpdateBanner status={effectiveStatus} />
           {/* Sub-screen Navigation Header Bar (when viewing any sub-screen) */}
           {activeScreen !== "dashboard" && (
             <header className="h-14 px-6 border-b border-iea-borderSubtle flex items-center justify-between shrink-0">
@@ -1517,6 +1520,8 @@ export const App: React.FC = () => {
               {activeScreen === "logs" && (
                 <LogsScreen
                   logs={normalizeLogEntries(controlLogs)}
+                  appVersion={companionPackage.version}
+                  serviceVersion={effectiveStatus.mt5.service_version}
                   onReload={reloadLogs}
                   onActionMessage={handleActionMessage}
                 />

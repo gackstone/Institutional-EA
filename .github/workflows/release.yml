@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "Tag name for the release (e.g. v1.3.1)"
         required: false
-        default: "v1.3.1"
+        default: "v1.3.8"
         type: string
       draft:
         description: "Publish as a Draft release"
@@ -47,6 +47,20 @@ jobs:
 
       - name: Validate branding assets & cross-platform version sync
         run: python scripts/verify-brand-assets.py
+
+      - name: Validate canonical release version and changelog entry
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag || '' }}
+        run: |
+          python scripts/sync_release_version.py --check
+          python - <<'PY'
+          import json, os, re
+          version=json.load(open('release-version.json'))['version']
+          tag=os.environ.get('RELEASE_TAG','')
+          if tag and tag != f'v{version}': raise SystemExit(f'Release tag {tag} must match v{version}')
+          log=open('CHANGELOG.md',encoding='utf-8').read()
+          if not re.search(rf'^## \[{re.escape(version)}\] - ', log, re.M): raise SystemExit(f'Missing CHANGELOG entry for {version}')
+          PY
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -129,6 +143,15 @@ jobs:
 
       - name: Typecheck desktop companion
         run: npm --workspace=companion exec -- tsc --noEmit
+
+      - name: Prepare public update verification key
+        shell: pwsh
+        env:
+          UPDATE_SIGNING_PUBLIC_KEY: ${{ secrets.UPDATE_SIGNING_PUBLIC_KEY }}
+        run: |
+          if (-not $env:UPDATE_SIGNING_PUBLIC_KEY) { throw "UPDATE_SIGNING_PUBLIC_KEY secret is required for signed release builds" }
+          $key = $env:UPDATE_SIGNING_PUBLIC_KEY -replace "[^A-Za-z0-9+/=]", ""
+          Set-Content -NoNewline -Path "companion/electron/update-public-key.cjs" -Value "module.exports = { publicKey: '$key' };"
 
       - name: Setup Python 3.12 for MT5 sidecar packaging
         uses: actions/setup-python@v5
@@ -495,6 +518,36 @@ jobs:
           \`\`\`
           EOF
 
+      - name: Setup Node.js for signed update manifest
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate signed update manifest from release artifacts
+        env:
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+          UPDATE_SIGNING_PUBLIC_KEY: ${{ secrets.UPDATE_SIGNING_PUBLIC_KEY }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag || 'v1.3.8' }}
+        run: node scripts/create_update_manifest.mjs release-artifacts
+
+      - name: Add manifest checksum to release checksum list
+        run: sha256sum release-artifacts/latest.json >> release-artifacts/SHA256SUMS.txt
+
+      - name: Refresh release notes checksums with signed manifest
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          notes = Path("release-notes.md")
+          body = notes.read_text()
+          start = body.find("### SHA-256 Checksums")
+          opening = body.find("```", start)
+          end = body.find("```", opening + 3)
+          if start < 0 or opening < 0 or end < 0: raise SystemExit("Release notes checksum section missing")
+          checksums = Path("release-artifacts/SHA256SUMS.txt").read_text().rstrip()
+          body = body[:opening + 3] + "\n" + checksums + "\n" + body[end:]
+          notes.write_text(body)
+          PY
+
       - name: Determine release tag and draft mode
         id: meta
         run: |
@@ -502,7 +555,7 @@ jobs:
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
             echo "draft=false" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=${{ inputs.release_tag || 'v1.3.1' }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ inputs.release_tag || 'v1.3.8' }}" >> "$GITHUB_OUTPUT"
             echo "draft=${{ inputs.draft }}" >> "$GITHUB_OUTPUT"
           fi
 

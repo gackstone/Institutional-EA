@@ -35,6 +35,9 @@ jobs:
       - name: Validate cross-platform branding assets & version consistency
         run: python scripts/verify-brand-assets.py
 
+      - name: Validate canonical release version propagation
+        run: python scripts/sync_release_version.py --check
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
