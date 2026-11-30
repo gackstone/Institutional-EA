@@ -27,7 +27,7 @@ export const SiteHeader: React.FC = () => {
     { label: "Features", to: "/#features" },
     { label: "Architecture", to: "/#architecture" },
     { label: "Pricing", to: "/pricing" },
-    { label: "Documentation", to: "/docs" },
+    { label: "Docs", to: "/#documentation" },
   ];
 
   return (
