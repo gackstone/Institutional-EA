@@ -4,6 +4,17 @@ import { controlClient } from "../../services/ipc";
 import { ControlPosition, ControlStatusPayload, TradeHistoryRecord } from "../../types";
 import { getNeutralSymbolChipSpec } from "../../styles/designTokens";
 
+const guardianReason = (code?: string | null, fallback?: string | null) => {
+  const descriptions: Record<string, string> = {
+    ALERT_ONLY_MODE: "Guardian is in alert-only mode and will not modify positions.",
+    OVERSIZED_ALERT: "Position exceeds the configured risk limit and needs review.",
+    GRACE_PERIOD: "Guardian is waiting for the position's grace period to expire.",
+    USER_OWNED: "Position is under user ownership; guardian will not modify it.",
+    IGNORED: "Position was explicitly excluded from guardian management.",
+  };
+  return (code && descriptions[code]) || fallback || "Guardian state is unavailable or the reason code is not recognized.";
+};
+
 export const PositionsScreen: React.FC<{
   status: ControlStatusPayload | null;
   onRefresh: () => Promise<void>;
@@ -150,6 +161,12 @@ export const PositionsScreen: React.FC<{
                           }`}
                         >
                           {p.ownership}
+                        </span>
+                        <span
+                          className={`ml-1.5 px-2 py-0.5 rounded-full text-[9px] font-bold ${p.guardian_status === "MANAGED" ? "bg-iea-accentSoft text-iea-accent" : "bg-iea-inset text-iea-textMuted"}`}
+                          title={guardianReason(p.skip_reason_code, p.skip_reason)}
+                        >
+                          {p.guardian_status === "MANAGED" || p.ownership === "BOT" ? "MANAGED" : "UNMANAGED"}
                         </span>
                       </td>
                       <td className={`py-3 pr-3 font-bold ${p.direction === "BUY" ? "text-iea-profit" : "text-iea-danger"}`}>{p.direction}</td>

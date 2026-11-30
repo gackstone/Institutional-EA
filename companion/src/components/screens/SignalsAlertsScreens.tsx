@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Bell, CheckCircle2, RefreshCw, Send, Zap } from "lucide-react";
 import { controlClient } from "../../services/ipc";
-import { AlertEventRecord, AlertSettings, SignalRecord } from "../../types";
+import { AlertEventRecord, AlertSettings, ControlPosition, SignalRecord } from "../../types";
 import { ChartSymbol } from "../../services/dashboardDataAdapter";
 import { getNeutralSymbolChipSpec } from "../../styles/designTokens";
 
@@ -32,17 +32,21 @@ export const SignalsGridScreen: React.FC<{
   const [loading, setLoading] = useState(false);
   const [symbolFilter, setSymbolFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [guardianPositions, setGuardianPositions] = useState<ControlPosition[]>([]);
 
   const reload = async () => {
     setLoading(true);
     try {
       const res = await controlClient.getSignals();
+      const status = await controlClient.getStatus();
+      setGuardianPositions(status.mt5.positions || []);
       setSignals(res.signals || []);
       setDecisions(res.decisions || []);
       setFetchedAt(res.fetched_at || new Date().toISOString());
     } catch {
       setSignals([]);
       setDecisions([]);
+      setGuardianPositions([]);
     } finally {
       setLoading(false);
     }
@@ -153,6 +157,31 @@ export const SignalsGridScreen: React.FC<{
           </button>
         </div>
       </div>
+
+      {guardianPositions.length > 0 && (
+        <div className="rounded-xl border border-iea-borderSubtle p-3 space-y-2">
+          <div className="text-[10px] font-bold uppercase tracking-wide text-iea-textMuted">Guardian position status</div>
+          <div className="flex flex-wrap gap-2">
+            {guardianPositions.map((position) => {
+              const help: Record<string, string> = {
+                ALERT_ONLY_MODE: "Guardian is in alert-only mode and will not modify positions.",
+                OVERSIZED_ALERT: "Position exceeds the configured risk limit and needs review.",
+                GRACE_PERIOD: "Guardian is waiting for the position's grace period to expire.",
+                USER_OWNED: "Position is under user ownership; guardian will not modify it.",
+                IGNORED: "Position was explicitly excluded from guardian management.",
+              };
+              const code = position.skip_reason_code || "";
+              const managed = position.guardian_status === "MANAGED" || position.ownership === "BOT";
+              return (
+                <span key={position.ticket} className="rounded-full bg-iea-inset px-2.5 py-1 text-[10px] text-iea-textSecondary"
+                  title={help[code] || position.skip_reason || "Guardian state is unavailable or the reason code is not recognized."}>
+                  {position.symbol} #{position.ticket} · {managed ? "MANAGED" : "UNMANAGED"}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border border-iea-borderSubtle">
         <table className="w-full text-left text-xs iea-table">

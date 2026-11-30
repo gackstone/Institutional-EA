@@ -256,6 +256,8 @@ class ManualPositionRecord:
     last_action: Optional[str] = None
     add_ons_count: int = 0
     notes: List[str] = field(default_factory=list)
+    guardian_status: str = "UNMANAGED"
+    skip_reason_code: Optional[str] = None
 
     def is_in_grace(self, now: Optional[datetime] = None) -> bool:
         """Returns True if the position is currently within its grace period [2B-v3]."""
@@ -342,7 +344,9 @@ class ManualPositionRecord:
             trailing_applied=bool(data.get("trailing_applied", False)),
             last_action=data.get("last_action"),
             add_ons_count=int(data.get("add_ons_count", 0)),
-            notes=list(data.get("notes", []))
+            notes=list(data.get("notes", [])),
+            guardian_status=str(data.get("guardian_status", "UNMANAGED")),
+            skip_reason_code=data.get("skip_reason_code")
         )
 
 

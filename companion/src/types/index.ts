@@ -222,6 +222,10 @@ export interface ControlPosition {
   comment: string;
   ownership: "BOT" | "MANUAL" | "OTHER_EA";
   protected: boolean;
+  guardian_status?: "MANAGED" | "UNMANAGED" | string;
+  guardian_mode?: string | null;
+  skip_reason_code?: string | null;
+  skip_reason?: string | null;
 }
 
 export interface ControlStatusPayload {

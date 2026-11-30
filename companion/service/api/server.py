@@ -72,6 +72,63 @@ class ControlServiceContext:
         self.ati = ati
         self.mobile_sync = MobileSyncManager(self)
 
+    def guardian_snapshot(self) -> Dict[str, Any]:
+        """Adds optional guardian metadata to the backward-compatible MT5 snapshot."""
+        snap = self.mt5_sync.get_snapshot()
+        cfg: Dict[str, Any] = {}
+        for config_path in (self.data_dir / "config" / "manual_management.yaml", self.project_root / "config" / "manual_management.yaml"):
+            if config_path.exists():
+                try:
+                    import yaml
+                    cfg = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
+                except Exception:
+                    cfg = {}
+                break
+        mode = str(cfg.get("guardian_mode") or cfg.get("mode") or "ALERT_ONLY").upper()
+        snap["guardian_mode"] = mode
+        snap["guardian_status"] = "OFF" if mode == "OFF" else "ACTIVE"
+
+        records: Dict[str, Any] = {}
+        for state_path in (self.data_dir / "state" / "manual_positions.json", self.project_root / "state" / "manual_positions.json"):
+            if state_path.exists():
+                try:
+                    records = json.loads(state_path.read_text(encoding="utf-8"))
+                except Exception:
+                    records = {}
+                break
+        now = datetime.now(timezone.utc)
+        explanations = {
+            "ALERT_ONLY_MODE": "Guardian is in alert-only mode and will not modify positions.",
+            "OVERSIZED_ALERT": "Position exceeds the configured risk limit and needs review.",
+            "GRACE_PERIOD": "Guardian is waiting for the position's grace period to expire.",
+            "USER_OWNED": "Position is under user ownership; guardian will not modify it.",
+            "IGNORED": "Position was explicitly excluded from guardian management.",
+        }
+        for pos in snap.get("positions", []):
+            row = records.get(str(pos.get("ticket")), {})
+            code = row.get("skip_reason_code")
+            if not code and pos.get("ownership") == "MANUAL":
+                if row.get("ownership") == "USER" or row.get("user_override_detected"):
+                    code = "USER_OWNED"
+                elif row.get("is_ignored"):
+                    code = "IGNORED"
+                elif mode == "ALERT_ONLY":
+                    code = "ALERT_ONLY_MODE"
+                else:
+                    try:
+                        if row.get("grace_until") and now < datetime.fromisoformat(row["grace_until"]):
+                            code = "GRACE_PERIOD"
+                    except Exception:
+                        pass
+            status = str(row.get("guardian_status") or ("MANAGED" if pos.get("ownership") == "BOT" else "UNMANAGED"))
+            pos.update({
+                "guardian_status": status,
+                "guardian_mode": mode,
+                "skip_reason_code": code,
+                "skip_reason": explanations.get(code, "Guardian state is unavailable or the reason code is not recognized.") if code else None,
+            })
+        return snap
+
     def run_self_check(self) -> Dict[str, Any]:
         """Runs real end-to-end readiness & health checks for System Health UI."""
         snap = self.mt5_sync.get_snapshot()
@@ -211,7 +268,7 @@ def create_request_handler(ctx: ControlServiceContext):
                         "type": "snapshot",
                         "payload": {
                             "engine": ctx.engine.get_status(),
-                            "mt5": ctx.mt5_sync.get_snapshot(),
+                            "mt5": ctx.guardian_snapshot(),
                             "health": ctx.engine.get_health(),
                         },
                     })
@@ -220,6 +277,8 @@ def create_request_handler(ctx: ControlServiceContext):
                     while True:
                         try:
                             ev = sub.get(timeout=15.0)
+                            if ev.get("type") == "mt5_sync" and isinstance(ev.get("payload"), dict):
+                                ev["payload"] = ctx.guardian_snapshot()
                             self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode("utf-8"))
                             self.wfile.flush()
                         except queue.Empty:
@@ -234,7 +293,7 @@ def create_request_handler(ctx: ControlServiceContext):
             if path == "/api/status":
                 self._send_json(200, {
                     "engine": ctx.engine.get_status(),
-                    "mt5": ctx.mt5_sync.get_snapshot(),
+                    "mt5": ctx.guardian_snapshot(),
                     "health": ctx.engine.get_health(),
                 })
             elif path == "/api/engine/status":
@@ -244,7 +303,7 @@ def create_request_handler(ctx: ControlServiceContext):
             elif path == "/api/health/selfcheck":
                 self._send_json(200, ctx.run_self_check())
             elif path == "/api/mt5/snapshot":
-                self._send_json(200, ctx.mt5_sync.get_snapshot())
+                self._send_json(200, ctx.guardian_snapshot())
             elif path == "/api/mt5/detect":
                 self._send_json(200, ctx.mt5_sync.detect_terminal())
             elif path == "/api/config":

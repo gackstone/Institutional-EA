@@ -68,6 +68,13 @@ class ManualPositionDetector:
         self._sent_alerts[alert_key] = now
         return False
 
+    def _persist_position_status(self, record: Optional[ManualPositionRecord], code: Optional[str]) -> None:
+        if record is None:
+            return
+        record.skip_reason_code = code
+        record.guardian_status = "MANAGED" if code is None else "UNMANAGED"
+        self.registry.save_state()
+
     def get_summary(self) -> Dict[str, Any]:
         """Returns aggregated telemetry metrics for dashboard and monitoring [Section 12, 2E-v3]."""
         records = self.registry.get_all_records()
@@ -361,6 +368,7 @@ class ManualPositionDetector:
             if self.registry.is_ignored(ticket, symbol=pos.symbol):
                 logger.debug(f"Ticket #{ticket} ({pos.symbol}) is ignored. Monitoring only.")
                 report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.IGNORED.value
+                self._persist_position_status(self.registry.get_record(ticket), SkipReasonCode.IGNORED.value)
                 continue
 
             # Directional conflict alert against bot positions (never blocks manual entry) [2D-v3]
@@ -381,12 +389,15 @@ class ManualPositionDetector:
             record, user_override = self.registry.update_position_state(pos, now=current_time)
             if record.is_user_owned():
                 report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.USER_OWNED.value
+                self._persist_position_status(record, SkipReasonCode.USER_OWNED.value)
                 continue
             if record.is_ignored:
                 report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.IGNORED.value
+                self._persist_position_status(record, SkipReasonCode.IGNORED.value)
                 continue
             if record.is_in_grace(current_time):
                 report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.GRACE_PERIOD.value
+                self._persist_position_status(record, SkipReasonCode.GRACE_PERIOD.value)
             if user_override:
                 logger.warning(f"[OVERRIDE_ACTIVE] Ticket #{ticket} permanently transferred to USER ownership [2B-v3].")
 
@@ -430,6 +441,7 @@ class ManualPositionDetector:
                     SkipReasonCode.OVERSIZED_ALERT.value if assessment.is_oversized
                     else SkipReasonCode.ALERT_ONLY_MODE.value
                 )
+                self._persist_position_status(record, report["detected_positions"][ticket]["skip_reason_code"])
                 alert_key = f"{assessment.action}_{ticket}"
                 if not self._should_throttle_alert(alert_key, current_time):
                     hint = f"To opt out this trade, send: <code>/ignore {ticket}</code>"
@@ -450,7 +462,7 @@ class ManualPositionDetector:
                     )
                     report["alerts"].append({"ticket": ticket, "message": alert_body})
                 setup_key = str(record.plan.get("setup_id") or ticket)
-                rejection_reason = report["detected_positions"][ticket]["skip_reason_code"] or assessment.reason
+                rejection_reason = assessment.reason
                 if self._logged_rejections.get(setup_key) != rejection_reason:
                     logger.warning(f"[GUARDIAN_REJECTED] #{ticket} {pos.symbol}: {assessment.reason}")
                     self._logged_rejections[setup_key] = str(rejection_reason)
@@ -503,6 +515,7 @@ class ManualPositionDetector:
             if assessment.action == "NONE":
                 if not report["detected_positions"][ticket]["skip_reason_code"]:
                     report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
+                self._persist_position_status(record, report["detected_positions"][ticket]["skip_reason_code"])
                 continue
 
             # 7. Validate proposed action against policy guards [SAFETY]
@@ -522,6 +535,9 @@ class ManualPositionDetector:
                     report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.USER_OWNED.value
                 elif "alert_only" in policy_reason.lower() or "observe" in policy_reason.lower():
                     report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
+                if not report["detected_positions"][ticket]["skip_reason_code"]:
+                    report["detected_positions"][ticket]["skip_reason_code"] = SkipReasonCode.ALERT_ONLY_MODE.value
+                self._persist_position_status(record, report["detected_positions"][ticket]["skip_reason_code"])
                 report["rejected_actions"].append({
                     "ticket": ticket,
                     "action": assessment.action,
@@ -543,6 +559,7 @@ class ManualPositionDetector:
             if success:
                 report["detected_positions"][ticket]["guardian_status"] = "MANAGED"
                 report["detected_positions"][ticket]["skip_reason_code"] = None
+                self._persist_position_status(record, None)
                 report["executed_actions"].append({
                     "ticket": ticket,
                     "action": assessment.action,

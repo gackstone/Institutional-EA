@@ -743,6 +743,9 @@ class MT5SyncService:
                 "swap": round(float(getattr(p, "swap", 0.0)), 2),
                 "magic": magic,
                 "ownership": ownership,
+                "guardian_status": "UNMANAGED" if ownership != "BOT" else "MANAGED",
+                "guardian_mode": None,
+                "skip_reason_code": None,
                 "comment": str(getattr(p, "comment", "")),
             }
             reconciled.append(item)
@@ -880,6 +883,8 @@ class MT5SyncService:
                 "last_candle_times": dict(self.last_candle_times),
                 "account": dict(self.account),
                 "positions": list(self.positions),
+                "guardian_status": "ACTIVE" if self.connection_status == "CONNECTED" else "UNKNOWN",
+                "guardian_mode": None,
                 "pending_orders": list(self.pending_orders),
                 "symbols": dict(self.symbols),
                 "reconciliation": dict(self.reconciliation_report),
