@@ -60,6 +60,11 @@ jobs:
         run: npm run test:all
 
       - name: Build production Web & Desktop Companion bundles
+        # These bundles are smoke-tested only; CI does not publish them. Keep
+        # the required public config nonfunctional and non-secret in this job.
+        env:
+          SUPABASE_URL: https://ci.invalid
+          SUPABASE_ANON_KEY: ci-only-placeholder-public-key
         run: |
           npm run build:web
           npm run build:desktop
