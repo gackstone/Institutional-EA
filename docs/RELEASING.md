@@ -2,6 +2,8 @@
 
 Use `scripts/release.ps1` from a clean, up-to-date `main` checkout on Windows. The script checks GitHub CLI authentication without displaying its output, verifies the requested semantic version and tag, runs the companion tests and Windows package build, verifies the installer metadata and checksums, and stages only version files. It never stages files from `companion/release`.
 
+`scripts/release-helpers.js` reads and updates the root workspace lockfile. It receives ordinary command-line arguments from PowerShell and replaces only the targeted version value, preserving the lockfile's formatting and line endings.
+
 ## Dry run
 
 Run the full preflight, tests, Windows packaging, and release artifact verification without committing, tagging, pushing, or uploading:

@@ -14,6 +14,7 @@ $ErrorActionPreference = "Stop"
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $CompanionManifest = "companion/package.json"
 $RootLockfile = "package-lock.json"
+$ReleaseHelper = Join-Path $RepoRoot "scripts/release-helpers.js"
 $MobileManifest = "apps/mobile/package.json"
 $MobileAppConfig = "apps/mobile/app.json"
 $Tag = "v$Version"
@@ -48,15 +49,49 @@ function Read-JsonFile {
   }
 }
 
-function Write-JsonFile {
+function Set-JsonStringField {
   param(
     [Parameter(Mandatory = $true)][string] $RelativePath,
-    [Parameter(Mandatory = $true)] $Value
+    [Parameter(Mandatory = $true)][string] $FieldName,
+    [Parameter(Mandatory = $true)][string] $Value
   )
   $path = Join-Path $RepoRoot $RelativePath
-  $json = ConvertTo-Json -InputObject $Value -Depth 100
-  $encoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
-  [System.IO.File]::WriteAllText($path, "$json`n", $encoding)
+  $null = Read-JsonFile -RelativePath $RelativePath
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  $hasUtf8Bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+  $readEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+  $writeEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList ([bool]$hasUtf8Bom)
+  $text = [System.IO.File]::ReadAllText($path, $readEncoding)
+  $pattern = '(?m)^([ \t]*"' + [regex]::Escape($FieldName) + '"[ \t]*:[ \t]*)"[^"\r\n]*"([ \t]*,?[ \t]*)(\r?)$'
+  $matches = [regex]::Matches($text, $pattern)
+  if ($matches.Count -ne 1) {
+    throw "Expected one JSON string field '$FieldName' in $RelativePath; found $($matches.Count)."
+  }
+  $replacement = '$1"' + $Value + '"$2$3'
+  $updated = [regex]::Replace($text, $pattern, $replacement, 1)
+  [System.IO.File]::WriteAllText($path, $updated, $writeEncoding)
+}
+
+function Set-JsonNumberField {
+  param(
+    [Parameter(Mandatory = $true)][string] $RelativePath,
+    [Parameter(Mandatory = $true)][string] $FieldName,
+    [Parameter(Mandatory = $true)][long] $Value
+  )
+  $path = Join-Path $RepoRoot $RelativePath
+  $null = Read-JsonFile -RelativePath $RelativePath
+  $bytes = [System.IO.File]::ReadAllBytes($path)
+  $hasUtf8Bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+  $readEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+  $writeEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList ([bool]$hasUtf8Bom)
+  $text = [System.IO.File]::ReadAllText($path, $readEncoding)
+  $pattern = '(?m)^([ \t]*"' + [regex]::Escape($FieldName) + '"[ \t]*:[ \t]*)\d+([ \t]*,?[ \t]*)(\r?)$'
+  $matches = [regex]::Matches($text, $pattern)
+  if ($matches.Count -ne 1) {
+    throw "Expected one JSON number field '$FieldName' in $RelativePath; found $($matches.Count)."
+  }
+  $updated = [regex]::Replace($text, $pattern, ('$1' + $Value + '$2$3'), 1)
+  [System.IO.File]::WriteAllText($path, $updated, $writeEncoding)
 }
 
 function Get-WorkspaceLockVersion {
@@ -65,14 +100,7 @@ function Get-WorkspaceLockVersion {
     [Parameter(Mandatory = $true)][string] $Workspace,
     [Parameter(Mandatory = $true)][string] $ExpectedName
   )
-  $nodeScript = @'
-const fs = require("node:fs");
-const lock = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-const workspace = lock.packages && lock.packages[process.argv[2]];
-if (!workspace || workspace.name !== process.argv[3] || typeof workspace.version !== "string") process.exit(2);
-process.stdout.write(workspace.version);
-'@
-  $result = & node -e $nodeScript (Join-Path $RepoRoot $RelativePath) $Workspace $ExpectedName
+  $result = & node $ReleaseHelper "read-workspace-version" (Join-Path $RepoRoot $RelativePath) $Workspace $ExpectedName
   if ($LASTEXITCODE -ne 0) {
     throw "Could not read workspace '$Workspace' from $RelativePath."
   }
@@ -86,45 +114,7 @@ function Set-WorkspaceLockVersion {
     [Parameter(Mandatory = $true)][string] $ExpectedName,
     [Parameter(Mandatory = $true)][string] $NewVersion
   )
-  $nodeScript = @'
-const fs = require("node:fs");
-const file = process.argv[1];
-const key = process.argv[2];
-const packageName = process.argv[3];
-const version = process.argv[4];
-const source = fs.readFileSync(file, "utf8");
-const lock = JSON.parse(source);
-const workspace = lock.packages && lock.packages[key];
-if (!workspace || workspace.name !== packageName || typeof workspace.version !== "string") process.exit(2);
-const marker = '    ' + JSON.stringify(key) + ': {';
-const start = source.indexOf(marker);
-if (start < 0) process.exit(3);
-const open = source.indexOf('{', start);
-let depth = 0;
-let inString = false;
-let escaped = false;
-let end = -1;
-for (let i = open; i < source.length; i++) {
-  const character = source[i];
-  if (inString) {
-    if (escaped) escaped = false;
-    else if (character === "\\") escaped = true;
-    else if (character === '"') inString = false;
-  } else if (character === '"') inString = true;
-  else if (character === '{') depth++;
-  else if (character === '}' && --depth === 0) { end = i; break; }
-}
-if (end < 0) process.exit(4);
-const block = source.slice(start, end + 1);
-const versionField = /(\"version\"\s*:\s*\")[^\"\r\n]+(\")/;
-if (!versionField.test(block)) process.exit(5);
-const updatedBlock = block.replace(versionField, '$1' + version + '$2');
-fs.writeFileSync(file, source.slice(0, start) + updatedBlock + source.slice(end + 1), "utf8");
-'@
-  & node -e $nodeScript (Join-Path $RepoRoot $RelativePath) $Workspace $ExpectedName $NewVersion
-  if ($LASTEXITCODE -ne 0) {
-    throw "Could not update workspace '$Workspace' version in $RelativePath."
-  }
+  Invoke-CheckedCommand -Command "node" -Arguments @($ReleaseHelper, "set-workspace-version", (Join-Path $RepoRoot $RelativePath), $Workspace, $ExpectedName, $NewVersion) -FailureMessage "Could not update workspace '$Workspace' version in $RelativePath."
 }
 
 function ConvertTo-Version {
@@ -262,9 +252,16 @@ try {
   if (-not $gh) {
     throw "GitHub CLI (gh) is not installed or is not on PATH. Install it and retry."
   }
-  & gh auth status *> $null
-  if ($LASTEXITCODE -ne 0) {
-    throw "GitHub CLI is not authenticated. Run 'gh auth login' and retry."
+  $previousErrorAction = $ErrorActionPreference
+  try {
+    $ErrorActionPreference = "SilentlyContinue"
+    & gh auth status *> $null
+    $ghAuthExitCode = $LASTEXITCODE
+  } finally {
+    $ErrorActionPreference = $previousErrorAction
+  }
+  if ($ghAuthExitCode -ne 0) {
+    throw "GitHub CLI authentication check failed. Run 'gh auth login' and confirm github.com is reachable, then retry."
   }
 
   $gitRootOutput = (& git rev-parse --show-toplevel 2>$null)
@@ -275,6 +272,9 @@ try {
   $expectedRoot = [System.IO.Path]::GetFullPath($RepoRoot).TrimEnd([System.IO.Path]::DirectorySeparatorChar, [System.IO.Path]::AltDirectorySeparatorChar)
   if (-not [string]::Equals($gitRoot, $expectedRoot, [System.StringComparison]::OrdinalIgnoreCase)) {
     throw "Run this script from within the Institutional EA Git repository."
+  }
+  if (-not (Test-Path -LiteralPath $ReleaseHelper -PathType Leaf)) {
+    throw "Required release helper is missing: $ReleaseHelper"
   }
   $status = @(& git status --porcelain --untracked-files=all)
   if ($LASTEXITCODE -ne 0) {
@@ -344,15 +344,12 @@ try {
   }
   $VersionFilesChanged = $true
 
-  $companion.version = $Version
-  Write-JsonFile -RelativePath $CompanionManifest -Value $companion
+  Set-JsonStringField -RelativePath $CompanionManifest -FieldName "version" -Value $Version
   Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "companion" -ExpectedName ([string]$companion.name) -NewVersion $Version
   if ($Android) {
-    $mobilePackage.version = $Version
-    $mobileApp.expo.version = $Version
-    $mobileApp.expo.android.versionCode = $newVersionCode
-    Write-JsonFile -RelativePath $MobileManifest -Value $mobilePackage
-    Write-JsonFile -RelativePath $MobileAppConfig -Value $mobileApp
+    Set-JsonStringField -RelativePath $MobileManifest -FieldName "version" -Value $Version
+    Set-JsonStringField -RelativePath $MobileAppConfig -FieldName "version" -Value $Version
+    Set-JsonNumberField -RelativePath $MobileAppConfig -FieldName "versionCode" -Value $newVersionCode
     Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "apps/mobile" -ExpectedName ([string]$mobilePackage.name) -NewVersion $Version
   }
 
