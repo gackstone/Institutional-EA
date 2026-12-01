@@ -40,12 +40,23 @@ The landing page release metadata is in `apps/web/src/pages/LandingPage.tsx`. Th
 
 ## Include Android
 
-Pass `-Android` only when the same release also includes a mobile version bump:
+Build and download the APK yourself; the release script does not call EAS or fetch artifacts. The `production-apk` profile produces an installable APK:
 
 ```powershell
-.\scripts\release.ps1 1.3.9 -Android -Notes "Companion and Android release"
+cd apps/mobile
+eas build --platform android --profile production-apk
 ```
 
-This also updates `apps/mobile/package.json`, `apps/mobile/app.json`, its Android `versionCode`, and the mobile workspace version in the root lockfile. The version code is calculated as `major * 1,000,000 + minor * 1,000 + patch` and must increase monotonically.
+Download the finished APK from the EAS build page, then pass its local path to the Windows release script. It copies the APK into ignored `companion/release` under the stable name `InstitutionalEA-Monitor.apk`, writes and verifies its SHA-256 sidecar, and includes only those Android assets alongside the three Windows assets.
+
+```powershell
+cd ../..
+.\scripts\release.ps1 1.4.0 -Android -AndroidApkPath "C:\path\to\downloaded.apk" -DryRun
+.\scripts\release.ps1 1.4.0 -Android -AndroidApkPath "C:\path\to\downloaded.apk" -Notes "Windows and Android companion release"
+```
+
+The `-Android` path updates `apps/mobile/package.json`, `apps/mobile/app.json`, its Android `versionCode`, `ios.buildNumber`, `apps/mobile/src/version.ts`, and the mobile workspace version in the root lockfile. The version code is calculated as `major * 1,000,000 + minor * 1,000 + patch` and must increase monotonically. Ensure the APK was built from source configured for the requested version before using this flow; the script does not call EAS or inspect the APK's embedded version.
+
+After release, the Android assets are `InstitutionalEA-Monitor.apk` and `InstitutionalEA-Monitor.apk.sha256`. The Android download link uses the stable `/releases/latest/download/` asset path.
 
 `-Notes` is optional. Without it, the GitHub release uses a short default note. `-DryRun` always skips commit, tag, push, and upload, even when `-Android` is supplied.
