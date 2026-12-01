@@ -43,6 +43,7 @@ export function formatControlError(err: unknown): string {
 declare global {
   interface Window {
     electronAPI?: {
+      platform: string;
       getBotState: () => Promise<BotState>;
       startBot: () => Promise<{ success: boolean; message: string }>;
       stopBot: () => Promise<{ success: boolean; message: string }>;
