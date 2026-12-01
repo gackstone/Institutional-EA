@@ -176,17 +176,7 @@ class TestFastRiskGuards(unittest.TestCase):
         self.assertFalse(allowed_mart)
         self.assertIn("Anti-martingale rule: proposed volume (0.15) > prior loss volume (0.10)", reason_mart)
 
-    def test_consecutive_loss_circuit_breaker_and_equity_velocity_kill_switch(self):
-        # 2 consecutive losses pauses Fast Mode
-        b1, _ = self.engine.record_trade_outcome(pnl_usd=-10.0, volume=0.05)
-        self.assertFalse(b1)
-        b2, reason2 = self.engine.record_trade_outcome(pnl_usd=-12.0, volume=0.05)
-        self.assertTrue(b2)
-        self.assertTrue(self.engine.paused)
-        self.assertIn("Consecutive-loss circuit breaker triggered", reason2)
-
-        # Reset and test equity-velocity kill switch (> 2.5% drop within 60s)
-        self.engine.paused = False
+    def test_equity_velocity_kill_switch(self):
         acc_start = AccountInfo(balance=10000.0, equity=10000.0, margin=100.0, free_margin=9900.0, margin_level=10000.0)
         self.engine.evaluate_equity_velocity_kill_switch(acc_start, [], current_timestamp_sec=1000.0)
 

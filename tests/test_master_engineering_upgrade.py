@@ -319,8 +319,6 @@ class TestMasterEngineeringUpgrade(unittest.TestCase):
         self.portfolio_risk.record_closed_trade(-300.0, volume=0.05)
         self.assertEqual(self.portfolio_risk.daily_realized_loss, 800.0)
         # A recorded loss does not affect the entry lock when the configured guard is disabled.
-        self.assertFalse(self.portfolio_risk.circuit_breaker_active)
-        self.assertIsNone(self.portfolio_risk.circuit_breaker_reason)
 
         cand = SignalCandidate(
             id="EURUSD_PERM_01",
@@ -351,17 +349,16 @@ class TestMasterEngineeringUpgrade(unittest.TestCase):
             "daily_starting_balance": 10000.0,
             "daily_starting_equity": 10000.0,
             "daily_realized_loss": 850.0,
-            "circuit_breaker_active": True,
-            "circuit_breaker_reason": "Daily loss limit breached",
             "buffer_halted": True,
             "hard_locked": True,
         }
         self.portfolio_risk.load_from_dict(stale_data)
-        # On startup load, circuit breaker, buffer halt, and hard lock must be reset to clean state
-        self.assertFalse(self.portfolio_risk.circuit_breaker_active)
-        self.assertIsNone(self.portfolio_risk.circuit_breaker_reason)
+        # Stale halt flags are ignored and never written back on startup.
         self.assertFalse(self.portfolio_risk.buffer_halted)
         self.assertFalse(self.portfolio_risk.hard_locked)
+        saved_state = self.portfolio_risk.to_dict()
+        self.assertNotIn("buffer_halted", saved_state)
+        self.assertNotIn("hard_locked", saved_state)
 
     # -------------------------------------------------------------------------
     # 9. Confidence Threshold Cannot Silently Suppress Valid Setup

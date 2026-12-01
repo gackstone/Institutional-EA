@@ -171,7 +171,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
         self.assertEqual(tx.position_ticket, 88001)
         self.assertEqual(tx.actual_fill_price, 1.10025)
 
-    def test_prevalidated_order_is_blocked_if_daily_loss_trips_before_execution(self):
+    def test_prevalidated_order_submits_after_daily_loss_trip(self):
         risk = PortfolioRiskEngine(
             RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
         )
@@ -184,6 +184,10 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
             calculated_volume=0.10,
             monetary_risk=50.0,
         )
+        self.mock_bridge.execute_trade.return_value = {
+            "status": "SUCCESS", "ticket": 88002, "price": candidate.entry_price, "retcode": 10009
+        }
+        self.mock_bridge.get_positions.return_value = []
 
         order = self.order_manager.execute_signal(
             candidate=candidate,
@@ -193,10 +197,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
             prevalidated=prevalidated,
         )
 
-        self.assertIsNone(order)
-        self.assertEqual(candidate.status, "REJECTED")
-        self.assertTrue(any("Daily loss limit reached" in r for r in candidate.rejection_reasons))
-        self.mock_bridge.execute_trade.assert_not_called()
+        self.mock_bridge.execute_trade.assert_called_once()
 
     def test_unconfirmed_execution_when_position_missing(self):
         """

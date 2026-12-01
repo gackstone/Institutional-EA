@@ -194,7 +194,6 @@ class RiskConfig:
     multi_position_execution: bool = True
     dynamic_position_layering: bool = True
     max_trades_per_session: int = 2
-    max_consecutive_losses: int = 3
     min_risk_reward_ratio: float = 2.0
     scalping_min_risk_reward_ratio: float = 1.5
     max_spread_pct_of_sl_scalping: float = 20.0
@@ -202,11 +201,6 @@ class RiskConfig:
     max_spread_points_absolute: float = 2000.0
     # 0 => fall back to the account profile's max_open_positions for that symbol.
     max_positions_per_symbol: int = 100
-    # Temporary per-symbol pause after N consecutive losses on that symbol.
-    consecutive_loss_cooldown_minutes: int = 15
-    consecutive_loss_trigger: int = 2
-    # Risk multiplier applied while a consecutive-loss cooldown is active.
-    consecutive_loss_risk_reduction: float = 0.5
     # Correlation guard: max simultaneous positions sharing a correlation group.
     max_correlated_positions: int = 100
     enable_break_even: bool = False  # [VIDEO 12] Disabled by default

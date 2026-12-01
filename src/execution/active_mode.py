@@ -72,7 +72,6 @@ class ActiveTradingConfig:
     min_entry_distance_atr_mult: float = 1.0
     loss_cooldown_seconds: float = 900.0  # 15 minutes
     safe_margin_level_min_percent: float = 300.0
-    max_consecutive_losses: int = 3
 
 
 @dataclass
@@ -160,7 +159,6 @@ class ActiveTradingEngine:
         # Operational state
         self.hourly_trades: Dict[str, List[float]] = {}  # symbol -> list of timestamps
         self.daily_trades_count = 0
-        self.consecutive_losses = 0
         self.last_loss_timestamps: Dict[str, float] = {}  # symbol -> timestamp of last loss
         self.previous_trade_records: Dict[str, Dict[str, Any]] = {}  # symbol -> last trade info
         self.daily_halted = False
@@ -176,7 +174,6 @@ class ActiveTradingEngine:
         """Called upon operator /run command."""
         self.daily_halted = False
         self.daily_halt_reason = ""
-        self.consecutive_losses = 0
         return "Trading resumed by operator /run command."
 
     # -------------------------------------------------------------------------
@@ -268,7 +265,7 @@ class ActiveTradingEngine:
             msg = f"Loss cooldown active on {symbol}: {rem_cd:.0f}s remaining of {self.config.loss_cooldown_seconds:.0f}s"
             return False, msg
 
-        # 9. Daily Loss / Consecutive Loss Protection
+        # 9. Daily loss protection
         if self.daily_halted:
             return False, f"Daily trading halted: {self.daily_halt_reason}. Resume via /run."
 
@@ -387,13 +384,7 @@ class ActiveTradingEngine:
     def record_trade_closed(self, symbol: str, tf: str, lots: float, risk_pct: float, net_profit: float, r_multiple: float, costs: Dict[str, float]):
         was_loss = net_profit < 0
         if was_loss:
-            self.consecutive_losses += 1
             self.last_loss_timestamps[symbol] = time.time()
-            if self.consecutive_losses >= self.config.max_consecutive_losses:
-                self.daily_halted = True
-                self.daily_halt_reason = f"Consecutive loss limit reached ({self.consecutive_losses} losses)"
-        else:
-            self.consecutive_losses = 0
 
         self.previous_trade_records[symbol] = {
             "lots": lots,

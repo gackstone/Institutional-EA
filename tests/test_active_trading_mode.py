@@ -216,19 +216,12 @@ class TestActiveTradingMode(unittest.TestCase):
         self.assertFalse(passed)
         self.assertIn("Hourly trade cap reached", reason)
 
-    def test_07_consecutive_losses_halt_and_run_resume(self):
-        """Halts after max consecutive losses and resumes with /run command."""
+    def test_07_consecutive_losses_do_not_halt_entries(self):
         self.engine.record_trade_closed("XAUUSD.m", "M5", 0.01, 1.0, -10.0, -1.0, {})
         self.engine.record_trade_closed("XAUUSD.m", "M5", 0.01, 1.0, -10.0, -1.0, {})
         self.engine.record_trade_closed("XAUUSD.m", "M5", 0.01, 1.0, -10.0, -1.0, {})
 
-        self.assertTrue(self.engine.daily_halted)
-        self.assertIn("Consecutive loss limit reached", self.engine.daily_halt_reason)
-
-        # Resume with /run command
-        resume_msg = self.engine.resume_after_halt()
         self.assertFalse(self.engine.daily_halted)
-        self.assertIn("Trading resumed", resume_msg)
 
 
 if __name__ == "__main__":

@@ -15,7 +15,6 @@ class TestSessionRiskEngine(unittest.TestCase):
         self.engine = SessionRiskEngine(
             max_trades_per_session=2,
             max_concurrent_session_positions=2,
-            max_consecutive_losses=2,
             session_loss_cap_percent=1.0
         )
         self.account = AccountInfo(balance=10000.0, equity=10000.0)
@@ -78,24 +77,20 @@ class TestSessionRiskEngine(unittest.TestCase):
         self.assertFalse(allowed)
         self.assertIn("Session trade cap reached", reason)
 
-    def test_consecutive_loss_circuit_breaker(self):
-        """Max 2 consecutive losses in a session triggers a breaker."""
+    def test_consecutive_losses_alone_do_not_block_entries(self):
         cand = self._make_candidate("EURUSD")
 
         self.engine.evaluate_session_risk_permission(cand, SessionType.NEW_YORK, self.account, [])
-        self.engine.record_trade_opened()
         self.engine.record_trade_closed(-50.0) # Loss 1
 
         allowed, _, _ = self.engine.evaluate_session_risk_permission(cand, SessionType.NEW_YORK, self.account, [])
         self.assertTrue(allowed)
 
-        self.engine.record_trade_opened()
         self.engine.record_trade_closed(-40.0) # Loss 2
 
-        # 3rd attempt -> blocked due to consecutive loss limit
+        # Consecutive losses alone do not block another entry.
         allowed, _, reason = self.engine.evaluate_session_risk_permission(cand, SessionType.NEW_YORK, self.account, [])
-        self.assertFalse(allowed)
-        self.assertIn("consecutive loss limit reached", reason)
+        self.assertTrue(allowed, reason)
 
     def test_session_loss_cap_percent(self):
         """Exceeding 1% balance loss ($100 on $10,000) halts trading for the session."""

@@ -430,8 +430,6 @@ class NotificationRouter:
                     if not changed or not self.policy.is_recovery_alerts_enabled():
                         self.suppressed_alerts_count += 1
                         return False, None, ""
-                elif event.event_type == NotificationEventType.DAILY_LOSS_LIMIT_HIT:
-                    self.policy.transition_state("CIRCUIT_BREAKER_ACTIVE", True)
                 elif event.event_type == NotificationEventType.LIQUIDITY_ALERT:
                     st_val = getattr(event, "state", "NORMAL").upper()
                     sym = getattr(event, "symbol", "GLOBAL")

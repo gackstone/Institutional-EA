@@ -24,7 +24,6 @@
   "multi_position_execution": true,
   "dynamic_position_layering": true,
   "max_trades_per_session": 10,
-  "max_consecutive_losses": 3,
   "min_risk_reward_ratio": 2.0,
   "scalping_min_risk_reward_ratio": 1.5,
   "max_spread_pct_of_sl_scalping": 35.0,

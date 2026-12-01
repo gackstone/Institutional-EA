@@ -14,7 +14,6 @@ Monitors:
   * "Broker rejects order"
   * "Insufficient margin"
   * "Minimum lot exceeds configured risk"
-  * "Trading disabled"
   * "Symbol unavailable"
 - Automatic recovery from temporary MT5 / bridge / data interruptions.
 """
@@ -34,7 +33,6 @@ STANDARD_DIAGNOSTIC_REASONS = (
     "Broker rejects order",
     "Insufficient margin",
     "Minimum lot exceeds configured risk",
-    "Trading disabled",
     "Symbol unavailable",
 )
 
@@ -108,8 +106,6 @@ class ContinuousHealthMonitor:
         text = (raw_reason or "").lower()
         if "symbol unavailable" in text or "not found" in text or "cannot resolve" in text:
             return "Symbol unavailable"
-        if "disabled" in text or "circuit breaker" in text or "daily loss" in text or "drawdown" in text or "paused" in text:
-            return "Trading disabled"
         if "minimum lot" in text or "min_lot" in text or "min lot" in text or "exceeds configured risk" in text or "risk floor" in text:
             return "Minimum lot exceeds configured risk"
         if "margin" in text or "free_margin" in text:

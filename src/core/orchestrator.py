@@ -223,7 +223,7 @@ class TradingBotOrchestrator:
 
         # 7. Atomic State Persistence & Safe Startup Load
         # Simulation/backtest runs must be deterministic and must not inherit live
-        # risk state (daily counters, peak equity, circuit breakers) from disk.
+        # risk state (daily counters and peak equity) from disk.
         self.state_manager = StateManager("data/bot_state.json")
         if self.config.execution_mode in [ExecutionMode.DEMO, ExecutionMode.REAL, ExecutionMode.RETAIL] and not getattr(self.config, "dry_run", False):
             saved_state = self.state_manager.load_state()
@@ -1436,7 +1436,7 @@ class TradingBotOrchestrator:
     ) -> None:
         """
         Unified, closed-loop post-trade processing pipeline:
-        1. Records realized trade result in PortfolioRiskEngine (circuit breakers, daily P&L).
+        1. Records realized trade result in PortfolioRiskEngine (daily P&L).
         2. Updates DecayGuard for statistical edge monitoring.
         3. Updates TradeRecord in PerformanceTracker and ChampionChallengerEngine.
         4. Ingests normalized trade record into ATI SQLite repository and triggers autonomous trade audit.

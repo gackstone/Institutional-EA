@@ -117,7 +117,6 @@ input double               InpMaxMarginPercentOfFree= 50.0;                // Ma
 input double               InpMaxLot                = 0.5;                 // Hard Cap: Maximum Lot Size
 input int                  InpMaxPositions          = 999;                 // Position limit disabled: opportunity-driven
 input int                  InpMaxTradesPerDay       = 100;                 // Hard Cap: Max Trades Per Day (Continuous Scalping)
-input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
 input int                  InpAuditIntervalSec      = 30;                  // Open Position Risk Audit Interval (sec)
 input bool                 InpAutoCutOversized      = false;               // Auto-close/cut oversized positions
 
@@ -408,7 +407,6 @@ datetime       g_current_day = 0;
 double         g_day_start_equity = 0.0;
 double         g_daily_loss = 0.0;
 int            g_trades_today = 0;
-int            g_consecutive_losses = 0;
 bool           g_risk_halted = false;
 string         g_risk_halt_reason = "";
 
@@ -1628,7 +1626,6 @@ int OnInit()
    g_day_start_balance = AccountInfoDouble(ACCOUNT_BALANCE);
    g_daily_loss = 0.0;
    g_trades_today = 0;
-   g_consecutive_losses = 0;
    g_risk_halted = false;
    g_buffer_halted = false;
    g_hard_locked_today = false;
@@ -2421,7 +2418,6 @@ string ProcessCommand(const string json)
       g_last_known_balance = cur_bal;
       g_daily_loss = 0.0;
       g_trades_today = 0;
-      g_consecutive_losses = 0;
       g_trading_days_count = 0;
       g_risk_halted = false;
       g_buffer_halted = false;

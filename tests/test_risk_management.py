@@ -1,5 +1,5 @@
 """
-Unit tests for Portfolio Risk and Circuit Breaker Engine.
+Unit tests for portfolio risk tracking and entry permissions.
 """
 
 import unittest
@@ -16,7 +16,6 @@ class TestPortfolioRiskEngine(unittest.TestCase):
             max_weekly_loss_percent=4.0,
             max_aggregate_open_risk_percent=1.5,
             max_simultaneous_positions=3,
-            max_consecutive_losses=3
         )
         self.risk_engine = PortfolioRiskEngine(self.config)
         self.account = AccountInfo(balance=10000.0, equity=10000.0, free_margin=10000.0)
@@ -35,7 +34,7 @@ class TestPortfolioRiskEngine(unittest.TestCase):
             timestamp=datetime.now(timezone.utc)
         )
 
-    def test_daily_loss_limit_circuit_breaker(self):
+    def test_daily_loss_limit_disabled_does_not_block_entry(self):
         self.risk_engine.initialize_day(10000.0)
         # Realize $210 loss (> 2% of $10,000)
         self.risk_engine.record_closed_trade(-210.0)
@@ -45,7 +44,6 @@ class TestPortfolioRiskEngine(unittest.TestCase):
             self.candidate, self.account, [], 50.0
         )
         self.assertTrue(allowed)
-        self.assertFalse(self.risk_engine.circuit_breaker_active)
         self.assertIsNone(reason)
 
     def test_enabled_daily_equity_loss_blocks_entries_until_utc_rollover(self):
@@ -140,10 +138,8 @@ class TestPortfolioRiskEngine(unittest.TestCase):
         engine.reset_state(9900.0)
         self.assertTrue(engine.daily_loss_tripped)
 
-        engine.circuit_breaker_active = True
         engine.initialize_day(9900.0, 9900.0, now_utc=datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc))
         self.assertFalse(engine.daily_loss_tripped)
-        self.assertTrue(engine.circuit_breaker_active)
         self.assertEqual(engine.daily_starting_equity, 9900.0)
 
     def test_loading_prior_utc_day_discards_old_baseline_and_daily_latch(self):
@@ -178,23 +174,13 @@ class TestPortfolioRiskEngine(unittest.TestCase):
         )
         self.assertTrue(allowed, f"Opportunity-driven multi-position execution must permit 4th position: {reason}")
 
-    def test_circuit_breaker_manual_reset(self):
-        self.risk_engine.initialize_day(10000.0)
-        # With daily-loss protection disabled, a recorded loss does not trip a lock.
-        self.risk_engine.record_closed_trade(-250.0)
-        self.assertFalse(self.risk_engine.circuit_breaker_active)
-
-        # Trigger circuit breaker directly to test manual reset authorization
-        self.risk_engine._trigger_circuit_breaker("Safety test event")
-        self.assertTrue(self.risk_engine.circuit_breaker_active)
-
-        # Invalid token fails
-        self.assertFalse(self.risk_engine.manual_reset_circuit_breaker("WRONG_TOKEN"))
-        self.assertTrue(self.risk_engine.circuit_breaker_active)
-
-        # Valid token resets
-        self.assertTrue(self.risk_engine.manual_reset_circuit_breaker("AUTHORIZE_SYSTEM_RESET"))
-        self.assertFalse(self.risk_engine.circuit_breaker_active)
+    def test_three_losing_closes_do_not_block_next_entry(self):
+        for _ in range(3):
+            self.risk_engine.record_closed_trade(-25.0)
+        allowed, reason = self.risk_engine.evaluate_new_order_permission(
+            self.candidate, self.account, [], 50.0
+        )
+        self.assertTrue(allowed, reason)
 
     def test_authoritative_rr_calculation(self):
         from src.core.contracts import calculate_risk_reward

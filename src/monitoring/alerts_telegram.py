@@ -7,7 +7,7 @@ Broadcasts institutional notifications for:
 - Stop-loss, Break-even, Trailing-stop, and Partial profit updates
 - Trade rejection with exact reason (never news restriction)
 - Connection interruption and recovery
-- Risk breaches and circuit-breaker activations
+- Risk breaches
 - Concise trading summary
 Implements non-blocking execution via background worker queue to ensure alerts NEVER block or impact order safety.
 """
