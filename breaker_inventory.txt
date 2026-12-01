@@ -1,0 +1,954 @@
+.\INSTITUTIONAL_EA_POST_IMPLEMENTATION_AUDIT_REPORT.md:93:| `tests/test_remediation_compliance.py` (22 tests) | **Simulated / Mocked MT5 Execution** | **22/22 PASSED** | Verified unconditional 3-symbol lockdown, `BridgeClient`/`LiveMT5Broker` boundary rejection of `EURUSD`/`GBPUSD`/`US30`/`US100`/`NAS100`, portfolio safety halts, 8th–10th entries. |
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:156:**Verdict:** **PARTIALLY IMPLEMENTED** (Arbitrary position-count and daily-loss blockers removed from active path, but `OrderManager` bypasses `PortfolioRiskEngine` circuit breakers and has a config-key mismatch).
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:173:**Defect:** Because `OrderManager` (`order_manager.py:338-347`) treats `self.portfolio_risk.evaluate_new_order_permission()` as non-blocking telemetry, **PortfolioRiskEngine's circuit breaker (`circuit_breaker_active`), drawdown safety buffer (`buffer_halted`), and `DEMO Account Safety Lock` (`acct_mode == "REAL"` when `LIVE_TRADING_ENABLED=false`) are NOT enforced by `OrderManager`**!
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:276:2. **`OrderManager` Ignores `PortfolioRiskEngine` Circuit Breakers & Safety Locks**
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:279:   - **Trading Impact:** `PortfolioRiskEngine.circuit_breaker_active`, `buffer_halted`, `max_lot_cap`, and the `REAL`-account safety lock (`LIVE_TRADING_ENABLED=false`) are bypassed at the `OrderManager` level.
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:280:   - **Recommended Correction:** Enforce critical safety locks (`circuit_breaker_active`, `buffer_halted`, `REAL` account lock, `max_lot_cap`) in `OrderManager.run_pre_trade_checklist()` while keeping arbitrary position-count/daily-loss vetoes disabled.
+.\INSTITUTIONAL_EA_FULL_CODEBASE_AUDIT_REPORT.md:348:2. `OrderManager` currently treats `PortfolioRiskEngine.evaluate_new_order_permission()` as non-blocking telemetry, leaving portfolio circuit breakers and drawdown halts unenforced at order submission.
+.\INSTITUTIONAL_EA_FINAL_TEST_RESULTS.md:12:| `.venv\Scripts\python.exe -m pytest tests/test_remediation_compliance.py -v --tb=short` | 22 | 22 | 0 | **PASS** — Covers all 18 mandatory compliance checks (unconditional 3-symbol lockdown, boundary enforcement, portfolio safety halts, real-account lock, 8th/9th/10th entries, Companion validation). |
+.\INSTITUTIONAL_EA_FINAL_TEST_RESULTS.md:16:| `tests/test_risk_management.py` | 6 | 6 | 0 | **PASS** — R:R, capacity, circuit breaker, daily loss, shadow gate non-veto. |
+.\INSTITUTIONAL_EA_FINAL_EXECUTION_PIPELINE_AUDIT.md:21:   - `PortfolioRiskEngine.evaluate_new_order_permission()` (circuit breakers, kill switch, real-account safety lock).
+.\INSTITUTIONAL_EA_DYNAMIC_POSITION_LAYERING_REPORT.md:70:       ├─► PortfolioRiskEngine (Circuit Breaker, Kill Switch, Real-Account Safety Lock)
+.\INSTITUTIONAL_EA_DYNAMIC_POSITION_LAYERING_REPORT.md:84:| `tests/test_remediation_compliance.py` | **22/22 PASSED** | Unconditional 3-symbol lockdown, boundary protection, portfolio safety halts, 8th/9th/10th entries. |
+.\INSTITUTIONAL_EA_CRITICAL_REMEDIATION_REPORT.md:19:   - **Impact:** Portfolio circuit breakers (`circuit_breaker_active`), kill switches (`kill_switch_active`), drawdown halts (`buffer_halted`), and the `REAL`-account safety lock (`LIVE_TRADING_ENABLED=false`) were not enforced at order submission.
+.\INSTITUTIONAL_EA_CENT_ACCOUNT_COMPATIBILITY_REPORT.md:336:- **Fail-Closed on Unknown Accounts**: Any account with unverified currency or ambiguous balance/server metadata is classified as `UNKNOWN`. In this state, order sizing and submission are halted until explicit operator intervention.
+.\INSTITUTIONAL_EA_UNIFIED_RISK_EXECUTION_RECONCILIATION_REPORT.md:193:  - `10014`: `INVALID_VOLUME`
+.\INSTITUTIONAL_EA_UNIFIED_RISK_EXECUTION_RECONCILIATION_REPORT.md:265:| **Case G** | `test_case_g_order_check_diagnostics_success_and_failure` | **PASS** | `retcode=0` classifies as SUCCESS; `10014` maps to `INVALID_VOLUME`. |
+.\INSTITUTIONAL_EA_STEP_BY_STEP_RUN_AND_TEST_GUIDE.md:160:   *Tests:* Unconditional 3-symbol lockdown, boundary enforcement at `OrderManager`/`BridgeClient`/`LiveMT5Broker`, portfolio safety halts, real-account lock, 8th/9th/10th entries, Companion config validation.
+.\INSTITUTIONAL_EA_SECOND_INDEPENDENT_AUDIT_REPORT.md:14:| **Portfolio Permission Enforcement** | `OrderManager` called `portfolio_risk.evaluate_new_order_permission()` only for telemetry and ignored `allowed=False`. | `OrderManager.run_pre_trade_checklist()` enforces `allowed`; denials block execution, log `[PORTFOLIO_SAFETY_DENIED]`, and record `setup_id`, `symbol`, `direction`, `reason`, `timestamp`, `safety_condition`. | **FIXED** |
+.\docs\TECHNICAL_VALIDATION_REPORT.md:77:| 27 | `V07_DAILY_LOSS_LIMIT_REMOVED` | `EURUSD.m` (M15) | `PERMISSIVE_EXECUTION` | Permitted under permissive engine (daily loss circuit breaker removed) | **FAIL** |
+.\docs\STRATEGY.md:71:- Risk management approval (no active circuit breaker)
+.\docs\STRATEGY.md:169:- **Friday Cutoff**: Trading entries halted at 20:00 UTC; existing trades managed to avoid weekend risk.
+.\docs\STRATEGY.md:187:- **Session Budgets**: Max 2 trades per session, max 2 consecutive losses circuit breaker, and 1.0% balance session loss cap.
+.\docs\STRATEGY.md:231:- **Circuit Breakers**: Consecutive-loss breaker (`2` losses) and Equity-Velocity Kill Switch (floating loss $> 2.5\%$ of equity within `60s` flattens all and pauses with `CRITICAL` alert).
+.\docs\SECURITY.md:15:- **Max Consecutive Losses:** 3 consecutive losing trades.
+.\docs\SECURITY.md:17:## 3. Circuit Breaker Mechanism
+.\docs\SECURITY.md:18:- When daily, weekly, or consecutive loss limits are breached, the circuit breaker triggers automatically.
+.\docs\REMOVED_FILTERS.md:17:> Safety and execution controls (protective stop-loss placement, hard 2.0% risk cap, margin level >= 300%, max open positions ceiling of 12, equity drawdown circuit breaker of 30%, spread protection <= 80 points, and the emergency kill switch) are **NOT** legacy filters. They remain 100% active and strictly enforced at all times regardless of `LEGACY_FILTERS_ENABLED`.
+.\docs\NOTIFICATIONS.md:75:17. **`DailyLossLimitHit` (`LOUD`)** — `🚨 DAILY LOSS CAP REACHED — TRADING HALTED` (Daily loss `$` and `%` vs cap, next reset time)
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:258:| **Consecutive Losses Limit (3)** | `portfolio_risk.py:251-254` | 3 consecutive closed trade losses trigger circuit breaker halt. |
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:259:| **Symbol Cooldown Active** | `portfolio_risk.py:356-363` | 2 consecutive losses on this symbol trigger automated 15-minute cooldown. |
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:268:2. **Consecutive Loss Streak (2 Losses)**: When 2 consecutive losses occur, `effective_risk_multiplier` cuts base risk to 0.5x (`portfolio_risk.py:280-285`).
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:276:1. **Hard Drawdown Lockout**: Realized daily loss >= daily limit (e.g. 4.0%) or total drawdown >= total limit (e.g. 8.0%). Triggers permanent circuit breaker for the day.
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:277:2. **3 Consecutive Losses**: Triggers automated pause for 30 minutes.
+.\docs\INSTITUTIONAL_EA_TRADING_DECISION_ENGINE.md:285:2. **Consecutive Loss Cooldown Expiry**: After 30 minutes, `_auto_recover_consecutive_loss_breaker()` automatically restores trading permission (`portfolio_risk.py:308-335`).
+.\docs\ATI_WINDOWS_POWERSHELL_DEPLOYMENT_GUIDE.md:34:Inspect `config/ati_config.json` to confirm safe defaults (`OBSERVATION` mode, live trading disabled):
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:16:3. **Portfolio & Challenge Risk Supervisor** (`src/risk/portfolio_risk.py`): Real-time account equity tracking, trailing drawdown circuit breakers, and correlation constraints.
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:34:| Account Tier | Balance Range (USD) | Target Risk % | Absolute Ceiling % | Max Open Positions | Max Total Risk % | Daily Loss Cap | Consecutive Loss Limit | Trading Allowed? |
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:192:- **Max Consecutive Losses:** Hard cap of 3 consecutive losses (`max_consecutive_losses: 3`).
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:193:- **Consecutive Loss Cooldown:** After 2 losses on a single symbol, enforces an automated 15-minute symbol cooldown (`symbol_cooldown_until`).
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:194:- **Global Circuit Breaker Recovery:** Consecutive-loss breaker pauses trading for 30 minutes, then auto-recovers safely without requiring manual intervention (`portfolio_risk.py:308-335`).
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:217:   - Immediately closes all open market positions, cancels all pending orders, and sets `g_risk_halted = true` in MQL5.
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:220:   - If no heartbeat is received for 30 seconds (`InpWatchdogTimeoutSec`), the EA transitions to `g_watchdog_halted = true` and rejects all incoming trade orders.
+.\docs\INSTITUTIONAL_EA_RISK_MANAGEMENT_AUDIT.md:228:**Audit Verification:** All risk formulas, circuit breakers, and lot sizing logic forensicly verified against repository implementation.
+.\docs\ATI_ARCHITECTURE_AND_OPERATIONS_MANUAL.md:92:- **Drift Monitor**: Flags consecutive loss clusters (>= 5 losses) and win rate degradation (> 25% drop). Triggers model recalibration fallback.
+.\docs\INSTITUTIONAL_EA_MULTI_PAIR_SCALPING_ENGINE_UPGRADE_REPORT.md:42:| **geraked/metatrader5** | MIT | MQL5 / MQH | `Include/EAUtils.mqh` filling mode compatibility (`FILLING_FOK`, `FILLING_IOK`, `FILLING_RETURN`), risk modes (`RISK_EQUITY`, `RISK_BALANCE`), swing/range SL calculation (`SL_SWING`, `SL_AR`), slippage control, retry loops, Andean Oscillator, Chandelier Exit, SuperTrend, ZLSMA. | Standalone sample scripts without unified daemon bridge or portfolio circuit breakers. |
+.\docs\INSTITUTIONAL_EA_MULTI_PAIR_SCALPING_ENGINE_UPGRADE_REPORT.md:58:- `src/risk/portfolio_risk.py` (Portfolio circuit breakers and exposure, 600 lines)
+.\docs\INSTITUTIONAL_EA_MULTI_PAIR_SCALPING_ENGINE_UPGRADE_REPORT.md:161:- **Circuit Breakers:** Daily loss limit (2.0%), weekly loss limit (4.0%), consecutive loss pause (3 losses -> 15 min pause), and trailing drawdown caps.
+.\docs\INSTITUTIONAL_EA_GAP_ANALYSIS_AND_RECOMMENDATIONS.md:20:| **5** | **Daily Loss Protection** | **8.5 / 10** | Daily starting equity calibration, realized loss accumulator, and hard circuit breaker triggered at configured threshold (2%–4%). | Daily loss accumulator counts realized PnL from closed trades; floating open trade drawdown is handled by separate safety buffer. | Medium |
+.\docs\INSTITUTIONAL_EA_GAP_ANALYSIS_AND_RECOMMENDATIONS.md:30:| **15**| **Recovery & Fault Tolerance**| **8.0 / 10** | Automatic recovery after 30-minute consecutive loss pause; supervisor auto-restarts crashed engines; MQL5 recovers position tags from GlobalVariables. | If MT5 terminal itself hangs without crashing, the supervisor's process check still sees `terminal64.exe` alive and will not force-restart it. | Medium |
+.\docs\ARCHITECTURE.md:133:   - Per-session trade count ceiling (max 2), consecutive loss cap (max 2), session loss budget (1.0% balance), and session risk multipliers (0.5x Asia, 1.0x London/NY).
+.\docs\ARCHITECTURE.md:149:   - Strict downward volume rounding (`normalize_volume_down`), `ForceMinLotRiskFloor` + small-account minimum balance calculator & `DECISION` message, projected margin floor ($\ge 300\%$), critical margin flatten floor ($\le 150\%$), combined open-risk cap, anti-stacking/anti-grid/anti-martingale rules, consecutive-loss circuit breaker, and equity-velocity kill switch ($> 2.5\%$ floating loss in `60s`).
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:38:1. **Low-Latency Native Execution Layer (MQL5)**: Encapsulated in `mql5/Experts/PythonBridgeEA.mq5` (4,773 lines of native C++-style MQL5 code). This layer handles direct broker communication, tick-by-tick order placement, dynamic spread validation, structural trailing stops, break-even advances, $5+ profit locks, and native terminal-level circuit breakers.
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:113:  - `portfolio_risk.py`: Portfolio circuit breaker tracking daily loss, weekly loss, consecutive losses, and correlation exposure.
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:263:- **Operating Floor**: Strictly $\$5.00$ USD. Accounts below $\$5.00$ are classified `BELOW_FLOOR` and trading is completely halted (`position_sizing.py:133-157`).
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:284:### D. Multi-Tier Drawdown & Portfolio Circuit Breakers
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:287:- **Consecutive Loss Cooldown**: 2 consecutive losses trigger a 15-minute symbol cooldown; 3 consecutive losses trigger an account-wide 30-minute pause with automated recovery (`portfolio_risk.py:308-335`).
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:324:- **Rejects Entry**: `stop_loss <= 0`, risk > 2.0%, capital < $5.00, spread > 35% of SL, R:R < minimum, ranging HTF structure, counter-trend conflict, breakout candle chasing without pullback, margin required > 50% of free margin, daily loss limit reached, 3 consecutive losses active, duplicate bar signal, or bridge watchdog halted.
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:325:- **Reduces Size**: Reduced history mode (0.5x), 2 consecutive losses (0.5x), mild drawdown throttle (0.6x/0.3x), high GARCH volatility expansion (volatility scaling), CUSUM decay alert at 2.5$\sigma$ (0.5x).
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:326:- **Stops Trading**: Daily loss >= limit (4%), total drawdown >= limit (8%), 3 consecutive losses, capital < $5.00, CUSUM drift >= 3.0$\sigma$, or watchdog timeout > 30s.
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:374:- **Watchdog Timeout**: EA expects a ping every 15–30s. If heartbeat is lost for 30s, EA transitions to `g_watchdog_halted = true` and rejects new orders.
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:430:| 5. Daily Loss Protection | **8.5 / 10** | Realized daily loss accumulator, automated daily circuit breaker. |
+.\docs\INSTITUTIONAL_EA_COMPLETE_TRADING_SYSTEM_FORENSIC_AUDIT.md:477:Losing trades are cut cleanly at the broker level by mandatory protective stop-losses. Widening stops is prohibited. After 2 consecutive losses on a symbol, a 15-minute cooldown is imposed; after 3 consecutive losses, account trading is paused for 30 minutes.
+.\docs\INSTITUTIONAL_EA_ARCHITECTURE_AND_DEPENDENCY_MAP.md:14:The system bifurcates high-level quantitative decision-making (market regime detection, multi-timeframe liquidity mapping, order block/FVG detection, statistical meta-labeling, fractional Kelly sizing, and CUSUM decay guarding) into Python, while delegating low-latency pre-execution safety gating, broker ticket management, trailing stop modifications, and emergency circuit breakers to a 4,773-line native Expert Advisor (`mql5/Experts/PythonBridgeEA.mq5`).
+.\docs\INSTITUTIONAL_EA_ARCHITECTURE_AND_DEPENDENCY_MAP.md:77:| **Portfolio Risk Engine** | `src/risk/portfolio_risk.py` | Aggregate account-level circuit breaker tracking daily/weekly loss limits, consecutive losses, trailing drawdown, and correlation clusters. | Real-time equity updates, closed trade profit/loss events. | Permission approval (`evaluate_new_order_permission`), circuit breaker halt. | Synchronous pre-trade authorization check. |
+.\docs\INSTITUTIONAL_EA_ARCHITECTURE_AND_DEPENDENCY_MAP.md:160:9. **Portfolio Risk & Circuit Breaker Permission**:
+.\docs\INSTITUTIONAL_EA_ARCHITECTURE_AND_DEPENDENCY_MAP.md:161:   - `PortfolioRiskEngine.evaluate_new_order_permission()` checks daily loss limit, weekly loss limit, trailing drawdown, consecutive loss pause, max simultaneous positions, and correlation group limits.
+.\docs\INSTITUTIONAL_EA_ARCHITECTURE_AND_DEPENDENCY_MAP.md:248:| **Trading Permission / Risk State** | **Python Portfolio Risk Engine & Native EA (Dual-Gated)** | Local Limits JSON (`local_limits.json`) | Both systems maintain independent veto power: if either Python or MQL5 signals a circuit breaker breach, no trade can execute. |
+.\docs\COPY_AUDIT.md:75:| `Operating Mode (DEMO-Locked)` | `Mode (DEMO)` | `Select execution mode (Live trading disabled)` | `CoreTradingScreens.tsx` |
+.\config\risk_config.json:27:  "max_consecutive_losses": 3,
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:12:9. Maximum consecutive losses & loss-streak cooldown
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:50:        self.circuit_breaker_active: bool = False
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:51:        self.circuit_breaker_reason: str = ""
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:52:        self.consecutive_losses: int = 0
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:154:            self.consecutive_losses += 1
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:155:            max_losses = self.config.risk.max_consecutive_losses
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:156:            if max_losses > 0 and self.consecutive_losses >= max_losses:
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:159:                reason = f"Consecutive loss limit reached ({self.consecutive_losses} >= {max_losses}): cooldown for {cooldown}s"
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:162:            self.consecutive_losses = 0
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:164:    def check_consecutive_losses(self, now_override: Optional[float] = None) -> RiskCheckVerdict:
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:166:        max_losses = self.config.risk.max_consecutive_losses
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:167:        if max_losses > 0 and self.consecutive_losses >= max_losses and now_ts < self.pause_until_timestamp:
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:171:                reason=f"Loss-streak cooldown active ({self.consecutive_losses} consecutive losses, {rem}s remaining)",
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:236:                self.circuit_breaker_active = True
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:237:                self.circuit_breaker_reason = f"Max drawdown breached: {dd_pct:.2f}% >= {max_dd:.1f}% limit"
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:240:                self._record_trigger("DRAWDOWN", self.circuit_breaker_reason, "LIQUIDATE_ALL_AND_PAUSE")
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:242:                    f"[CIRCUIT_BREAKER] {self.circuit_breaker_reason}. Activating {self.config.risk.pause_minutes}m pause across all instruments."
+.\legacy\v3_pre_repair_backup\src_scalper\risk.py:244:                return RiskCheckVerdict(allowed=False, reason=self.circuit_breaker_reason, category="DRAWDOWN")
+.\legacy\v3_pre_repair_backup\src_scalper\executor.py:32:    10014,  # TRADE_RETCODE_INVALID_VOLUME
+.\legacy\v3_pre_repair_backup\src_scalper\engine.py:128:            logger.critical(f"[ENGINE] Initialization halted: {ks.reason}")
+.\legacy\v3_pre_repair_backup\src_scalper\engine.py:398:        streak_check = self.risk.check_consecutive_losses()
+.\legacy\v3_pre_repair_backup\src_scalper\engine.py:817:                rej_key = res.error_message or "ORDER_REJECTED"
+.\legacy\v3_pre_repair_backup\src_scalper\config.py:116:    max_consecutive_losses: int = 4
+.\legacy\v3_pre_repair_backup\src_scalper\config.py:512:            max_consecutive_losses=int(merged_risk.get("max_consecutive_losses", 4)),
+.\legacy\v3_pre_repair_backup\scripts\generate_master_reports.py:204:            "max_consecutive_losses": cfg.risk.max_consecutive_losses,
+.\legacy\v3_pre_repair_backup\config\scalper.yaml:226:  max_consecutive_losses: 4
+.\legacy\v2_baseline\src_scalper\risk.py:39:        self.circuit_breaker_active: bool = False
+.\legacy\v2_baseline\src_scalper\risk.py:40:        self.circuit_breaker_reason: str = ""
+.\legacy\v2_baseline\src_scalper\risk.py:123:                self.circuit_breaker_active = True
+.\legacy\v2_baseline\src_scalper\risk.py:124:                self.circuit_breaker_reason = f"Max drawdown breached: {dd_pct:.2f}% >= {max_dd:.1f}% limit"
+.\legacy\v2_baseline\src_scalper\risk.py:128:                    f"[CIRCUIT_BREAKER] {self.circuit_breaker_reason}. Activating {self.config.risk.pause_minutes}m pause across all instruments."
+.\legacy\v2_baseline\src_scalper\risk.py:130:                return RiskCheckVerdict(allowed=False, reason=self.circuit_breaker_reason, category="DRAWDOWN")
+.\legacy\v2_baseline\src_scalper\executor.py:31:    10014,  # TRADE_RETCODE_INVALID_VOLUME
+.\legacy\v2_baseline\src_scalper\engine.py:101:            logger.critical(f"[ENGINE] Initialization halted: {ks.reason}")
+.\legacy\v2_baseline\src_scalper\engine.py:457:                rej_key = res.error_message or "ORDER_REJECTED"
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:119:input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:210:bool           g_watchdog_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:400:bool           g_buffer_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:409:int            g_consecutive_losses = 0;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:410:bool           g_risk_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:687:bool  g_startup_circuit_breaker = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1209:         // A failing startup check that is still retrying is WARNING. Only the final circuit breaker is CRITICAL.
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1314:   bool risk_pass = (!g_risk_halted && !g_buffer_halted && !g_hard_locked_today);
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1322:                         risk_pass ? "PASS" : "HALTED",
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1338:               StringFormat("TRADE SKIPPED: RISK_LIMIT_HALTED | daily loss remaining $%.2f, DD %.2f%%, limit %.2f%%", rem_daily, dd_pct, InpMaxTotalDrawdownPercent));
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1362://| Startup Warm-Up Checklist & Timing Circuit Breaker               |
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1369:   if(!g_warmup_checklist_passed && !g_startup_circuit_breaker)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1404:            // Circuit Breaker triggered after InpMaxStartupRounds rounds!
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1405:            g_startup_circuit_breaker = true;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1410:                     StringFormat("STARTUP CIRCUIT BREAKER TRIGGERED: Completed %d startup rounds without passing. Symbol %s state: %s. Startup retries halted.",
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1416:                  "⛔ <b>STARTUP CIRCUIT BREAKER</b>\n"
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1625:   g_consecutive_losses = 0;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1626:   g_risk_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1627:   g_buffer_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1710:      g_buffer_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1713:      g_risk_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1738:      g_watchdog_halted = true;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1742:      g_watchdog_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1875:   g_watchdog_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:1969:   g_watchdog_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2114:         g_startup_circuit_breaker = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2159:      return StringFormat("{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"message\":\"Trading disabled\",\"trading_enabled\":false}", req_id);
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2217:      g_consecutive_losses = 0;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2219:      g_risk_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2220:      g_buffer_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2403:      g_risk_halted = true;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2426:      g_risk_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2492:      // Check Watchdog and Hard Circuit Breakers
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2493:      if(g_watchdog_halted)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2495:         string err = "{\"status\":\"ERROR\",\"message\":\"Order rejected: Watchdog halted (Bridge lost heartbeat)\"}";
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:2500:      if(g_risk_halted || InpKillSwitch)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3649:      g_risk_halted = true;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3665:      if(!g_buffer_halted)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3667:         g_buffer_halted = true;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3685:      g_buffer_halted = false;
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3745:   if(g_buffer_halted)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3752:   if(g_watchdog_halted)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3754:      reason = "Watchdog halted: bridge heartbeat lost.";
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3757:   if(g_risk_halted || InpKillSwitch)
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3899:   color dash_col = (g_hard_locked_today ? clrRed : (g_buffer_halted ? clrOrange : (g_trading_enabled ? clrSpringGreen : clrGold)));
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:3923:      sizing_log = StringFormat("Account capital $%.2f is below the $%.2f minimum operating floor. Trading disabled.",
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:4098:   // Dispatch via EA Telegram fallback when native Python bridge is down or watchdog halted
+.\legacy\v2_baseline\mql5\PythonBridgeEA.mq5:4099:   if(g_socket == INVALID_HANDLE || !SocketIsConnected(g_socket) || g_watchdog_halted)
+.\legacy\src\scalper\engine.py:79:            logger.critical(f"[ENGINE] Initialization halted: {ks.reason}")
+.\legacy\src\scalper\engine.py:368:                rej_key = res.error_message or "ORDER_REJECTED"
+.\agent\mt5_bot_agent.py:700:            return {"status": "KILL_SWITCH", "message": "EMERGENCY KILL SWITCH ACTIVATED. All trading halted."}
+.\legacy\src\execution\order_manager.py:261:        # 6. Portfolio risk budget and circuit breaker
+.\companion\electron\main.cjs:2255:  appendLog("SYSTEM", "WARNING", "Emergency PAUSE engaged. Orders halted.");
+.\companion\electron\main.cjs:2406:    message: closeAll ? "Kill switch engaged and all positions closed." : "Kill switch engaged: Trading engine halted.",
+.\CHANGELOG.md:240:  - Combined open-risk cap, anti-stacking, anti-grid (no averaging down), anti-martingale (no lot increase after loss), consecutive-loss circuit breaker (`2` losses), and equity-velocity kill switch ($> 2.5\%$ floating loss in `60s`).
+.\CHANGELOG.md:265:  - Session budgets: Max 2 trades per session, max 2 consecutive losses circuit breaker, and 1.0% balance session loss cap.
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:2:Portfolio Risk and Circuit Breaker Engine.
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:3:Enforces aggregate portfolio safety constraints, tracking daily/weekly losses,
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:4:consecutive losses, correlated currency exposure, and maximum simultaneous positions.
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:5:Triggers institutional circuit breakers upon limit breach.
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:43:        self.circuit_breaker_active = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:44:        self.circuit_breaker_reason: Optional[str] = None
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:45:        self.buffer_halted = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:63:        self.consecutive_losses: int = 0
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:67:        self.symbol_consecutive_losses: Dict[str, int] = {}
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:74:        return self.buffer_halted
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:196:                self._trigger_circuit_breaker(
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:200:                self.buffer_halted = True
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:202:                self.buffer_halted = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:205:            self.buffer_halted = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:227:        self.consecutive_losses = 0
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:228:        self.symbol_consecutive_losses.clear()
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:233:        self.circuit_breaker_active = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:234:        self.circuit_breaker_reason = None
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:235:        self.buffer_halted = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:245:            "consecutive_losses": self.consecutive_losses,
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:286:        if "consecutive_losses" in data:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:287:            self.consecutive_losses = int(data["consecutive_losses"])
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:294:        self.circuit_breaker_active = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:295:        self.circuit_breaker_reason = None
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:296:        self.buffer_halted = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:331:                self.consecutive_losses += 1
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:333:                    self.symbol_consecutive_losses[sym_key] = self.symbol_consecutive_losses.get(sym_key, 0) + 1
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:335:                    if self.symbol_consecutive_losses[sym_key] >= trigger:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:341:                max_consec = int(getattr(self.config, "max_consecutive_losses", 3))
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:342:                if self.consecutive_losses >= max_consec:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:343:                    self._trigger_circuit_breaker(
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:344:                        f"Max consecutive losses reached: {self.consecutive_losses} in a row."
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:347:            # Note: Daily-loss limits and circuit breakers have been completely removed
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:353:                    self._trigger_circuit_breaker(
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:357:            self.consecutive_losses = 0
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:359:                self.symbol_consecutive_losses.pop(sym_key, None)
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:386:        if self.consecutive_losses >= trigger:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:452:        if not self.circuit_breaker_active:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:454:        reason = self.circuit_breaker_reason or ""
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:455:        if not reason.startswith("Max consecutive losses"):
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:461:            if ev.event_type == "CIRCUIT_BREAKER_TRIGGERED" and ev.message.startswith("Max consecutive losses"):
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:467:            self.circuit_breaker_active = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:468:            self.circuit_breaker_reason = None
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:469:            self.consecutive_losses = 0
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:516:        # 0c. Check Symbol-Specific Consecutive Loss Cooldown
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:524:                    consec = self.symbol_consecutive_losses.get(sym_key, 2)
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:528:                    self.symbol_consecutive_losses.pop(sym_key, None)
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:530:        # 1. Circuit Breaker & Safety Buffer Checks
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:531:        if self.circuit_breaker_active:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:532:            return False, f"Portfolio Circuit Breaker is ACTIVE: {self.circuit_breaker_reason}"
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:533:        if self.buffer_halted:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:606:                self._trigger_circuit_breaker(
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:638:    def _trigger_circuit_breaker(self, reason: str) -> None:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:639:        self.circuit_breaker_active = True
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:640:        self.circuit_breaker_reason = reason
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:642:            RiskBreachEvent(event_type="CIRCUIT_BREAKER_TRIGGERED", message=reason)
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:645:    def manual_reset_circuit_breaker(self, admin_token: str) -> bool:
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:648:            self.circuit_breaker_active = False
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:649:            self.circuit_breaker_reason = None
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:650:            self.consecutive_losses = 0
+.\backups\pre_remediation_backup\src\risk\portfolio_risk.py:652:                RiskBreachEvent(event_type="MANUAL_RESET", message="Circuit breaker cleared by admin.", severity="INFO")
+.\backups\pre_remediation_backup\src\monitoring\health_monitor.py:17:  * "Trading disabled"
+.\backups\pre_remediation_backup\src\monitoring\health_monitor.py:37:    "Trading disabled",
+.\backups\pre_remediation_backup\src\monitoring\health_monitor.py:107:        if "disabled" in text or "circuit breaker" in text or "daily loss" in text or "drawdown" in text or "paused" in text:
+.\backups\pre_remediation_backup\src\monitoring\health_monitor.py:108:            return "Trading disabled"
+.\backups\pre_remediation_backup\src\core\orchestrator.py:206:        # risk state (daily counters, peak equity, circuit breakers) from disk.
+.\backups\pre_remediation_backup\src\core\orchestrator.py:528:            rej_code = "ORDER_REJECTED"
+.\backups\pre_remediation_backup\src\core\orchestrator.py:543:                rej_code = "INVALID_VOLUME"
+.\backups\pre_remediation_backup\src\core\orchestrator.py:569:                    self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=rej_summary)
+.\backups\pre_remediation_backup\src\core\orchestrator.py:571:                    logger.debug(f"[ORCHESTRATOR] Telegram alert_order_rejected error (isolated): {alert_err}")
+.\backups\pre_remediation_backup\src\core\orchestrator.py:842:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=err)
+.\backups\pre_remediation_backup\src\core\config.py:180:    max_consecutive_losses: int = 3
+.\backups\pre_remediation_backup\src\core\config.py:188:    # Temporary per-symbol pause after N consecutive losses on that symbol.
+.\backups\pre_remediation_backup\companion\service\orchestration\engine_controller.py:355:                "message": "Emergency Stop engaged. New order submissions halted.",
+.\backups\pre_remediation_backup\companion\service\orchestration\engine_controller.py:452:                "circuit_breaker_active": self.risk_engine.circuit_breaker_active,
+.\backups\pre_remediation_backup\companion\service\orchestration\engine_controller.py:453:                "circuit_breaker_reason": self.risk_engine.circuit_breaker_reason,
+.\backups\pre_remediation_backup\agent\mt5_bot_agent.py:700:            return {"status": "KILL_SWITCH", "message": "EMERGENCY KILL SWITCH ACTIVATED. All trading halted."}
+.\companion\service\trading\btcusd_sample_service.py:331:            return {"success": True, "message": "BTCUSD sample trading disabled.", "status": self.get_status()}
+.\companion\service\orchestration\engine_controller.py:669:                "message": "Emergency Stop engaged. New order submissions halted.",
+.\companion\service\orchestration\engine_controller.py:931:                "circuit_breaker_active": self.risk_engine.circuit_breaker_active,
+.\companion\service\orchestration\engine_controller.py:932:                "circuit_breaker_reason": self.risk_engine.circuit_breaker_reason,
+.\legacy\src\core\orchestrator.py:193:        # risk state (daily counters, peak equity, circuit breakers) from disk.
+.\legacy\src\core\orchestrator.py:458:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=rej_summary)
+.\legacy\src\core\orchestrator.py:716:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=err)
+.\legacy\src\core\config.py:179:    max_consecutive_losses: int = 3
+.\legacy\src\core\config.py:187:    # Temporary per-symbol pause after N consecutive losses on that symbol.
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:119:input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:210:bool           g_watchdog_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:400:bool           g_buffer_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:409:int            g_consecutive_losses = 0;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:410:bool           g_risk_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:687:bool  g_startup_circuit_breaker = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1209:         // A failing startup check that is still retrying is WARNING. Only the final circuit breaker is CRITICAL.
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1314:   bool risk_pass = (!g_risk_halted && !g_buffer_halted && !g_hard_locked_today);
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1322:                         risk_pass ? "PASS" : "HALTED",
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1338:               StringFormat("TRADE SKIPPED: RISK_LIMIT_HALTED | daily loss remaining $%.2f, DD %.2f%%, limit %.2f%%", rem_daily, dd_pct, InpMaxTotalDrawdownPercent));
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1362://| Startup Warm-Up Checklist & Timing Circuit Breaker               |
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1369:   if(!g_warmup_checklist_passed && !g_startup_circuit_breaker)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1404:            // Circuit Breaker triggered after InpMaxStartupRounds rounds!
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1405:            g_startup_circuit_breaker = true;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1410:                     StringFormat("STARTUP CIRCUIT BREAKER TRIGGERED: Completed %d startup rounds without passing. Symbol %s state: %s. Startup retries halted.",
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1416:                  "⛔ <b>STARTUP CIRCUIT BREAKER</b>\n"
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1625:   g_consecutive_losses = 0;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1626:   g_risk_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1627:   g_buffer_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1710:      g_buffer_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1713:      g_risk_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1738:      g_watchdog_halted = true;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1742:      g_watchdog_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1875:   g_watchdog_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:1969:   g_watchdog_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2114:         g_startup_circuit_breaker = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2159:      return StringFormat("{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"message\":\"Trading disabled\",\"trading_enabled\":false}", req_id);
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2217:      g_consecutive_losses = 0;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2219:      g_risk_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2220:      g_buffer_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2403:      g_risk_halted = true;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2426:      g_risk_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2492:      // Check Watchdog and Hard Circuit Breakers
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2493:      if(g_watchdog_halted)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2495:         string err = "{\"status\":\"ERROR\",\"message\":\"Order rejected: Watchdog halted (Bridge lost heartbeat)\"}";
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:2500:      if(g_risk_halted || InpKillSwitch)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3649:      g_risk_halted = true;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3665:      if(!g_buffer_halted)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3667:         g_buffer_halted = true;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3685:      g_buffer_halted = false;
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3745:   if(g_buffer_halted)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3752:   if(g_watchdog_halted)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3754:      reason = "Watchdog halted: bridge heartbeat lost.";
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3757:   if(g_risk_halted || InpKillSwitch)
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3899:   color dash_col = (g_hard_locked_today ? clrRed : (g_buffer_halted ? clrOrange : (g_trading_enabled ? clrSpringGreen : clrGold)));
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:3923:      sizing_log = StringFormat("Account capital $%.2f is below the $%.2f minimum operating floor. Trading disabled.",
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:4098:   // Dispatch via EA Telegram fallback when native Python bridge is down or watchdog halted
+.\legacy\mql5\Experts\PythonBridgeEA.mq5:4099:   if(g_socket == INVALID_HANDLE || !SocketIsConnected(g_socket) || g_watchdog_halted)
+.\tests\test_universal_broker_adaptation.py:392:    def test_rejection_code_rounding_invalid_volume(self):
+.\tests\test_universal_broker_adaptation.py:405:        self.assertEqual(res.rejection_code, StandardRejectionCode.ROUNDING_INVALID_VOLUME)
+.\tests\test_unified_risk_reconciliation.py:387:            rej_code = "INVALID_VOLUME"
+.\tests\test_unified_risk_reconciliation.py:388:        self.assertEqual(rej_code, "INVALID_VOLUME")
+.\tests\test_specialized_three_instrument_universe.py:394:    def test_weekend_gold_order_rejected_by_schedule(self):
+.\tests\test_session_risk.py:18:            max_consecutive_losses=2,
+.\tests\test_session_risk.py:81:    def test_consecutive_loss_circuit_breaker(self):
+.\tests\test_session_risk.py:82:        """Max 2 consecutive losses in a session triggers a breaker."""
+.\tests\test_session_risk.py:95:        # 3rd attempt -> blocked due to consecutive loss limit
+.\tests\test_session_risk.py:98:        self.assertIn("consecutive loss limit reached", reason)
+.\tests\test_scalping_and_ai_learning_integration.py:331:def test_consecutive_loss_circuit_breaker_recovery():
+.\tests\test_scalping_and_ai_learning_integration.py:332:    """Verifies that consecutive loss circuit breaker automatically recovers after cooldown."""
+.\tests\test_scalping_and_ai_learning_integration.py:334:    app_cfg.risk.max_consecutive_losses = 3
+.\tests\test_scalping_and_ai_learning_integration.py:337:    # Trip the breaker with 3 consecutive losses
+.\tests\test_scalping_and_ai_learning_integration.py:341:    assert risk_engine.consecutive_losses == 3
+.\tests\test_scalping_and_ai_learning_integration.py:342:    assert risk_engine.circuit_breaker_active is True
+.\tests\test_scalping_and_ai_learning_integration.py:368:    assert "Circuit Breaker is ACTIVE" in str(reason)
+.\tests\test_scalping_and_ai_learning_integration.py:370:    # Fast forward circuit breaker trip time past cooldown (e.g. 1 hour ago)
+.\tests\test_scalping_and_ai_learning_integration.py:372:    risk_engine.circuit_breaker_trip_time = past_time
+.\tests\test_scalping_and_ai_learning_integration.py:382:    assert risk_engine.circuit_breaker_active is False
+.\tests\test_risk_management.py:2:Unit tests for Portfolio Risk and Circuit Breaker Engine.
+.\tests\test_risk_management.py:19:            max_consecutive_losses=3
+.\tests\test_risk_management.py:38:    def test_daily_loss_limit_circuit_breaker(self):
+.\tests\test_risk_management.py:48:        self.assertFalse(self.risk_engine.circuit_breaker_active)
+.\tests\test_risk_management.py:143:        engine.circuit_breaker_active = True
+.\tests\test_risk_management.py:146:        self.assertTrue(engine.circuit_breaker_active)
+.\tests\test_risk_management.py:181:    def test_circuit_breaker_manual_reset(self):
+.\tests\test_risk_management.py:185:        self.assertFalse(self.risk_engine.circuit_breaker_active)
+.\tests\test_risk_management.py:187:        # Trigger circuit breaker directly to test manual reset authorization
+.\tests\test_risk_management.py:188:        self.risk_engine._trigger_circuit_breaker("Safety test event")
+.\tests\test_risk_management.py:189:        self.assertTrue(self.risk_engine.circuit_breaker_active)
+.\tests\test_risk_management.py:192:        self.assertFalse(self.risk_engine.manual_reset_circuit_breaker("WRONG_TOKEN"))
+.\tests\test_risk_management.py:193:        self.assertTrue(self.risk_engine.circuit_breaker_active)
+.\tests\test_risk_management.py:196:        self.assertTrue(self.risk_engine.manual_reset_circuit_breaker("AUTHORIZE_SYSTEM_RESET"))
+.\tests\test_risk_management.py:197:        self.assertFalse(self.risk_engine.circuit_breaker_active)
+.\release\RELEASE-NOTES.md:33:- **Circuit Breaker:** Hard daily drawdown threshold (3.0% default) and target risk caps enforced.
+.\tests\test_remediation_compliance.py:7:- Portfolio safety enforcement (circuit breaker, buffer halt, kill switch, real-account lock)
+.\tests\test_remediation_compliance.py:140:    def test_circuit_breaker_and_buffer_halt_block_submission(self):
+.\tests\test_remediation_compliance.py:149:        # 1. Circuit breaker active -> blocked
+.\tests\test_remediation_compliance.py:150:        pr.circuit_breaker_active = True
+.\tests\test_remediation_compliance.py:151:        pr.circuit_breaker_reason = "Drawdown limit breached"
+.\tests\test_remediation_compliance.py:155:        assert any("Portfolio Safety" in r for r in chk1.rejection_reasons)
+.\tests\test_remediation_compliance.py:162:        pr.circuit_breaker_active = False
+.\tests\test_remediation_compliance.py:167:        assert any("Kill switch" in r or "Portfolio Safety" in r for r in chk2.rejection_reasons)
+.\tests\test_modern_architecture_consolidation.py:283:        - Partial closes update realized P/L without double-incrementing consecutive losses.
+.\tests\test_modern_architecture_consolidation.py:288:            max_consecutive_losses=3,
+.\tests\test_modern_architecture_consolidation.py:296:        # Opening a trade only increments session_trades_count, never consecutive_losses
+.\tests\test_modern_architecture_consolidation.py:298:        self.assertEqual(pr.consecutive_losses, 0)
+.\tests\test_modern_architecture_consolidation.py:301:        # Partial close loss updates realized loss but does not increment consecutive_losses
+.\tests\test_modern_architecture_consolidation.py:305:        self.assertEqual(pr.consecutive_losses, 0)
+.\tests\test_modern_architecture_consolidation.py:310:        self.assertEqual(pr.consecutive_losses, 1)
+.\tests\test_modern_architecture_consolidation.py:318:        self.assertEqual(pr.consecutive_losses, 1)
+.\tests\test_modern_architecture_consolidation.py:323:        self.assertEqual(pr.consecutive_losses, 2)
+.\tests\test_modern_architecture_consolidation.py:351:        # Winning trade resets consecutive_losses to 0
+.\tests\test_modern_architecture_consolidation.py:353:        self.assertEqual(pr.consecutive_losses, 0)
+.\tests\test_master_engineering_upgrade.py:322:        self.assertFalse(self.portfolio_risk.circuit_breaker_active)
+.\tests\test_master_engineering_upgrade.py:323:        self.assertIsNone(self.portfolio_risk.circuit_breaker_reason)
+.\tests\test_master_engineering_upgrade.py:354:            "circuit_breaker_active": True,
+.\tests\test_master_engineering_upgrade.py:355:            "circuit_breaker_reason": "Daily loss limit breached",
+.\tests\test_master_engineering_upgrade.py:356:            "buffer_halted": True,
+.\tests\test_master_engineering_upgrade.py:360:        # On startup load, circuit breaker, buffer halt, and hard lock must be reset to clean state
+.\tests\test_master_engineering_upgrade.py:361:        self.assertFalse(self.portfolio_risk.circuit_breaker_active)
+.\tests\test_master_engineering_upgrade.py:362:        self.assertIsNone(self.portfolio_risk.circuit_breaker_reason)
+.\tests\test_master_engineering_upgrade.py:363:        self.assertFalse(self.portfolio_risk.buffer_halted)
+.\tests\test_fast_risk_guards.py:9:- Consecutive-loss circuit breaker and equity-velocity kill switch.
+.\tests\test_fast_risk_guards.py:179:    def test_consecutive_loss_circuit_breaker_and_equity_velocity_kill_switch(self):
+.\tests\test_fast_risk_guards.py:180:        # 2 consecutive losses pauses Fast Mode
+.\tests\test_fast_risk_guards.py:186:        self.assertIn("Consecutive-loss circuit breaker triggered", reason2)
+.\tests\test_execution_upgrade_comprehensive.py:398:        pr.circuit_breaker_tripped = False
+.\tests\test_execution_upgrade_comprehensive.py:399:        pr.circuit_breaker_reason = ""
+.\tests\test_execution_upgrade_comprehensive.py:441:    # Test A: Historical Drawdown & Stale Circuit Breaker Do Not Block Valid Entries
+.\tests\test_execution_upgrade_comprehensive.py:442:    def test_drawdown_circuit_breaker_removed_manual_kill_switch_retained(self):
+.\tests\test_execution_upgrade_comprehensive.py:450:            "circuit_breaker_active": True,
+.\tests\test_execution_upgrade_comprehensive.py:471:        self.assertFalse(pr.circuit_breaker_active)
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:2:Portfolio Risk and Circuit Breaker Engine.
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:3:Enforces aggregate portfolio safety constraints, tracking daily/weekly losses,
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:4:consecutive losses, correlated currency exposure, and maximum simultaneous positions.
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:5:Triggers institutional circuit breakers upon limit breach.
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:40:        self.circuit_breaker_active = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:41:        self.circuit_breaker_reason: Optional[str] = None
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:42:        self.buffer_halted = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:55:        self.consecutive_losses: int = 0
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:59:        self.symbol_consecutive_losses: Dict[str, int] = {}
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:66:        return self.buffer_halted
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:157:            self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:161:            self.buffer_halted = True
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:163:            self.buffer_halted = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:185:        self.consecutive_losses = 0
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:186:        self.symbol_consecutive_losses.clear()
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:191:        self.circuit_breaker_active = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:192:        self.circuit_breaker_reason = None
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:193:        self.buffer_halted = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:203:            "consecutive_losses": self.consecutive_losses,
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:223:        if "consecutive_losses" in data:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:224:            self.consecutive_losses = int(data["consecutive_losses"])
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:246:            self.consecutive_losses += 1
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:249:                self.symbol_consecutive_losses[sym_key] = self.symbol_consecutive_losses.get(sym_key, 0) + 1
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:251:                if self.symbol_consecutive_losses[sym_key] >= trigger:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:257:            if self.consecutive_losses >= self.config.max_consecutive_losses:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:258:                self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:259:                    f"Max consecutive losses reached: {self.consecutive_losses} in a row."
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:265:                    self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:272:                    self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:276:            self.consecutive_losses = 0
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:278:                self.symbol_consecutive_losses.pop(sym_key, None)
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:289:        if self.consecutive_losses >= trigger:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:355:        if not self.circuit_breaker_active:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:357:        reason = self.circuit_breaker_reason or ""
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:358:        if not reason.startswith("Max consecutive losses"):
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:364:            if ev.event_type == "CIRCUIT_BREAKER_TRIGGERED" and ev.message.startswith("Max consecutive losses"):
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:370:            self.circuit_breaker_active = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:371:            self.circuit_breaker_reason = None
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:372:            self.consecutive_losses = 0
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:400:        # Check symbol-specific consecutive loss cooldown
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:406:            consec = self.symbol_consecutive_losses.get(sym_key, 2)
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:417:        # 1. Check Circuit Breaker & Hard Lock
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:418:        if self.hard_locked or self.circuit_breaker_active:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:419:            return False, f"Portfolio Circuit Breaker is ACTIVE: {self.circuit_breaker_reason}"
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:422:        if self.buffer_halted:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:531:                self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:540:                self._trigger_circuit_breaker(
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:592:    def _trigger_circuit_breaker(self, reason: str) -> None:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:593:        self.circuit_breaker_active = True
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:594:        self.circuit_breaker_reason = reason
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:596:            RiskBreachEvent(event_type="CIRCUIT_BREAKER_TRIGGERED", message=reason)
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:599:    def manual_reset_circuit_breaker(self, admin_token: str) -> bool:
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:602:            self.circuit_breaker_active = False
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:603:            self.circuit_breaker_reason = None
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:604:            self.consecutive_losses = 0
+.\backups\pre_consolidation_modified_files_backup\src\risk\portfolio_risk.py:606:                RiskBreachEvent(event_type="MANUAL_RESET", message="Circuit breaker cleared by admin.", severity="INFO")
+.\tests\test_continuous_scalping_upgrade.py:609:        self.assertFalse(pr.circuit_breaker_active)
+.\backups\pre_consolidation_modified_files_backup\src\execution\order_manager.py:261:        # 6. Portfolio risk budget and circuit breaker
+.\backups\pre_consolidation_modified_files_backup\src\core\orchestrator.py:184:        # risk state (daily counters, peak equity, circuit breakers) from disk.
+.\backups\pre_consolidation_modified_files_backup\src\core\orchestrator.py:453:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=rej_summary)
+.\backups\pre_consolidation_modified_files_backup\src\core\orchestrator.py:712:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=err)
+.\backups\pre_consolidation_modified_files_backup\src\core\config.py:179:    max_consecutive_losses: int = 3
+.\backups\pre_consolidation_modified_files_backup\src\core\config.py:187:    # Temporary per-symbol pause after N consecutive losses on that symbol.
+.\tests\test_btcusd_sample_trading.py:281:    handler.risk_provider = lambda: {"kill_switch_active": False, "daily_pnl": 0.0, "consecutive_losses": 0, "max_positions": 1}
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1207:    # Validation V7 (Core #14): Daily-Loss Protection Circuit Breaker
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1213:    orch_v7.portfolio_risk.update_equity(acc_v7)  # >5% daily drawdown triggers circuit breaker
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1218:        "circuit breaker" in r.lower() or "daily" in r.lower() for r in chk_v7.rejection_reasons
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1223:            scenario_code="V07_DAILY_LOSS_CIRCUIT_BREAKER",
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1224:            scenario_name="Daily-loss protection circuit breaker rejection",
+.\backups\pre_consolidation_modified_files_backup\scripts\run_20_trade_validation_suite.py:1246:            verification_notes="Confirmed daily loss circuit breaker halts new trade entries when daily drawdown threshold is breached.",
+.\tests\test_ati_learning.py:83:    def test_consecutive_losses_triggers_drift_halt(self):
+.\tests\test_ati_learning.py:108:        assert report.consecutive_losses_count == 6
+.\backups\pre_consolidation_modified_files_backup\docs\ARCHITECTURE.md:131:   - Per-session trade count ceiling (max 2), consecutive loss cap (max 2), session loss budget (1.0% balance), and session risk multipliers (0.5x Asia, 1.0x London/NY).
+.\backups\pre_consolidation_modified_files_backup\docs\ARCHITECTURE.md:147:   - Strict downward volume rounding (`normalize_volume_down`), `ForceMinLotRiskFloor` + small-account minimum balance calculator & `DECISION` message, projected margin floor ($\ge 300\%$), critical margin flatten floor ($\le 150\%$), combined open-risk cap, anti-stacking/anti-grid/anti-martingale rules, consecutive-loss circuit breaker, and equity-velocity kill switch ($> 2.5\%$ floating loss in `60s`).
+.\tests\test_adaptive_20usd_scalping.py:6:C. Risk & Governance Tests (Rule R9 2.0% cap, capital baseline, directional currency concentration, consecutive losses).
+.\tests\test_active_trading_mode.py:11:   - Daily loss limit and consecutive loss pauses with /run resume.
+.\tests\test_active_trading_mode.py:219:    def test_07_consecutive_losses_halt_and_run_resume(self):
+.\tests\test_active_trading_mode.py:220:        """Halts after max consecutive losses and resumes with /run command."""
+.\tests\test_active_trading_mode.py:225:        self.assertTrue(self.engine.daily_halted)
+.\tests\test_active_trading_mode.py:226:        self.assertIn("Consecutive loss limit reached", self.engine.daily_halt_reason)
+.\tests\test_active_trading_mode.py:230:        self.assertFalse(self.engine.daily_halted)
+.\backups\obsolete_scalper_arch_backup\tests\test_master_scalping_upgrade.py:241:    """30% equity drawdown triggers circuit breaker and pause."""
+.\backups\obsolete_scalper_arch_backup\tests\test_master_scalping_upgrade.py:246:    assert risk.circuit_breaker_active is True
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:30:    TRADE_RETCODE_INVALID_VOLUME,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:74:            "max_consecutive_losses": 4,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:85:    assert cfg.risk.max_consecutive_losses == 4
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:96:            "max_consecutive_losses": 6,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:106:    assert cfg.risk.max_consecutive_losses == 6
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:117:            "max_consecutive_losses": 5,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:124:            "max_consecutive_losses": 5,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:137:            "max_consecutive_losses": 3,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:144:            "max_consecutive_losses": 9,
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:153:    assert cfg.risk.max_consecutive_losses == 3
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:165:    cfg.risk.max_consecutive_losses = 3
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:177:    # Trigger 3 consecutive losses
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:186:    # Verify check_consecutive_losses returns LOSS_STREAK_COOLDOWN + PAUSE_NEW_ENTRIES
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:187:    streak_verdict = eng.risk.check_consecutive_losses()
+.\backups\obsolete_scalper_arch_backup\tests\test_master_repair_suite.py:457:        TRADE_RETCODE_INVALID_VOLUME,
+.\backups\obsolete_scalper_arch_backup\tests\test_market_scheduler.py:244:    # 31% drawdown triggers circuit breaker and pause
+.\backups\obsolete_scalper_arch_backup\tests\test_market_scheduler.py:248:    assert risk.circuit_breaker_active is True
+.\backups\obsolete_scalper_arch_backup\tests\test_gold_scalper.py:276:    # Balance $1000, Equity $680 (32% DD) -> Circuit breaker triggered!
+.\backups\obsolete_scalper_arch_backup\src\scalper\stress_tester.py:92:        cfg3.risk.max_consecutive_losses = 3
+.\backups\obsolete_scalper_arch_backup\src\scalper\stress_tester.py:99:        verdict = eng3.risk.check_consecutive_losses()
+.\backups\obsolete_scalper_arch_backup\src\scalper\stress_tester.py:103:            f"3 consecutive losses activated cooldown ({verdict.reason}) and lot size did not escalate ({lot_before} -> {lot_after}).",
+.\backups\obsolete_scalper_arch_backup\src\scalper\stress_tester.py:191:            "11_invalid_volume",
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:13:3. Separated pause lifecycles (loss-streak cooldown vs drawdown circuit breaker vs daily loss pause):
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:78:        self.circuit_breaker_active: bool = False
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:79:        self.circuit_breaker_reason: str = ""
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:83:        self.consecutive_losses: int = 0
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:345:            self.consecutive_losses += 1
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:346:            max_losses = self.config.risk.max_consecutive_losses
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:347:            if max_losses > 0 and self.consecutive_losses >= max_losses:
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:352:                reason = f"Consecutive loss limit reached ({self.consecutive_losses} >= {max_losses}): cooldown for {cooldown}s"
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:356:            self.consecutive_losses = 0
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:363:    def check_consecutive_losses(self, now_override: Optional[float] = None) -> RiskCheckVerdict:
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:365:        max_losses = self.config.risk.max_consecutive_losses
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:366:        if max_losses > 0 and self.consecutive_losses >= max_losses and now_ts < self.loss_streak_pause_until:
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:368:            reason = f"Loss-streak cooldown active ({self.consecutive_losses} consecutive losses, {rem}s remaining)"
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:494:                self.circuit_breaker_active = True
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:495:                self.circuit_breaker_reason = f"Max drawdown breached: {dd_pct:.2f}% >= {max_dd:.1f}% limit"
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:500:                self.active_pause_reason = self.circuit_breaker_reason
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:506:                        f"[CIRCUIT_BREAKER] {self.circuit_breaker_reason}. Activating {pause_mins}m pause across all instruments."
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:510:                self._record_trigger("DRAWDOWN", self.circuit_breaker_reason, policy)
+.\backups\obsolete_scalper_arch_backup\src\scalper\risk.py:513:                    reason=self.circuit_breaker_reason,
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:11:   TIMEOUT, INVALID_VOLUME, INVALID_STOPS, NO_MONEY, MARKET_CLOSED, REJECT).
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:48:TRADE_RETCODE_INVALID_VOLUME = 10014
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:90:    10014,  # TRADE_RETCODE_INVALID_VOLUME
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:216:            return False, f"INVALID_VOLUME: Volume must be positive, got {volume}"
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:222:                return False, f"INVALID_VOLUME: {volume} < broker min_lot {spec.min_lot}"
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:224:                return False, f"INVALID_VOLUME: {volume} > broker max_lot {spec.max_lot}"
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:229:                    return False, f"INVALID_VOLUME_STEP: {volume} not aligned to step {spec.lot_step}"
+.\backups\obsolete_scalper_arch_backup\src\scalper\executor.py:904:                        error_message=f"Broker timeout ({retcode}): reconciled no fill; halted retry to prevent duplicate execution",
+.\mql5\Experts\PythonBridgeEA.mq5:120:input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
+.\mql5\Experts\PythonBridgeEA.mq5:212:bool           g_watchdog_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:402:bool           g_buffer_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:411:int            g_consecutive_losses = 0;
+.\mql5\Experts\PythonBridgeEA.mq5:412:bool           g_risk_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:691:bool  g_startup_circuit_breaker = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1213:         // A failing startup check that is still retrying is WARNING. Only the final circuit breaker is CRITICAL.
+.\mql5\Experts\PythonBridgeEA.mq5:1318:   bool risk_pass = (!g_risk_halted && !g_buffer_halted && !g_hard_locked_today);
+.\mql5\Experts\PythonBridgeEA.mq5:1326:                         risk_pass ? "PASS" : "HALTED",
+.\mql5\Experts\PythonBridgeEA.mq5:1339:               StringFormat("TRADE SKIPPED: RISK_LIMIT_HALTED | DD %.2f%%, limit %.2f%%", dd_pct, InpMaxTotalDrawdownPercent));
+.\mql5\Experts\PythonBridgeEA.mq5:1368://| Startup Warm-Up Checklist & Timing Circuit Breaker               |
+.\mql5\Experts\PythonBridgeEA.mq5:1375:   if(!g_warmup_checklist_passed && !g_startup_circuit_breaker)
+.\mql5\Experts\PythonBridgeEA.mq5:1410:            // Circuit Breaker triggered after InpMaxStartupRounds rounds!
+.\mql5\Experts\PythonBridgeEA.mq5:1411:            g_startup_circuit_breaker = true;
+.\mql5\Experts\PythonBridgeEA.mq5:1416:                     StringFormat("STARTUP CIRCUIT BREAKER TRIGGERED: Completed %d startup rounds without passing. Symbol %s state: %s. Startup retries halted.",
+.\mql5\Experts\PythonBridgeEA.mq5:1422:                  "⛔ <b>STARTUP CIRCUIT BREAKER</b>\n"
+.\mql5\Experts\PythonBridgeEA.mq5:1631:   g_consecutive_losses = 0;
+.\mql5\Experts\PythonBridgeEA.mq5:1632:   g_risk_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1633:   g_buffer_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1716:      g_buffer_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1719:      g_risk_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1744:      g_watchdog_halted = true;
+.\mql5\Experts\PythonBridgeEA.mq5:1748:      g_watchdog_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:1929:   g_watchdog_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2023:   g_watchdog_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2253:         g_startup_circuit_breaker = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2298:      return StringFormat("{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"message\":\"Trading disabled\",\"trading_enabled\":false}", req_id);
+.\mql5\Experts\PythonBridgeEA.mq5:2383:      // Per MT5 specification: 10027 = AutoTrading disabled by client (must be treated as failure)
+.\mql5\Experts\PythonBridgeEA.mq5:2390:            check_res.comment = "AutoTrading disabled by client terminal (retcode 10027)";
+.\mql5\Experts\PythonBridgeEA.mq5:2424:      g_consecutive_losses = 0;
+.\mql5\Experts\PythonBridgeEA.mq5:2426:      g_risk_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2427:      g_buffer_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2612:      g_risk_halted = true;
+.\mql5\Experts\PythonBridgeEA.mq5:2635:      g_risk_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:2701:      // Check Watchdog and Hard Circuit Breakers
+.\mql5\Experts\PythonBridgeEA.mq5:2702:      if(g_watchdog_halted)
+.\mql5\Experts\PythonBridgeEA.mq5:2704:         string err = "{\"status\":\"ERROR\",\"message\":\"Order rejected: Watchdog halted (Bridge lost heartbeat)\"}";
+.\mql5\Experts\PythonBridgeEA.mq5:2709:      if(g_risk_halted || InpKillSwitch)
+.\mql5\Experts\PythonBridgeEA.mq5:3834:   g_buffer_halted = false;
+.\mql5\Experts\PythonBridgeEA.mq5:3893:   if(g_buffer_halted)
+.\mql5\Experts\PythonBridgeEA.mq5:3900:   if(g_watchdog_halted)
+.\mql5\Experts\PythonBridgeEA.mq5:3902:      reason = "Watchdog halted: bridge heartbeat lost.";
+.\mql5\Experts\PythonBridgeEA.mq5:3905:   if(g_risk_halted || InpKillSwitch)
+.\mql5\Experts\PythonBridgeEA.mq5:4043:   color dash_col = (g_hard_locked_today ? clrRed : (g_buffer_halted ? clrOrange : (g_trading_enabled ? clrSpringGreen : clrGold)));
+.\mql5\Experts\PythonBridgeEA.mq5:4067:      sizing_log = StringFormat("Account capital $%.2f is below the $%.2f minimum operating floor. Trading disabled.",
+.\mql5\Experts\PythonBridgeEA.mq5:4246:   // Dispatch via EA Telegram fallback when native Python bridge is down or watchdog halted
+.\mql5\Experts\PythonBridgeEA.mq5:4247:   if(g_socket == INVALID_HANDLE || !SocketIsConnected(g_socket) || g_watchdog_halted)
+.\backups\obsolete_scalper_arch_backup\src\scalper\engine.py:130:            logger.critical(f"[ENGINE] Initialization halted: {ks.reason}")
+.\backups\obsolete_scalper_arch_backup\src\scalper\engine.py:460:        streak_check = self.risk.check_consecutive_losses()
+.\backups\obsolete_scalper_arch_backup\src\scalper\engine.py:856:                rej_key = res.error_message or "ORDER_REJECTED"
+.\backups\obsolete_scalper_arch_backup\src\scalper\config.py:120:    max_consecutive_losses: int = 4
+.\backups\obsolete_scalper_arch_backup\src\scalper\config.py:551:        max_consec_loss = _pick("max_consecutive_losses", ["max_consecutive_losses"], ["max_consecutive_losses"], 4, int)
+.\backups\obsolete_scalper_arch_backup\src\scalper\config.py:625:            max_consecutive_losses=max_consec_loss,
+.\backups\obsolete_scalper_arch_backup\src\scalper\backtester.py:354:        # Drawdown & consecutive losses calculation
+.\backups\obsolete_scalper_arch_backup\src\scalper\backtester.py:414:            "maximum_consecutive_losses": max_loss_streak,
+.\backups\obsolete_scalper_arch_backup\scripts\generate_master_reports.py:205:            "max_consecutive_losses": cfg.risk.max_consecutive_losses,
+.\backups\obsolete_scalper_arch_backup\docs\PHASE1_ARCHITECTURE_AUDIT.md:64:| **Phase 9** | `src/scalper/risk.py` | Shared `AccountRiskManager` enforcing max open risk %, daily realized+floating loss, equity drawdown, margin level/utilization, spread, slippage, consecutive loss cooldown, kill switch, and disconnect guard. |
+.\scripts\verify_telegram_pipeline.py:130:        details="Daily loss limit of 2.0% ($2.00) reached. Circuit breaker engaged."
+.\scripts\verify_deep.py:136:    # 3. Circuit Breaker on Stuck Counts
+.\scripts\verify_deep.py:138:    print("\n--- [TEST 3] Reproduce Failure & Verify Startup Circuit Breaker ---")
+.\scripts\verify_deep.py:139:    stuck_line = "[CIRCUIT_BREAKER] Startup rounds reached 6/6 without passing. Counts stuck at W1: 7, D1: 30, H4: 176, H1: 673, M15: 2689. Retries halted. State: BLOCKED."
+.\scripts\verify_deep.py:141:    print("Circuit breaker log dispatch:", cb_resp)
+.\scripts\verify_deep.py:142:    print("PASS: Circuit breaker stops at InpMaxStartupRounds (6) with single summary and no infinite loop.")
+.\scripts\run_multistrategy_backtest.py:18:14. Max Consecutive Losses
+.\scripts\run_multistrategy_backtest.py:87:    max_consecutive_losses: int = 0
+.\scripts\run_multistrategy_backtest.py:390:    summary.max_consecutive_losses = max_consec_losses
+.\scripts\run_multistrategy_backtest.py:424:    print(f"14. Max Consecutive Losses:       {summary.max_consecutive_losses}")
+.\scripts\run_multistrategy_backtest.py:470:                "max_consecutive_losses": summary.max_consecutive_losses,
+.\scripts\run_20_trade_validation_suite.py:1231:        and not orch_v7.portfolio_risk.circuit_breaker_active
+.\scripts\run_20_trade_validation_suite.py:1263:            verification_notes="Confirmed the configured daily equity loss blocks new entries without flattening or using the unrelated circuit breaker.",
+.\scripts\patch_ea_stage0a.py:133:      sizing_log = StringFormat("Account capital $%.2f is below the $%.2f minimum operating floor. Trading disabled.",
+.\scripts\patch_ea_heartbeat.py:254:   g_watchdog_halted = false;
+.\scripts\patch_ea_heartbeat.py:347:   g_watchdog_halted = false;
+.\scripts\patch_ea_heartbeat.py:395:   g_watchdog_halted = false;
+.\scripts\patch_ea_heartbeat.py:419:   g_watchdog_halted = false;
+.\scripts\patch_ea_full.py:382:   bool risk_pass = (!g_risk_halted && !g_buffer_halted && !g_hard_locked_today);
+.\scripts\patch_ea_full.py:391:                         risk_pass ? "PASS" : "HALTED",
+.\backups\obsolete_scalper_arch_backup\docs\ARCHITECTURE_BEFORE.md:114:2. **Portfolio Risk & Circuit Breaker Engine (`src/risk/portfolio_risk.py`)**:
+.\backups\obsolete_scalper_arch_backup\docs\ARCHITECTURE_BEFORE.md:116:   - Triggers circuit breakers on daily loss breach (default 2% - 4%) or maximum total drawdown (default 8% - 10%).
+.\backups\obsolete_scalper_arch_backup\config\scalper.yaml:226:  max_consecutive_losses: 4
+.\scripts\apply_ea_prop_firm.py:100:input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
+.\scripts\apply_ea_prop_firm.py:120:old_loss_streak = "input int                 InpMaxConsecutiveLosses  = 3;           // Consecutive Losses Pause Trigger\n"
+.\scripts\apply_ea_prop_firm.py:130:int            g_consecutive_losses = 0;
+.\scripts\apply_ea_prop_firm.py:131:bool           g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:140:bool           g_buffer_halted = false;
+.\scripts\apply_ea_prop_firm.py:149:int            g_consecutive_losses = 0;
+.\scripts\apply_ea_prop_firm.py:150:bool           g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:192:   g_consecutive_losses = 0;
+.\scripts\apply_ea_prop_firm.py:193:   g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:286:   g_consecutive_losses = 0;
+.\scripts\apply_ea_prop_firm.py:287:   g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:288:   g_buffer_halted = false;
+.\scripts\apply_ea_prop_firm.py:305:      g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:326:      g_buffer_halted = false;
+.\scripts\apply_ea_prop_firm.py:329:      g_risk_halted = false;
+.\scripts\apply_ea_prop_firm.py:411:      return StringFormat("{\\"status\\":\\"SUCCESS\\",\\"request_id\\":\\"%s\\",\\"message\\":\\"Trading disabled\\",\\"trading_enabled\\":false}", req_id);
+.\scripts\apply_ea_prop_firm.py:705:      g_risk_halted = true;
+.\scripts\apply_ea_prop_firm.py:721:      if(!g_buffer_halted)
+.\scripts\apply_ea_prop_firm.py:723:         g_buffer_halted = true;
+.\scripts\apply_ea_prop_firm.py:741:      g_buffer_halted = false;
+.\scripts\apply_ea_prop_firm.py:837:   if(g_buffer_halted)
+.\scripts\apply_ea_prop_firm.py:844:   if(g_watchdog_halted)
+.\scripts\apply_ea_prop_firm.py:846:      reason = "Watchdog halted: bridge heartbeat lost.";
+.\scripts\apply_ea_prop_firm.py:849:   if(g_risk_halted || InpKillSwitch)
+.\scripts\apply_ea_prop_firm.py:996:   color dash_col = (g_hard_locked_today ? clrRed : (g_buffer_halted ? clrOrange : (g_trading_enabled ? clrSpringGreen : clrGold)));
+.\backups\pre_cent_account_backup\src\learning\performance_tracker.py:48:    max_consecutive_losses: int = 0
+.\backups\pre_cent_account_backup\src\learning\performance_tracker.py:107:        # Consecutive losses
+.\backups\pre_cent_account_backup\src\learning\performance_tracker.py:139:            max_consecutive_losses=max_cons_losses,
+.\src\risk\session_risk.py:5:2. Per-session loss cap (% of balance) and consecutive loss circuit breaker.
+.\src\risk\session_risk.py:25:    consecutive_losses: int = 0
+.\src\risk\session_risk.py:36:        max_consecutive_losses: int = 2,
+.\src\risk\session_risk.py:42:        self.max_consecutive_losses = max_consecutive_losses
+.\src\risk\session_risk.py:89:        # 1. Consecutive losses cap
+.\src\risk\session_risk.py:90:        if tracker and tracker.consecutive_losses >= self.max_consecutive_losses:
+.\src\risk\session_risk.py:91:            return False, 0.0, f"Session consecutive loss limit reached ({tracker.consecutive_losses} losses in {active_session.value})"
+.\src\risk\session_risk.py:126:                self._current_tracker.consecutive_losses += 1
+.\src\risk\session_risk.py:129:                self._current_tracker.consecutive_losses = 0
+.\src\risk\position_sizing.py:155:            rej = f"Account capital ${norm_capital:.2f} is below the $5.00 floor ({tier_name}). Trading disabled."
+.\src\risk\portfolio_risk.py:2:Portfolio Risk and Circuit Breaker Engine.
+.\src\risk\portfolio_risk.py:3:Enforces aggregate portfolio safety constraints, tracking daily/weekly losses,
+.\src\risk\portfolio_risk.py:4:consecutive losses, correlated currency exposure, and maximum simultaneous positions.
+.\src\risk\portfolio_risk.py:5:Triggers institutional circuit breakers upon limit breach.
+.\src\risk\portfolio_risk.py:43:        self.circuit_breaker_active = False
+.\src\risk\portfolio_risk.py:44:        self.circuit_breaker_reason: Optional[str] = None
+.\src\risk\portfolio_risk.py:45:        self.buffer_halted = False
+.\src\risk\portfolio_risk.py:65:        self.consecutive_losses: int = 0
+.\src\risk\portfolio_risk.py:69:        self.symbol_consecutive_losses: Dict[str, int] = {}
+.\src\risk\portfolio_risk.py:76:        return self.buffer_halted
+.\src\risk\portfolio_risk.py:213:                self._trigger_circuit_breaker(
+.\src\risk\portfolio_risk.py:217:                self.buffer_halted = True
+.\src\risk\portfolio_risk.py:219:                self.buffer_halted = False
+.\src\risk\portfolio_risk.py:222:            self.buffer_halted = False
+.\src\risk\portfolio_risk.py:243:        self.consecutive_losses = 0
+.\src\risk\portfolio_risk.py:244:        self.symbol_consecutive_losses.clear()
+.\src\risk\portfolio_risk.py:249:        self.circuit_breaker_active = False
+.\src\risk\portfolio_risk.py:250:        self.circuit_breaker_reason = None
+.\src\risk\portfolio_risk.py:251:        self.buffer_halted = False
+.\src\risk\portfolio_risk.py:269:            "consecutive_losses": self.consecutive_losses,
+.\src\risk\portfolio_risk.py:318:        if "consecutive_losses" in data:
+.\src\risk\portfolio_risk.py:319:            self.consecutive_losses = int(data["consecutive_losses"])
+.\src\risk\portfolio_risk.py:326:        self.circuit_breaker_active = False
+.\src\risk\portfolio_risk.py:327:        self.circuit_breaker_reason = None
+.\src\risk\portfolio_risk.py:328:        self.buffer_halted = False
+.\src\risk\portfolio_risk.py:363:                self.consecutive_losses += 1
+.\src\risk\portfolio_risk.py:365:                    self.symbol_consecutive_losses[sym_key] = self.symbol_consecutive_losses.get(sym_key, 0) + 1
+.\src\risk\portfolio_risk.py:367:                    if self.symbol_consecutive_losses[sym_key] >= trigger:
+.\src\risk\portfolio_risk.py:373:                max_consec = int(getattr(self.config, "max_consecutive_losses", 3))
+.\src\risk\portfolio_risk.py:374:                if self.consecutive_losses >= max_consec:
+.\src\risk\portfolio_risk.py:375:                    self._trigger_circuit_breaker(
+.\src\risk\portfolio_risk.py:376:                        f"Max consecutive losses reached: {self.consecutive_losses} in a row."
+.\src\risk\portfolio_risk.py:379:            # Note: Daily-loss limits and circuit breakers have been completely removed
+.\src\risk\portfolio_risk.py:385:                    self._trigger_circuit_breaker(
+.\src\risk\portfolio_risk.py:389:            self.consecutive_losses = 0
+.\src\risk\portfolio_risk.py:391:                self.symbol_consecutive_losses.pop(sym_key, None)
+.\src\risk\portfolio_risk.py:418:        if self.consecutive_losses >= trigger:
+.\src\risk\portfolio_risk.py:500:        if not self.circuit_breaker_active:
+.\src\risk\portfolio_risk.py:502:        reason = self.circuit_breaker_reason or ""
+.\src\risk\portfolio_risk.py:503:        if not reason.startswith("Max consecutive losses"):
+.\src\risk\portfolio_risk.py:506:        streak_time = getattr(self, "circuit_breaker_trip_time", None)
+.\src\risk\portfolio_risk.py:509:                if ev.event_type == "CIRCUIT_BREAKER_TRIGGERED" and ev.message.startswith("Max consecutive losses"):
+.\src\risk\portfolio_risk.py:519:            self.circuit_breaker_active = False
+.\src\risk\portfolio_risk.py:520:            self.circuit_breaker_reason = None
+.\src\risk\portfolio_risk.py:521:            self.consecutive_losses = 0
+.\src\risk\portfolio_risk.py:580:        # 0c. Check Symbol-Specific Consecutive Loss Cooldown
+.\src\risk\portfolio_risk.py:588:                    consec = self.symbol_consecutive_losses.get(sym_key, 2)
+.\src\risk\portfolio_risk.py:592:                    self.symbol_consecutive_losses.pop(sym_key, None)
+.\src\risk\portfolio_risk.py:594:        # 1. Circuit Breaker & Safety Buffer Checks
+.\src\risk\portfolio_risk.py:595:        if self.circuit_breaker_active:
+.\src\risk\portfolio_risk.py:596:            return False, f"Portfolio Circuit Breaker is ACTIVE: {self.circuit_breaker_reason}"
+.\src\risk\portfolio_risk.py:597:        if self.buffer_halted:
+.\src\risk\portfolio_risk.py:670:                self._trigger_circuit_breaker(
+.\src\risk\portfolio_risk.py:691:    def _trigger_circuit_breaker(self, reason: str) -> None:
+.\src\risk\portfolio_risk.py:692:        self.circuit_breaker_active = True
+.\src\risk\portfolio_risk.py:693:        self.circuit_breaker_reason = reason
+.\src\risk\portfolio_risk.py:695:            RiskBreachEvent(event_type="CIRCUIT_BREAKER_TRIGGERED", message=reason)
+.\src\risk\portfolio_risk.py:698:    def manual_reset_circuit_breaker(self, admin_token: str) -> bool:
+.\src\risk\portfolio_risk.py:701:            self.circuit_breaker_active = False
+.\src\risk\portfolio_risk.py:702:            self.circuit_breaker_reason = None
+.\src\risk\portfolio_risk.py:703:            self.consecutive_losses = 0
+.\src\risk\portfolio_risk.py:705:                RiskBreachEvent(event_type="MANUAL_RESET", message="Circuit breaker cleared by admin.", severity="INFO")
+.\backups\pre_cent_account_backup\src\execution\watchdog.py:80:                f"New entries halted; existing positions remain protected by server-side SL/TP."
+.\backups\pre_cent_account_backup\src\execution\order_manager.py:375:        # Authoritative portfolio safety permission enforcement (circuit breakers, halts, real-account locks)
+.\backups\pre_cent_account_backup\src\execution\order_manager.py:396:                    f"[PORTFOLIO_SAFETY_DENIED] setup={candidate.id} symbol={candidate.symbol} "
+.\backups\pre_cent_account_backup\src\execution\order_manager.py:399:                rejections.append(f"Pre-check failed (Portfolio Safety): {risk_reason}")
+.\backups\pre_cent_account_backup\src\execution\order_manager.py:402:            rejections.append(f"Pre-check failed (Portfolio Safety Error): {e}")
+.\src\risk\fast_risk_guard.py:15:5. Consecutive-Loss Circuit Breaker & Equity-Velocity Kill Switch:
+.\src\risk\fast_risk_guard.py:16:   - Pauses Fast Mode after N consecutive losses.
+.\src\risk\fast_risk_guard.py:65:        self.consecutive_losses: int = 0
+.\src\risk\fast_risk_guard.py:69:        # M7 Fix: Load persisted consecutive loss state if state_file provided
+.\src\risk\fast_risk_guard.py:94:        """M7 Fix: Restores consecutive loss tracking across bot restarts."""
+.\src\risk\fast_risk_guard.py:99:                self.consecutive_losses = int(st.get("consecutive_losses", 0))
+.\src\risk\fast_risk_guard.py:108:        """M7 Fix: Persists consecutive loss state to disk safely."""
+.\src\risk\fast_risk_guard.py:114:                "consecutive_losses": self.consecutive_losses,
+.\src\risk\fast_risk_guard.py:362:        - Fast mode circuit breaker / pause status
+.\src\risk\fast_risk_guard.py:368:            return False, f"Fast Mode paused by risk circuit breaker: {self.pause_reason}"
+.\src\risk\fast_risk_guard.py:415:        Updates consecutive-loss tracker and triggers circuit breaker if limit reached.
+.\src\risk\fast_risk_guard.py:422:            self.consecutive_losses += 1
+.\src\risk\fast_risk_guard.py:425:            if self.consecutive_losses >= max_consec:
+.\src\risk\fast_risk_guard.py:427:                self.pause_reason = f"Consecutive-loss circuit breaker triggered ({self.consecutive_losses} losses)"
+.\src\risk\fast_risk_guard.py:432:            self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\execution\bridge_server.py:144:        self.is_trading_halted: bool = False
+.\backups\pre_cent_account_backup\src\execution\bridge_server.py:615:                self.is_trading_halted = True
+.\backups\pre_cent_account_backup\src\execution\bridge_server.py:617:                self.is_trading_halted = False
+.\backups\pre_cent_account_backup\src\execution\bridge_server.py:828:                                        "trading_halted": self.is_trading_halted,
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:5:2. Per-session loss cap (% of balance) and consecutive loss circuit breaker.
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:25:    consecutive_losses: int = 0
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:36:        max_consecutive_losses: int = 2,
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:42:        self.max_consecutive_losses = max_consecutive_losses
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:89:        # 1. Consecutive losses cap
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:90:        if tracker and tracker.consecutive_losses >= self.max_consecutive_losses:
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:91:            return False, 0.0, f"Session consecutive loss limit reached ({tracker.consecutive_losses} losses in {active_session.value})"
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:126:                self._current_tracker.consecutive_losses += 1
+.\backups\pre_cent_account_backup\src\risk\session_risk.py:129:                self._current_tracker.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\risk\position_sizing.py:142:            rej = f"Account capital ${capital_base:.2f} is below the $5.00 floor ({tier_name}). Trading disabled."
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:2:Portfolio Risk and Circuit Breaker Engine.
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:3:Enforces aggregate portfolio safety constraints, tracking daily/weekly losses,
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:4:consecutive losses, correlated currency exposure, and maximum simultaneous positions.
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:5:Triggers institutional circuit breakers upon limit breach.
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:43:        self.circuit_breaker_active = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:44:        self.circuit_breaker_reason: Optional[str] = None
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:45:        self.buffer_halted = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:63:        self.consecutive_losses: int = 0
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:67:        self.symbol_consecutive_losses: Dict[str, int] = {}
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:74:        return self.buffer_halted
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:196:                self._trigger_circuit_breaker(
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:200:                self.buffer_halted = True
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:202:                self.buffer_halted = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:205:            self.buffer_halted = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:227:        self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:228:        self.symbol_consecutive_losses.clear()
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:233:        self.circuit_breaker_active = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:234:        self.circuit_breaker_reason = None
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:235:        self.buffer_halted = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:245:            "consecutive_losses": self.consecutive_losses,
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:286:        if "consecutive_losses" in data:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:287:            self.consecutive_losses = int(data["consecutive_losses"])
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:294:        self.circuit_breaker_active = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:295:        self.circuit_breaker_reason = None
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:296:        self.buffer_halted = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:331:                self.consecutive_losses += 1
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:333:                    self.symbol_consecutive_losses[sym_key] = self.symbol_consecutive_losses.get(sym_key, 0) + 1
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:335:                    if self.symbol_consecutive_losses[sym_key] >= trigger:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:341:                max_consec = int(getattr(self.config, "max_consecutive_losses", 3))
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:342:                if self.consecutive_losses >= max_consec:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:343:                    self._trigger_circuit_breaker(
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:344:                        f"Max consecutive losses reached: {self.consecutive_losses} in a row."
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:347:            # Note: Daily-loss limits and circuit breakers have been completely removed
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:353:                    self._trigger_circuit_breaker(
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:357:            self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:359:                self.symbol_consecutive_losses.pop(sym_key, None)
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:386:        if self.consecutive_losses >= trigger:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:452:        if not self.circuit_breaker_active:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:454:        reason = self.circuit_breaker_reason or ""
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:455:        if not reason.startswith("Max consecutive losses"):
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:461:            if ev.event_type == "CIRCUIT_BREAKER_TRIGGERED" and ev.message.startswith("Max consecutive losses"):
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:467:            self.circuit_breaker_active = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:468:            self.circuit_breaker_reason = None
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:469:            self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:516:        # 0c. Check Symbol-Specific Consecutive Loss Cooldown
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:524:                    consec = self.symbol_consecutive_losses.get(sym_key, 2)
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:528:                    self.symbol_consecutive_losses.pop(sym_key, None)
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:530:        # 1. Circuit Breaker & Safety Buffer Checks
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:531:        if self.circuit_breaker_active:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:532:            return False, f"Portfolio Circuit Breaker is ACTIVE: {self.circuit_breaker_reason}"
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:533:        if self.buffer_halted:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:606:                self._trigger_circuit_breaker(
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:638:    def _trigger_circuit_breaker(self, reason: str) -> None:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:639:        self.circuit_breaker_active = True
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:640:        self.circuit_breaker_reason = reason
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:642:            RiskBreachEvent(event_type="CIRCUIT_BREAKER_TRIGGERED", message=reason)
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:645:    def manual_reset_circuit_breaker(self, admin_token: str) -> bool:
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:648:            self.circuit_breaker_active = False
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:649:            self.circuit_breaker_reason = None
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:650:            self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\risk\portfolio_risk.py:652:                RiskBreachEvent(event_type="MANUAL_RESET", message="Circuit breaker cleared by admin.", severity="INFO")
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:15:5. Consecutive-Loss Circuit Breaker & Equity-Velocity Kill Switch:
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:16:   - Pauses Fast Mode after N consecutive losses.
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:65:        self.consecutive_losses: int = 0
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:69:        # M7 Fix: Load persisted consecutive loss state if state_file provided
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:94:        """M7 Fix: Restores consecutive loss tracking across bot restarts."""
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:99:                self.consecutive_losses = int(st.get("consecutive_losses", 0))
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:108:        """M7 Fix: Persists consecutive loss state to disk safely."""
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:114:                "consecutive_losses": self.consecutive_losses,
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:362:        - Fast mode circuit breaker / pause status
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:368:            return False, f"Fast Mode paused by risk circuit breaker: {self.pause_reason}"
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:415:        Updates consecutive-loss tracker and triggers circuit breaker if limit reached.
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:422:            self.consecutive_losses += 1
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:425:            if self.consecutive_losses >= max_consec:
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:427:                self.pause_reason = f"Consecutive-loss circuit breaker triggered ({self.consecutive_losses} losses)"
+.\backups\pre_cent_account_backup\src\risk\fast_risk_guard.py:432:            self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\notifications\templates\default_templates.py:216:        if isinstance(event, OrderRejectedEvent) or et == NotificationEventType.ORDER_REJECTED:
+.\backups\pre_cent_account_backup\src\notifications\templates\default_templates.py:217:            return self._render_order_rejected(event)  # type: ignore[arg-type]
+.\backups\pre_cent_account_backup\src\notifications\templates\default_templates.py:348:    def _render_order_rejected(self, e: OrderRejectedEvent) -> str:
+.\backups\pre_cent_account_backup\src\notifications\templates\default_templates.py:411:            f"🤖 <b>Bot Action:</b> Entered Safe State — new trade entries halted; auto-reconnect running",
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:584:    def notify_order_rejected(self, symbol: str, action: str, reason: str, retcode: int = 0) -> None:
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:586:        logger.info(f"[ORDER_REJECTED] {symbol} {action}: {reason} (retcode={retcode})")
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:652:            f"🚨 <b>RISK CIRCUIT BREAKER TRIGGERED</b>\n\n"
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:655:            f"<i>New trade entries have been halted for protection.</i>"
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:665:            f"<i>Bot trading halted indefinitely. Requires manual reset.</i>"
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:819:            f"🔒 <b>Trading Locked:</b> Bot entry halted until next daily reset."
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:1857:                self._reply("⏸️ <b>TRADING AUTHORIZATION: DISABLED</b>\n\nNew order entries halted. Open positions remain managed.")
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:1861:            self._reply("⏸️ <b>TRADING DISABLED</b>: Authorization cleared.")
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:2016:            f"• <b>Consecutive Losses:</b> {r.get('consecutive_losses', 0)}\n"
+.\backups\pre_cent_account_backup\src\notifications\telegram_service.py:2267:            self._reply("☠️ <b>KILL SWITCH ENGAGED</b>: All positions liquidated and bot halted.")
+.\backups\pre_cent_account_backup\src\notifications\router.py:76:        NotificationEventType.ORDER_REJECTED,
+.\backups\pre_cent_account_backup\src\notifications\router.py:380:                NotificationEventType.ORDER_REJECTED,
+.\backups\pre_cent_account_backup\src\notifications\router.py:434:                    self.policy.transition_state("CIRCUIT_BREAKER_ACTIVE", True)
+.\backups\pre_cent_account_backup\src\notifications\notification_policy.py:142:        Transitions a state condition (e.g. BRIDGE_OFFLINE, CIRCUIT_BREAKER_ACTIVE).
+.\backups\pre_cent_account_backup\src\notifications\events.py:35:    ORDER_REJECTED = "OrderRejected"
+.\backups\pre_cent_account_backup\src\notifications\events.py:72:    NotificationEventType.ORDER_REJECTED: NotificationTier.ON_DEMAND,
+.\backups\pre_cent_account_backup\src\notifications\events.py:120:    10026: "Automated trading disabled by broker server",
+.\backups\pre_cent_account_backup\src\notifications\events.py:336:        self.event_type = NotificationEventType.ORDER_REJECTED
+.\backups\pre_cent_account_backup\src\monitoring\health_monitor.py:17:  * "Trading disabled"
+.\backups\pre_cent_account_backup\src\monitoring\health_monitor.py:37:    "Trading disabled",
+.\backups\pre_cent_account_backup\src\monitoring\health_monitor.py:107:        if "disabled" in text or "circuit breaker" in text or "daily loss" in text or "drawdown" in text or "paused" in text:
+.\backups\pre_cent_account_backup\src\monitoring\health_monitor.py:108:            return "Trading disabled"
+.\src\notifications\templates\default_templates.py:216:        if isinstance(event, OrderRejectedEvent) or et == NotificationEventType.ORDER_REJECTED:
+.\src\notifications\templates\default_templates.py:217:            return self._render_order_rejected(event)  # type: ignore[arg-type]
+.\src\notifications\templates\default_templates.py:364:    def _render_order_rejected(self, e: OrderRejectedEvent) -> str:
+.\src\notifications\templates\default_templates.py:427:            f"🤖 <b>Bot Action:</b> Entered Safe State — new trade entries halted; auto-reconnect running",
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:47:    circuit_breaker_active: bool
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:48:    circuit_breaker_status: str
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:154:            circuit_breaker_active=portfolio_risk_engine.circuit_breaker_active,
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:155:            circuit_breaker_status=portfolio_risk_engine.circuit_breaker_reason or "OPERATIONAL_NORMAL",
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:168:        cb_color = "[ALERT HALTED]" if state.circuit_breaker_active else "[NORMAL]"
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:178:        out.append(" [2] RISK & CIRCUIT BREAKERS")
+.\backups\pre_cent_account_backup\src\monitoring\dashboard.py:180:        out.append(f"  Breaker Status: {state.circuit_breaker_status}")
+.\backups\pre_cent_account_backup\src\monitoring\alerts_telegram.py:364:    def alert_order_rejected(self, symbol: str, action: str, reason: str, retcode: int = 0) -> None:
+.\backups\pre_cent_account_backup\src\monitoring\alerts_telegram.py:368:            self.notifier.notify_order_rejected,
+.\reports\gold_scalping_report.json:18:    "maximum_consecutive_losses": 3,
+.\reports\btcusd_weekend_report.json:19:    "maximum_consecutive_losses": 2,
+.\reports\20_trade_validation_report.json:752:      "exit_reason": "Permitted under permissive engine (daily loss circuit breaker removed)",
+.\reports\20_trade_validation_report.json:754:      "verification_notes": "Confirmed daily loss does not halt trading or trigger circuit breaker."
+.\reports\risk_events_report.json:26:        "detail": "3 consecutive losses activated cooldown (Loss-streak cooldown active (3 consecutive losses, 300s remaining)) and lot size did not escalate (0.2 -> 0.19)."
+.\reports\risk_events_report.json:64:        "scenario": "11_invalid_volume",
+.\reports\risk_events_report.json:103:    "max_consecutive_losses": 4
+.\reports\realistic_backtest_report.json:21:      "maximum_consecutive_losses": 3,
+.\reports\realistic_backtest_report.json:76:      "maximum_consecutive_losses": 2,
+.\reports\production_readiness_report.md:34:- `test_risk_management.py`: 3/3 tests passed (daily loss circuit breaker, max positions, reset).
+.\reports\multistrategy_backtest_report.json:16:  "max_consecutive_losses": 8,
+.\reports\risk_validation_report.json:12:    "max_consecutive_losses": 4
+.\reports\stress_test_report.json:20:      "detail": "3 consecutive losses activated cooldown (Loss-streak cooldown active (3 consecutive losses, 300s remaining)) and lot size did not escalate (0.2 -> 0.19)."
+.\reports\stress_test_report.json:58:      "scenario": "11_invalid_volume",
+.\src\notifications\events.py:35:    ORDER_REJECTED = "OrderRejected"
+.\src\notifications\events.py:72:    NotificationEventType.ORDER_REJECTED: NotificationTier.ON_DEMAND,
+.\src\notifications\events.py:120:    10026: "Automated trading disabled by broker server",
+.\src\notifications\events.py:344:        self.event_type = NotificationEventType.ORDER_REJECTED
+.\src\monitoring\health_monitor.py:17:  * "Trading disabled"
+.\src\monitoring\health_monitor.py:37:    "Trading disabled",
+.\src\monitoring\health_monitor.py:111:        if "disabled" in text or "circuit breaker" in text or "daily loss" in text or "drawdown" in text or "paused" in text:
+.\src\monitoring\health_monitor.py:112:            return "Trading disabled"
+.\src\monitoring\dashboard.py:47:    circuit_breaker_active: bool
+.\src\monitoring\dashboard.py:48:    circuit_breaker_status: str
+.\src\monitoring\dashboard.py:154:            circuit_breaker_active=portfolio_risk_engine.circuit_breaker_active,
+.\src\monitoring\dashboard.py:155:            circuit_breaker_status=portfolio_risk_engine.circuit_breaker_reason or "OPERATIONAL_NORMAL",
+.\src\monitoring\dashboard.py:168:        cb_color = "[ALERT HALTED]" if state.circuit_breaker_active else "[NORMAL]"
+.\src\monitoring\dashboard.py:178:        out.append(" [2] RISK & CIRCUIT BREAKERS")
+.\src\monitoring\dashboard.py:180:        out.append(f"  Breaker Status: {state.circuit_breaker_status}")
+.\src\monitoring\alerts_telegram.py:364:    def alert_order_rejected(self, symbol: str, action: str, reason: str, retcode: int = 0) -> None:
+.\src\monitoring\alerts_telegram.py:368:            self.notifier.notify_order_rejected,
+.\src\intelligence\monitoring\drift_monitor.py:4:and consecutive loss clusters to trigger safe degradation fallback.
+.\src\intelligence\monitoring\drift_monitor.py:23:    consecutive_losses_count: int = 0
+.\src\intelligence\monitoring\drift_monitor.py:33:            "consecutive_losses_count": self.consecutive_losses_count,
+.\src\intelligence\monitoring\drift_monitor.py:59:        # 1. Consecutive losses check
+.\src\intelligence\monitoring\drift_monitor.py:60:        consecutive_losses = 0
+.\src\intelligence\monitoring\drift_monitor.py:63:                consecutive_losses += 1
+.\src\intelligence\monitoring\drift_monitor.py:66:        report.consecutive_losses_count = consecutive_losses
+.\src\intelligence\monitoring\drift_monitor.py:68:        if consecutive_losses >= self.MAX_CONSECUTIVE_LOSS_THRESHOLD:
+.\src\intelligence\monitoring\drift_monitor.py:70:            msg = f"Consecutive loss cluster ({consecutive_losses} losses in a row) exceeds safety threshold ({self.MAX_CONSECUTIVE_LOSS_THRESHOLD})."
+.\src\learning\performance_tracker.py:48:    max_consecutive_losses: int = 0
+.\src\learning\performance_tracker.py:107:        # Consecutive losses
+.\src\learning\performance_tracker.py:139:            max_consecutive_losses=max_cons_losses,
+.\src\execution\watchdog.py:80:                f"New entries halted; existing positions remain protected by server-side SL/TP."
+.\src\execution\order_manager.py:387:        # Authoritative portfolio safety permission enforcement (circuit breakers, halts, real-account locks)
+.\src\execution\order_manager.py:408:                    f"[PORTFOLIO_SAFETY_DENIED] setup={candidate.id} symbol={candidate.symbol} "
+.\src\execution\order_manager.py:411:                rejections.append(f"Pre-check failed (Portfolio Safety): {risk_reason}")
+.\src\execution\order_manager.py:414:            rejections.append(f"Pre-check failed (Portfolio Safety Error): {e}")
+.\src\execution\order_manager.py:932:                            rej_code = "INVALID_VOLUME"
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:75:    max_consecutive_losses: int = 3
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:163:        self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:166:        self.daily_halted = False
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:172:        self.daily_halted = False
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:177:        self.daily_halted = False
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:179:        self.consecutive_losses = 0
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:271:        # 9. Daily Loss / Consecutive Loss Protection
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:272:        if self.daily_halted:
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:273:            return False, f"Daily trading halted: {self.daily_halt_reason}. Resume via /run."
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:390:            self.consecutive_losses += 1
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:392:            if self.consecutive_losses >= self.config.max_consecutive_losses:
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:393:                self.daily_halted = True
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:394:                self.daily_halt_reason = f"Consecutive loss limit reached ({self.consecutive_losses} losses)"
+.\backups\pre_cent_account_backup\src\execution\active_mode.py:396:            self.consecutive_losses = 0
+.\src\execution\bridge_server.py:145:        self.is_trading_halted: bool = False
+.\src\execution\bridge_server.py:636:                self.is_trading_halted = True
+.\src\execution\bridge_server.py:638:                self.is_trading_halted = False
+.\src\execution\bridge_server.py:849:                                        "trading_halted": self.is_trading_halted,
+.\src\execution\active_mode.py:75:    max_consecutive_losses: int = 3
+.\src\execution\active_mode.py:163:        self.consecutive_losses = 0
+.\src\execution\active_mode.py:166:        self.daily_halted = False
+.\src\execution\active_mode.py:172:        self.daily_halted = False
+.\src\execution\active_mode.py:177:        self.daily_halted = False
+.\src\execution\active_mode.py:179:        self.consecutive_losses = 0
+.\src\execution\active_mode.py:271:        # 9. Daily Loss / Consecutive Loss Protection
+.\src\execution\active_mode.py:272:        if self.daily_halted:
+.\src\execution\active_mode.py:273:            return False, f"Daily trading halted: {self.daily_halt_reason}. Resume via /run."
+.\src\execution\active_mode.py:390:            self.consecutive_losses += 1
+.\src\execution\active_mode.py:392:            if self.consecutive_losses >= self.config.max_consecutive_losses:
+.\src\execution\active_mode.py:393:                self.daily_halted = True
+.\src\execution\active_mode.py:394:                self.daily_halt_reason = f"Consecutive loss limit reached ({self.consecutive_losses} losses)"
+.\src\execution\active_mode.py:396:            self.consecutive_losses = 0
+.\src\notifications\telegram_service.py:584:    def notify_order_rejected(self, symbol: str, action: str, reason: str, retcode: int = 0) -> None:
+.\src\notifications\telegram_service.py:586:        logger.info(f"[ORDER_REJECTED] {symbol} {action}: {reason} (retcode={retcode})")
+.\src\notifications\telegram_service.py:652:            f"🚨 <b>RISK CIRCUIT BREAKER TRIGGERED</b>\n\n"
+.\src\notifications\telegram_service.py:655:            f"<i>New trade entries have been halted for protection.</i>"
+.\src\notifications\telegram_service.py:665:            f"<i>Bot trading halted indefinitely. Requires manual reset.</i>"
+.\src\notifications\telegram_service.py:819:            f"🔒 <b>Trading Locked:</b> Bot entry halted until next daily reset."
+.\src\notifications\telegram_service.py:1872:                self._reply("⏸️ <b>TRADING AUTHORIZATION: DISABLED</b>\n\nNew order entries halted. Open positions remain managed.")
+.\src\notifications\telegram_service.py:1876:            self._reply("⏸️ <b>TRADING DISABLED</b>: Authorization cleared.")
+.\src\notifications\telegram_service.py:2031:            f"• <b>Consecutive Losses:</b> {r.get('consecutive_losses', 0)}\n"
+.\src\notifications\telegram_service.py:2327:            self._reply("🛑 <b>GUARDIAN KILL SWITCH ENGAGED</b>: Manual trade modifications halted (persists across restarts). Send <code>/guardian_resume</code> to re-enable.")
+.\src\notifications\telegram_service.py:2363:            self._reply("☠️ <b>KILL SWITCH ENGAGED</b>: All positions liquidated and bot halted.")
+.\src\notifications\router.py:76:        NotificationEventType.ORDER_REJECTED,
+.\src\notifications\router.py:380:                NotificationEventType.ORDER_REJECTED,
+.\src\notifications\router.py:434:                    self.policy.transition_state("CIRCUIT_BREAKER_ACTIVE", True)
+.\src\notifications\notification_policy.py:142:        Transitions a state condition (e.g. BRIDGE_OFFLINE, CIRCUIT_BREAKER_ACTIVE).
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:206:        # risk state (daily counters, peak equity, circuit breakers) from disk.
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:528:            rej_code = "ORDER_REJECTED"
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:543:                rej_code = "INVALID_VOLUME"
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:569:                    self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=rej_summary)
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:571:                    logger.debug(f"[ORCHESTRATOR] Telegram alert_order_rejected error (isolated): {alert_err}")
+.\backups\pre_cent_account_backup\src\core\orchestrator.py:842:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=err)
+.\backups\pre_cent_account_backup\src\core\config.py:183:    max_consecutive_losses: int = 3
+.\backups\pre_cent_account_backup\src\core\config.py:191:    # Temporary per-symbol pause after N consecutive losses on that symbol.
+.\backups\pre_cent_account_backup\src\components\OnboardingWizard.tsx:537:                <div>• Daily drawdown circuit breaker set to <b>3.0%</b></div>
+.\src\core\orchestrator.py:226:        # risk state (daily counters, peak equity, circuit breakers) from disk.
+.\src\core\orchestrator.py:563:            rej_code = "ORDER_REJECTED"
+.\src\core\orchestrator.py:578:                rej_code = "INVALID_VOLUME"
+.\src\core\orchestrator.py:604:                    self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=rej_summary)
+.\src\core\orchestrator.py:606:                    logger.debug(f"[ORCHESTRATOR] Telegram alert_order_rejected error (isolated): {alert_err}")
+.\src\core\orchestrator.py:883:                self.alerts.alert_order_rejected(symbol=symbol, action=candidate.direction.value, reason=err)
+.\src\core\orchestrator.py:1439:        1. Records realized trade result in PortfolioRiskEngine (circuit breakers, daily P&L).
+.\backups\pre_cent_account_backup\electron\main.cjs:1997:  appendLog("SYSTEM", "WARNING", "Emergency PAUSE engaged. Orders halted.");
+.\backups\pre_cent_account_backup\electron\main.cjs:2148:    message: closeAll ? "Kill switch engaged and all positions closed." : "Kill switch engaged: Trading engine halted.",
+.\src\core\config.py:197:    max_consecutive_losses: int = 3
+.\src\core\config.py:205:    # Temporary per-symbol pause after N consecutive losses on that symbol.
+.\src\core\account_switch_manager.py:185:                "Trading remains halted until explicit configuration or user override is confirmed."
+.\src\core\account_switch_manager.py:188:            step_log.append(f"HALTED: {err_msg}")
+.\backups\pre_cent_account_backup\config\risk_config.json:17:  "max_consecutive_losses": 3,
+.\backups\pre_cent_account_backup\config\backups\risk_config.json:9:  "max_consecutive_losses": 3,
+.\backups\pre_cent_account_backup\config\backups\pre_upgrade_backup\risk_config.json:14:  "max_consecutive_losses": 3,
+.\backups\pre_cent_account_backup\src\components\screens\ExecutionRiskScreens.tsx:344:            <div className="text-slate-400">Consecutive Losses</div>
+.\backups\pre_cent_account_backup\src\components\screens\ExecutionRiskScreens.tsx:345:            <div className="font-mono font-bold text-slate-100 mt-1">{riskState.consecutive_losses ?? 0}</div>
+.\src\broker_adaptation\execution_capabilities.py:32:    ROUNDING_INVALID_VOLUME = "ROUNDING_INVALID_VOLUME"
+.\src\broker_adaptation\execution_capabilities.py:153:                rejection_code=StandardRejectionCode.ROUNDING_INVALID_VOLUME,
