@@ -7,6 +7,8 @@ param(
 
   [switch] $Android,
 
+  [string] $AndroidApkPath,
+
   [switch] $DryRun
 )
 
@@ -17,10 +19,11 @@ $RootLockfile = "package-lock.json"
 $ReleaseHelper = Join-Path $RepoRoot "scripts/release-helpers.js"
 $MobileManifest = "apps/mobile/package.json"
 $MobileAppConfig = "apps/mobile/app.json"
+$MobileVersionSource = "apps/mobile/src/version.ts"
 $Tag = "v$Version"
 $VersionFiles = @($CompanionManifest, $RootLockfile)
 if ($Android) {
-  $VersionFiles += @($MobileManifest, $MobileAppConfig)
+  $VersionFiles += @($MobileManifest, $MobileAppConfig, $MobileVersionSource)
 }
 
 function Invoke-CheckedCommand {
@@ -206,6 +209,37 @@ function Assert-ReleaseArtifacts {
   }
 }
 
+function Prepare-AndroidArtifact {
+  param([Parameter(Mandatory = $true)][string] $SourcePath)
+  $source = (Resolve-Path -LiteralPath $SourcePath -ErrorAction Stop).Path
+  $sourceItem = Get-Item -LiteralPath $source
+  if ($sourceItem.PSIsContainer -or $sourceItem.Length -le 0) {
+    throw "Android APK path must identify a non-empty file: $SourcePath"
+  }
+  if ([System.IO.Path]::GetExtension($source) -ine ".apk") {
+    throw "Android APK path must end in .apk: $SourcePath"
+  }
+
+  $releaseDir = Join-Path $RepoRoot "companion/release"
+  $apkName = "InstitutionalEA-Monitor.apk"
+  $apkPath = Join-Path $releaseDir $apkName
+  $checksumPath = "$apkPath.sha256"
+  New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+  $sourceHash = (Get-FileHash -LiteralPath $source -Algorithm SHA256).Hash.ToLowerInvariant()
+  Copy-Item -LiteralPath $source -Destination $apkPath -Force
+  $item = Get-Item -LiteralPath $apkPath
+  if ($item.Length -le 0) { throw "Android APK copy is empty: $apkPath" }
+  $sha256 = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+  [System.IO.File]::WriteAllText($checksumPath, "$sha256  $apkName`r`n", $utf8NoBom)
+  $verifiedHash = (Get-FileHash -LiteralPath $apkPath -Algorithm SHA256).Hash.ToLowerInvariant()
+  $checksum = Get-Content -LiteralPath $checksumPath -Raw
+  if ($item.Length -ne $sourceItem.Length -or $verifiedHash -ne $sourceHash -or $checksum -notmatch ('(?m)^' + [regex]::Escape($sha256) + '\s+' + [regex]::Escape($apkName) + '\s*$')) {
+    throw "Android APK size or SHA-256 verification failed."
+  }
+  return [pscustomobject]@{ ApkPath = $apkPath; ChecksumPath = $checksumPath; Size = $item.Length; Sha256 = $sha256 }
+}
+
 function Write-LandingPageHashLocation {
   $relativePath = "apps/web/src/pages/LandingPage.tsx"
   $path = Join-Path $RepoRoot $relativePath
@@ -244,6 +278,7 @@ $VersionFilesChanged = $false
 $VersionFilesRestored = $false
 $VersionCommitCreated = $false
 $ReleaseArtifacts = $null
+$AndroidArtifact = $null
 
 Push-Location $RepoRoot
 try {
@@ -302,6 +337,12 @@ try {
   }
   $newVersionCode = $null
   if ($Android) {
+    if ([string]::IsNullOrWhiteSpace($AndroidApkPath)) {
+      throw "With -Android, provide the user-built APK using -AndroidApkPath. The release script does not call EAS or download build artifacts."
+    }
+    if (-not (Test-Path -LiteralPath $AndroidApkPath -PathType Leaf)) {
+      throw "The user-provided Android APK was not found: $AndroidApkPath"
+    }
     $mobilePackage = Read-JsonFile $MobileManifest
     $mobileApp = Read-JsonFile $MobileAppConfig
     if ([string]$mobilePackage.version -ne [string]$mobileApp.expo.version) {
@@ -349,7 +390,14 @@ try {
   if ($Android) {
     Set-JsonStringField -RelativePath $MobileManifest -FieldName "version" -Value $Version
     Set-JsonStringField -RelativePath $MobileAppConfig -FieldName "version" -Value $Version
+    Set-JsonStringField -RelativePath $MobileAppConfig -FieldName "buildNumber" -Value $Version
     Set-JsonNumberField -RelativePath $MobileAppConfig -FieldName "versionCode" -Value $newVersionCode
+    $mobileVersionPath = Join-Path $RepoRoot $MobileVersionSource
+    $mobileVersionText = [System.IO.File]::ReadAllText($mobileVersionPath)
+    $mobileVersionUpdated = [regex]::Replace($mobileVersionText, '(?m)^(export const MOBILE_APP_VERSION = ")[^"]+(" as const;)$', ('$1' + $Version + '$2'))
+    if ($mobileVersionUpdated -eq $mobileVersionText) { throw "Could not update the generated mobile version source: $MobileVersionSource" }
+    $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
+    [System.IO.File]::WriteAllText($mobileVersionPath, $mobileVersionUpdated, $utf8NoBom)
     Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "apps/mobile" -ExpectedName ([string]$mobilePackage.name) -NewVersion $Version
   }
 
@@ -363,6 +411,7 @@ try {
   Invoke-CheckedCommand -Command "npm" -Arguments @("run", "package:win", "--workspace=companion") -FailureMessage "Windows companion package build failed. Release stopped."
 
   $ReleaseArtifacts = Assert-ReleaseArtifacts -ExpectedVersion $Version
+  if ($Android) { $AndroidArtifact = Prepare-AndroidArtifact -SourcePath $AndroidApkPath }
   $trackedChanges = @(& git diff --name-only)
   if ($LASTEXITCODE -ne 0) {
     throw "Could not inspect tracked changes after the build."
@@ -380,6 +429,11 @@ try {
   Write-Host "Verified Windows installer: $($ReleaseArtifacts.InstallerPath)"
   Write-Host "Installer size: $($ReleaseArtifacts.Size) bytes"
   Write-Host "SHA-256: $($ReleaseArtifacts.Sha256)"
+  if ($AndroidArtifact) {
+    Write-Host "Verified Android APK: $($AndroidArtifact.ApkPath)"
+    Write-Host "Android APK size: $($AndroidArtifact.Size) bytes"
+    Write-Host "Android APK SHA-256: $($AndroidArtifact.Sha256)"
+  }
   Write-LandingPageHashLocation
 
   if ($DryRun) {
@@ -407,6 +461,10 @@ try {
   Write-Host "  $($ReleaseArtifacts.InstallerPath)"
   Write-Host "  $($ReleaseArtifacts.ChecksumPath)"
   Write-Host "  $($ReleaseArtifacts.MetadataPath)"
+  if ($AndroidArtifact) {
+    Write-Host "  $($AndroidArtifact.ApkPath)"
+    Write-Host "  $($AndroidArtifact.ChecksumPath)"
+  }
   $confirmation = Read-Host "Type PUSH to push main and $Tag and create the GitHub release"
   if ($confirmation -cne "PUSH") {
     Write-Host "No push or upload performed. The local version commit and tag are retained."
@@ -418,9 +476,10 @@ try {
   $releaseNotes = if ([string]::IsNullOrWhiteSpace($Notes)) { "Institutional EA Companion $Tag" } else { $Notes }
   $releaseTitle = "Institutional EA Companion $Tag"
   $releaseAssets = @($ReleaseArtifacts.InstallerPath, $ReleaseArtifacts.ChecksumPath, $ReleaseArtifacts.MetadataPath)
+  if ($AndroidArtifact) { $releaseAssets += @($AndroidArtifact.ApkPath, $AndroidArtifact.ChecksumPath) }
   $ghArguments = @("release", "create", $Tag, "--verify-tag", "--target", "main", "--title", $releaseTitle, "--notes", $releaseNotes) + $releaseAssets
   Invoke-CheckedCommand -Command "gh" -Arguments $ghArguments -FailureMessage "main and $Tag were pushed, but GitHub release creation failed."
-  Write-Host "GitHub release $Tag created with the three verified Windows assets."
+  Write-Host "GitHub release $Tag created with the verified Windows assets$(if ($AndroidArtifact) { ' and Android APK assets' })."
 } catch {
   $failureMessage = $_.Exception.Message
   if ($VersionFilesChanged -and ($DryRun -or -not $VersionCommitCreated)) {

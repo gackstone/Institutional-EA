@@ -33,6 +33,11 @@ interface ReleaseInfo {
   downloadUrl: string;
 }
 
+const ANDROID_APK_AVAILABLE = false;
+const ANDROID_APK_SHA256 = "";
+const ANDROID_APK_DOWNLOAD_URL =
+  "https://github.com/gackstone/Institutional-EA/releases/latest/download/InstitutionalEA-Monitor.apk";
+
 const PLATFORM_CAPABILITIES = [
   {
     icon: Layers,
@@ -609,6 +614,29 @@ export const LandingPage: React.FC = () => {
                 Active Institutional EA Pro subscription required for full cloud-connected Companion access.
               </p>
             </div>
+          </div>
+
+          <div className="mx-auto mt-8 grid max-w-7xl gap-4 sm:grid-cols-3">
+            <div className="rounded-xl border border-white/[0.08] bg-[#111216] p-5 text-sm text-white">
+              <div className="font-semibold">Android Read-Only Companion</div>
+              {ANDROID_APK_AVAILABLE && ANDROID_APK_SHA256 ? (
+                <>
+                  <a href={ANDROID_APK_DOWNLOAD_URL} className="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-[#3B82F6] px-4 py-2.5 font-semibold text-white transition hover:bg-[#2563EB]" aria-label="Download the Android read-only companion APK" title="Download Android APK">
+                    <Download className="h-4 w-4" /> Download Android APK
+                  </a>
+                  <p className="mt-3 text-xs text-[#9CA3AF]">Allow installs from this source when prompted, then open the file.</p>
+                  {ANDROID_APK_SHA256 && <p className="mt-2 break-all font-mono text-[10px] text-[#9CA3AF]">SHA-256: {ANDROID_APK_SHA256}</p>}
+                </>
+              ) : (
+                <span className="mt-3 inline-flex rounded-full border border-white/10 px-3 py-1 text-xs text-[#9CA3AF]" aria-label="Android download coming soon">Coming soon</span>
+              )}
+            </div>
+            {(["macOS", "iOS"] as const).map((platform) => (
+              <div key={platform} className="rounded-xl border border-white/[0.08] bg-[#111216] p-5 text-sm text-white">
+                <div className="font-semibold">{platform}</div>
+                <span className="mt-3 inline-flex rounded-full border border-white/10 px-3 py-1 text-xs text-[#9CA3AF]" aria-label={`${platform} download coming soon`}>Coming soon</span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
