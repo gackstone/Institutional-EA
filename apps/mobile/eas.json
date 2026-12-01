@@ -15,8 +15,13 @@
       }
     },
     "production-apk": {
+      "autoIncrement": false,
+      "credentialsSource": "remote",
       "developmentClient": false,
       "distribution": "internal",
+      "env": {
+        "APP_ENV": "production"
+      },
       "android": {
         "buildType": "apk"
       }

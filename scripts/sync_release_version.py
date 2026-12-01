@@ -71,10 +71,40 @@ def sync(version: str | None, check: bool = False) -> None:
         raise ValueError("Version mismatch in apps/mobile/src/version.ts")
     if not check:
         mobile_version_path.write_text(mobile_version_text, encoding="utf-8")
+    lock_path = ROOT / "package-lock.json"
+    lock = load(lock_path)
+    expected_lock_versions = {"": target, **{
+        ("" if rel == "package.json" else str(Path(rel).parent).replace("\\", "/")): target
+        for rel in paths
+    }}
+    if check:
+        if lock.get("version") != target:
+            raise ValueError("Version mismatch in package-lock.json top-level version")
+        for key, expected_version in expected_lock_versions.items():
+            if lock.get("packages", {}).get(key, {}).get("version") != expected_version:
+                raise ValueError(f"Version mismatch in package-lock.json workspace '{key or 'root'}'")
+        gradle_path = ROOT / "apps/mobile/android/app/build.gradle"
+        manifest_path = ROOT / "apps/mobile/android/app/src/main/AndroidManifest.xml"
+        if gradle_path.exists() and manifest_path.exists():
+            gradle = gradle_path.read_text(encoding="utf-8")
+            if not re.search(rf"versionCode\s+{version_code(target)}\b", gradle) or not re.search(
+                rf'versionName\s+[\"\']{re.escape(target)}[\"\']', gradle
+            ):
+                raise ValueError("Version mismatch in generated apps/mobile/android/app/build.gradle")
+            manifest = manifest_path.read_text(encoding="utf-8")
+            if not re.search(r'android:usesCleartextTraffic\s*=\s*[\"\']false[\"\']', manifest, re.IGNORECASE):
+                raise ValueError("Generated production Android manifest must keep cleartext HTTP disabled")
     if check:
         print("Release version synchronized: " + target)
     else:
         write(ROOT / "release-version.json", {"version": target})
+        lock["version"] = target
+        lock["packages"][""]["version"] = target
+        for rel in paths:
+            key = "" if rel == "package.json" else str(Path(rel).parent).replace("\\", "/")
+            if key in lock.get("packages", {}):
+                lock["packages"][key]["version"] = target
+        write(lock_path, lock)
         print("Updated all release manifests to " + target)
 
 

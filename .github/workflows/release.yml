@@ -9,7 +9,7 @@ on:
       release_tag:
         description: "Tag name for the release (e.g. v1.3.1)"
         required: false
-        default: "v1.3.8"
+        default: "v1.3.9"
         type: string
       draft:
         description: "Publish as a Draft release"
@@ -321,9 +321,17 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps
 
-      - name: Prebuild native Android project (minSdk 24)
-        working-directory: apps/mobile
-        run: npx expo prebuild --platform android --non-interactive
+      - name: Prepare Android version and native release metadata
+        run: |
+          VERSION=$(python -c "import json; print(json.load(open('release-version.json'))['version'])")
+          python scripts/prepare_android_release.py --version "$VERSION"
+
+      - name: Verify prepared Android release metadata and network policy
+        run: |
+          python scripts/sync_release_version.py --check
+          VERSION=$(python -c "import json; print(json.load(open('release-version.json'))['version'])")
+          ! grep -Fq 'android:usesCleartextTraffic="true"' apps/mobile/android/app/src/main/AndroidManifest.xml
+          grep -Fq "versionName \"$VERSION\"" apps/mobile/android/app/build.gradle
 
       - name: Verify generated Android launcher & splash branding resources
         run: |
@@ -332,7 +340,7 @@ jobs:
           grep -qi "splashscreen" /tmp/android_res.txt || { echo "Missing Android splashscreen resources"; exit 1; }
           echo "Verified Android launcher & splash branding resources."
 
-      - name: Configure Android signing (release keystore or debug fallback)
+      - name: Require Android release signing credentials
         working-directory: apps/mobile/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -340,19 +348,9 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
-            echo "RELEASE_SIGNING=true" >> "$GITHUB_ENV"
-          else
-            echo "::warning::ANDROID_KEYSTORE_* secrets not configured — generating ephemeral debug keystore so APK is installable on Android 7.0+ (API 24+)."
-            keytool -genkeypair -v -storetype PKCS12 \
-              -keystore app/debug-fallback.keystore \
-              -alias androiddebugkey \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass android -keypass android \
-              -dname "CN=Institutional EA Debug,O=Institutional EA,C=US"
-            echo "RELEASE_SIGNING=false" >> "$GITHUB_ENV"
-          fi
+          test -n "$ANDROID_KEYSTORE_BASE64" && test -n "$ANDROID_KEYSTORE_PASSWORD" && test -n "$ANDROID_KEY_ALIAS" && test -n "$ANDROID_KEY_PASSWORD" || { echo "Android release signing credentials are required; refusing to produce a debug-signed public APK."; exit 1; }
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/release.keystore
+          test -s app/release.keystore
 
       - name: Build Android APK & AAB via Gradle
         working-directory: apps/mobile/android
@@ -364,19 +362,11 @@ jobs:
           GRADLE_OPTS: "-Dorg.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m"
         run: |
           chmod +x gradlew
-          if [ "$RELEASE_SIGNING" = "true" ]; then
-            ./gradlew assembleRelease bundleRelease --no-daemon \
-              -Pandroid.injected.signing.store.file="$PWD/app/release.keystore" \
-              -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
-              -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
-              -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
-          else
-            ./gradlew assembleRelease bundleRelease --no-daemon \
-              -Pandroid.injected.signing.store.file="$PWD/app/debug-fallback.keystore" \
-              -Pandroid.injected.signing.store.password="android" \
-              -Pandroid.injected.signing.key.alias="androiddebugkey" \
-              -Pandroid.injected.signing.key.password="android"
-          fi
+          ./gradlew assembleRelease bundleRelease --no-daemon \
+            -Pandroid.injected.signing.store.file="$PWD/app/release.keystore" \
+            -Pandroid.injected.signing.store.password="$ANDROID_KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$ANDROID_KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$ANDROID_KEY_PASSWORD"
 
       - name: Prepare & verify Android release assets & SHA-256
         run: |
@@ -386,6 +376,7 @@ jobs:
           AAB_SRC=$(find apps/mobile/android/app/build/outputs/bundle/release -name "*.aab" | head -n 1)
           if [ -z "$APK_SRC" ]; then echo "Android APK not found"; exit 1; fi
           test -s "$APK_SRC" || { echo "Android APK is empty"; exit 1; }
+          python scripts/verify_android_apk.py "$APK_SRC" --version "$VERSION" --sdk "$ANDROID_HOME"
           cp "$APK_SRC" "release-out/android/InstitutionalEA-${VERSION}.apk"
           cp "$APK_SRC" "release-out/android/InstitutionalEA.apk"
           APK_HASH=$(sha256sum "release-out/android/InstitutionalEA.apk" | awk '{print $1}')
@@ -508,10 +499,10 @@ jobs:
           - The mobile app is **strictly read-only**: it can never start/stop/pause the bot, place/modify/close orders, or change risk settings.
           - No broker credentials, MT5 logins, or trading API keys are ever sent to or stored on mobile devices.
 
-          ### Install Notes (Unsigned / Debug-Signed Builds)
+          ### Installation Notes
           - **Windows (SmartScreen):** If Windows Defender SmartScreen shows *"Windows protected your PC"*, click **More info → Run anyway**.
           - **macOS (Gatekeeper):** Drag **Institutional EA** into **Applications**, then **Right-click → Open → Open** on first launch.
-          - **Android (Unknown apps):** Tap the APK and allow **Install unknown apps** for your browser when prompted. *(Built with a debug-fallback signature if \`ANDROID_KEYSTORE_*\` secrets are not yet configured.)*
+          - **Android (Unknown apps):** Tap the signed production APK and allow **Install unknown apps** for your browser when prompted.
 
           ### SHA-256 Checksums
           \`\`\`
@@ -528,7 +519,7 @@ jobs:
         env:
           UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
           UPDATE_SIGNING_PUBLIC_KEY: ${{ secrets.UPDATE_SIGNING_PUBLIC_KEY }}
-          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag || 'v1.3.8' }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag || 'v1.3.9' }}
         run: node scripts/create_update_manifest.mjs release-artifacts
 
       - name: Add manifest checksum to release checksum list
@@ -556,7 +547,7 @@ jobs:
             echo "tag=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
             echo "draft=false" >> "$GITHUB_OUTPUT"
           else
-            echo "tag=${{ inputs.release_tag || 'v1.3.8' }}" >> "$GITHUB_OUTPUT"
+            echo "tag=${{ inputs.release_tag || 'v1.3.9' }}" >> "$GITHUB_OUTPUT"
             echo "draft=${{ inputs.draft }}" >> "$GITHUB_OUTPUT"
           fi
 
