@@ -119,6 +119,75 @@ const ARCHITECTURE_NODES = [
   },
 ];
 
+const DOCUMENTATION_PANELS = [
+  {
+    id: "overview",
+    title: "Overview",
+    content: (
+      <>
+        <p>Institutional EA is a MetaTrader 5 (MT5) trading system with a Python engine and a Windows companion for setup, monitoring, and controls. The engine analyzes market data and, when enabled, can submit and manage trades through the connected MT5 terminal.</p>
+        <p className="mt-3">The Windows companion connects the terminal, engine, and local control service. The Android companion is read-only: it displays account and activity information after pairing, but does not place or manage orders. The checked-in configuration currently lists XAUUSD and BTCUSD as the approved trading symbols.</p>
+      </>
+    ),
+  },
+  {
+    id: "how-it-works",
+    title: "How it works",
+    content: (
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>The engine reads MT5 prices and price history, then compares market structure and liquidity across timeframes (chart intervals). Liquidity means areas where orders may cluster; structure describes how price is moving.</li>
+        <li>When a setup qualifies, pre-trade checks evaluate account state, trade size, and order details before the engine submits an entry to MT5.</li>
+        <li>Where the configured strategy allows, related entries can be layered around an existing position. The engine and broker then track protective stops and targets.</li>
+        <li>Positions can be managed as price changes and are exited by their stop-loss, take-profit, or strategy exit rules. The broker terminal remains the source of truth for order and position state.</li>
+      </ol>
+    ),
+  },
+  {
+    id: "engine-risk",
+    title: "Engine & risk",
+    content: (
+      <>
+        <p>The strategy uses market structure and liquidity analysis across timeframes, including breaks in structure, price imbalances, and order blocks. The active symbol universe is restricted by the engine’s approved-symbol check; current settings identify XAUUSD and BTCUSD. Execution scans configured shorter chart intervals and uses longer-interval context.</p>
+        <p className="mt-3">The portfolio risk component records equity, daily loss, and total drawdown (a fall from an equity reference point), and evaluates account-level order permissions. In the current code, daily loss is reported as a metric but does not itself alert, throttle size, or block entries. Other risk checks and account-profile drawdown controls still apply.</p>
+        <p className="mt-3">Position size is calculated from trade and account inputs, then adjusted to the broker’s allowed volume increments and checked before submission. Do not treat a configured risk value as a promise that fills or losses will match an estimate.</p>
+      </>
+    ),
+  },
+  {
+    id: "features",
+    title: "Features",
+    content: (
+      <>
+        <p>The Manual Trade Guardian can identify eligible manually opened positions and assess protective actions. Depending on its enabled state and selected mode, it can observe and alert, apply a stop-loss (a price level intended to limit loss), or perform broader management that may include take-profit levels and exits. Existing user levels and ownership safeguards can affect what it changes.</p>
+        <p className="mt-3">The Windows companion monitors MT5 connection, positions, activity, and event logs, and exposes operational controls. The Android app mirrors selected monitoring information in read-only form. The desktop update banner reports verified release updates when update information is available; it does not replace checking the release before installing.</p>
+      </>
+    ),
+  },
+  {
+    id: "performance",
+    title: "Performance",
+    content: (
+      <>
+        <p>The repository includes historical backtest and simulation reports. Their results depend on the tested data and assumptions, so they are not a forecast of live results and are not presented here as a return claim.</p>
+        <p className="mt-3">The reports describe chronological training and validation periods plus an out-of-sample period held back from strategy development. They model trading costs and execution effects, including the buy/sell price spread, fees, price slippage, delays, requotes, partial fills, and broker rejections. Other tracked measures include drawdown, trade outcomes, execution timing, and transaction costs. Live fills and market conditions can differ from a simulation.</p>
+      </>
+    ),
+  },
+  {
+    id: "quick-setup",
+    title: "Quick setup",
+    content: (
+      <ol className="list-decimal space-y-2 pl-5">
+        <li>Use a 64-bit Windows 10 or 11 computer with MetaTrader 5 installed. The Windows installer is designed to provide the companion and its application runtime; keep MT5 available on the same machine.</li>
+        <li>Install and open the Windows companion, sign in if prompted, and select the MT5 setup wizard for the terminal you use.</li>
+        <li>Follow the wizard to install and attach the bridge Expert Advisor (the MT5 connector) to a chart. Confirm the terminal and companion both show a healthy connection.</li>
+        <li>Check the selected account, symbol availability, and loaded market history. Start in the configured demo mode and confirm status and event logs before considering other account modes.</li>
+        <li>For mobile monitoring, install the Android companion and pair it with the desktop. Mobile access is read-only; trading and configuration controls remain in the desktop workflow.</li>
+      </ol>
+    ),
+  },
+];
+
 export const LandingPage: React.FC = () => {
   const [release, setRelease] = useState<ReleaseInfo>({
     version: DEFAULT_APP_VERSION,
@@ -127,6 +196,7 @@ export const LandingPage: React.FC = () => {
     downloadUrl: SITE_LINKS.releases,
   });
   const [copiedHash, setCopiedHash] = useState(false);
+  const [activeDocumentationTab, setActiveDocumentationTab] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -390,7 +460,72 @@ export const LandingPage: React.FC = () => {
         </div>
       </section>
 
-      {/* 4. WINDOWS COMPANION DOWNLOAD SECTION */}
+      {/* 4. DOCUMENTATION */}
+      <section id="documentation" className="scroll-mt-20 border-b border-white/[0.06] bg-[#0A0A0C] py-16 sm:py-20">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="max-w-3xl">
+            <div className="font-mono text-xs font-semibold uppercase tracking-widest text-[#3B82F6]">
+              Get to know the platform
+            </div>
+            <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">Documentation</h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#9CA3AF] sm:text-base">
+              A practical introduction to the trading engine, its safeguards, companion apps, and setup.
+            </p>
+          </div>
+
+          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-[#111216] p-4 sm:p-6">
+            <div role="tablist" aria-label="Documentation topics" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              {DOCUMENTATION_PANELS.map((panel, index) => (
+                <button
+                  key={panel.id}
+                  id={`documentation-tab-${panel.id}`}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeDocumentationTab === index}
+                  aria-controls={`documentation-panel-${panel.id}`}
+                  tabIndex={activeDocumentationTab === index ? 0 : -1}
+                  onClick={() => setActiveDocumentationTab(index)}
+                  onKeyDown={(event) => {
+                    let nextIndex: number | undefined;
+                    if (event.key === "ArrowRight" || event.key === "ArrowDown") nextIndex = (index + 1) % DOCUMENTATION_PANELS.length;
+                    if (event.key === "ArrowLeft" || event.key === "ArrowUp") nextIndex = (index - 1 + DOCUMENTATION_PANELS.length) % DOCUMENTATION_PANELS.length;
+                    if (event.key === "Home") nextIndex = 0;
+                    if (event.key === "End") nextIndex = DOCUMENTATION_PANELS.length - 1;
+                    if (nextIndex !== undefined) {
+                      event.preventDefault();
+                      setActiveDocumentationTab(nextIndex);
+                      document.getElementById(`documentation-tab-${DOCUMENTATION_PANELS[nextIndex].id}`)?.focus();
+                    }
+                  }}
+                  className={`rounded-lg border px-3 py-2.5 text-left text-sm font-medium transition focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 ${activeDocumentationTab === index ? "border-blue-500/40 bg-blue-500/10 text-blue-200" : "border-white/[0.07] bg-[#0D0E11] text-[#9CA3AF] hover:border-white/20 hover:text-white"}`}
+                >
+                  {panel.title}
+                </button>
+              ))}
+            </div>
+
+            {DOCUMENTATION_PANELS.map((panel, index) => (
+              <div
+                key={panel.id}
+                id={`documentation-panel-${panel.id}`}
+                role="tabpanel"
+                aria-labelledby={`documentation-tab-${panel.id}`}
+                hidden={activeDocumentationTab !== index}
+                tabIndex={0}
+                className="mt-5 min-h-40 rounded-xl border border-white/[0.06] bg-[#0D0E11] p-5 text-sm leading-relaxed text-[#D1D5DB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400 sm:p-6"
+              >
+                {panel.content}
+              </div>
+            ))}
+
+            <p className="mt-5 border-t border-white/[0.07] pt-4 text-xs leading-relaxed text-[#9CA3AF]">
+              Risk disclosure: Trading involves risk of loss. Past performance does not guarantee future results. Institutional EA is software, not financial advice.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. WINDOWS COMPANION DOWNLOAD SECTION */}
       <section id="download" className="border-b border-white/[0.06] bg-[#0D0E11] py-20">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="grid items-center gap-8 rounded-2xl border border-white/10 bg-[#111216] p-8 lg:grid-cols-12">
