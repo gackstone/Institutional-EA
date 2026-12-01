@@ -27,6 +27,13 @@ import {
   formatSignedPnl,
 } from "../utils/formatters.ts";
 import { CHART_WEBVIEW_BUNDLE_JS } from "../generated/chartBundle.ts";
+import { isLanPairingEnabled, LAN_PAIRING_PRODUCTION_MESSAGE } from "../utils/pairingPolicy.ts";
+
+test("LAN pairing is available in development and disabled in production", () => {
+  assert.equal(isLanPairingEnabled(true), true);
+  assert.equal(isLanPairingEnabled(false), false);
+  assert.match(LAN_PAIRING_PRODUCTION_MESSAGE, /disabled in the production app/);
+});
 
 test("computeBackoffMs grows exponentially and respects max cap", () => {
   const b0 = computeBackoffMs(0, 1000, 30000, 0);

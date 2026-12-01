@@ -52,6 +52,7 @@
           }
         }
       ],
+      "./plugins/withAndroidReleaseMetadata.cjs",
       "expo-secure-store",
       [
         "expo-camera",

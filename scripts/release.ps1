@@ -22,9 +22,6 @@ $MobileAppConfig = "apps/mobile/app.json"
 $MobileVersionSource = "apps/mobile/src/version.ts"
 $Tag = "v$Version"
 $VersionFiles = @($CompanionManifest, $RootLockfile)
-if ($Android) {
-  $VersionFiles += @($MobileManifest, $MobileAppConfig, $MobileVersionSource)
-}
 
 function Invoke-CheckedCommand {
   param(
@@ -75,28 +72,6 @@ function Set-JsonStringField {
   [System.IO.File]::WriteAllText($path, $updated, $writeEncoding)
 }
 
-function Set-JsonNumberField {
-  param(
-    [Parameter(Mandatory = $true)][string] $RelativePath,
-    [Parameter(Mandatory = $true)][string] $FieldName,
-    [Parameter(Mandatory = $true)][long] $Value
-  )
-  $path = Join-Path $RepoRoot $RelativePath
-  $null = Read-JsonFile -RelativePath $RelativePath
-  $bytes = [System.IO.File]::ReadAllBytes($path)
-  $hasUtf8Bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
-  $readEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
-  $writeEncoding = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList ([bool]$hasUtf8Bom)
-  $text = [System.IO.File]::ReadAllText($path, $readEncoding)
-  $pattern = '(?m)^([ \t]*"' + [regex]::Escape($FieldName) + '"[ \t]*:[ \t]*)\d+([ \t]*,?[ \t]*)(\r?)$'
-  $matches = [regex]::Matches($text, $pattern)
-  if ($matches.Count -ne 1) {
-    throw "Expected one JSON number field '$FieldName' in $RelativePath; found $($matches.Count)."
-  }
-  $updated = [regex]::Replace($text, $pattern, ('$1' + $Value + '$2$3'), 1)
-  [System.IO.File]::WriteAllText($path, $updated, $writeEncoding)
-}
-
 function Get-WorkspaceLockVersion {
   param(
     [Parameter(Mandatory = $true)][string] $RelativePath,
@@ -134,7 +109,7 @@ function ConvertTo-Version {
 
 function Get-AndroidVersionCode {
   param([Parameter(Mandatory = $true)][version] $ParsedVersion)
-  if ($ParsedVersion.Major -gt 2147 -or $ParsedVersion.Minor -gt 999 -or $ParsedVersion.Build -gt 999) {
+  if ($ParsedVersion.Major -gt 99 -or $ParsedVersion.Minor -gt 999 -or $ParsedVersion.Build -gt 999) {
     throw "Version $ParsedVersion cannot be represented by the Android versionCode scheme."
   }
   $code = ([long]$ParsedVersion.Major * 1000000) + ([long]$ParsedVersion.Minor * 1000) + [long]$ParsedVersion.Build
@@ -210,7 +185,7 @@ function Assert-ReleaseArtifacts {
 }
 
 function Prepare-AndroidArtifact {
-  param([Parameter(Mandatory = $true)][string] $SourcePath)
+  param([Parameter(Mandatory = $true)][string] $SourcePath, [Parameter(Mandatory = $true)][string] $ExpectedVersion)
   $source = (Resolve-Path -LiteralPath $SourcePath -ErrorAction Stop).Path
   $sourceItem = Get-Item -LiteralPath $source
   if ($sourceItem.PSIsContainer -or $sourceItem.Length -le 0) {
@@ -219,6 +194,29 @@ function Prepare-AndroidArtifact {
   if ([System.IO.Path]::GetExtension($source) -ine ".apk") {
     throw "Android APK path must end in .apk: $SourcePath"
   }
+
+  $sdkRoot = if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }
+  if ([string]::IsNullOrWhiteSpace($sdkRoot)) { throw "Set ANDROID_SDK_ROOT or ANDROID_HOME to validate APK metadata and signature." }
+  $toolDirs = @(Get-ChildItem -LiteralPath (Join-Path $sdkRoot "build-tools") -Directory | Sort-Object Name -Descending)
+  $aapt = $null
+  $apksigner = $null
+  foreach ($toolDir in $toolDirs) {
+    if (-not $aapt -and (Test-Path (Join-Path $toolDir.FullName "aapt.exe"))) { $aapt = Join-Path $toolDir.FullName "aapt.exe" }
+    if (-not $apksigner -and (Test-Path (Join-Path $toolDir.FullName "apksigner.bat"))) { $apksigner = Join-Path $toolDir.FullName "apksigner.bat" }
+  }
+  if (-not $aapt -or -not $apksigner) { throw "Android SDK build-tools must include aapt.exe and apksigner.bat to accept an APK." }
+  $badging = & $aapt dump badging $source
+  if ($LASTEXITCODE -ne 0) { throw "Could not inspect the supplied APK manifest." }
+  $packageLine = [regex]::Match(($badging -join "`n"), "(?m)^package: name='([^']+)' versionCode='([^']+)' versionName='([^']+)'")
+  if (-not $packageLine.Success) { throw "Could not read APK application ID, versionName, or versionCode." }
+  $expectedCode = Get-AndroidVersionCode (ConvertTo-Version $ExpectedVersion)
+  if ($packageLine.Groups[1].Value -ne "com.institutionalea.monitor") { throw "APK package ID does not match com.institutionalea.monitor." }
+  if ($packageLine.Groups[2].Value -ne [string]$expectedCode -or $packageLine.Groups[3].Value -ne $ExpectedVersion) {
+    throw "APK embedded version metadata does not match requested version $ExpectedVersion ($expectedCode)."
+  }
+  $signatureOutput = & $apksigner verify --verbose --print-certs $source 2>&1
+  if ($LASTEXITCODE -ne 0 -or (($signatureOutput -join "`n") -notmatch "Verifies")) { throw "APK signature verification failed." }
+  if (($signatureOutput -join "`n") -match "(?i)CN\s*=\s*Android Debug") { throw "APK is signed with the Android debug certificate; production signing is required." }
 
   $releaseDir = Join-Path $RepoRoot "companion/release"
   $apkName = "InstitutionalEA-Monitor.apk"
@@ -237,7 +235,7 @@ function Prepare-AndroidArtifact {
   if ($item.Length -ne $sourceItem.Length -or $verifiedHash -ne $sourceHash -or $checksum -notmatch ('(?m)^' + [regex]::Escape($sha256) + '\s+' + [regex]::Escape($apkName) + '\s*$')) {
     throw "Android APK size or SHA-256 verification failed."
   }
-  return [pscustomobject]@{ ApkPath = $apkPath; ChecksumPath = $checksumPath; Size = $item.Length; Sha256 = $sha256 }
+  return [pscustomobject]@{ ApkPath = $apkPath; ChecksumPath = $checksumPath; Size = $item.Length; Sha256 = $sha256; PackageId = $packageLine.Groups[1].Value; VersionName = $packageLine.Groups[3].Value; VersionCode = [int]$packageLine.Groups[2].Value }
 }
 
 function Write-LandingPageHashLocation {
@@ -332,7 +330,27 @@ try {
 
   $companion = Read-JsonFile $CompanionManifest
   $currentVersion = ConvertTo-Version ([string]$companion.version)
-  if ($requestedVersion -le $currentVersion) {
+  $androidPrepared = $false
+  if ($Android -and $requestedVersion -eq $currentVersion) {
+    $canonical = Read-JsonFile "release-version.json"
+    $mobilePackage = Read-JsonFile $MobileManifest
+    $mobileApp = Read-JsonFile $MobileAppConfig
+    $newVersionCode = Get-AndroidVersionCode $requestedVersion
+    $gradlePath = Join-Path $RepoRoot "apps/mobile/android/app/build.gradle"
+    $gradleText = if (Test-Path -LiteralPath $gradlePath -PathType Leaf) { Get-Content -LiteralPath $gradlePath -Raw } else { "" }
+    $mobileVersionText = Get-Content -LiteralPath (Join-Path $RepoRoot $MobileVersionSource) -Raw
+    $namePattern = 'versionName\s+["'']' + [regex]::Escape($Version) + '["'']'
+    $sourceVersionPattern = 'MOBILE_APP_VERSION\s*=\s*["'']' + [regex]::Escape($Version) + '["'']'
+    if ([string]$canonical.version -ne $Version -or [string]$mobilePackage.version -ne $Version -or
+        [string]$mobileApp.expo.version -ne $Version -or [int]$mobileApp.expo.android.versionCode -ne $newVersionCode -or
+        ($gradleText -and ($gradleText -notmatch ('versionCode\s+' + $newVersionCode + '\b') -or $gradleText -notmatch $namePattern)) -or
+        $mobileVersionText -notmatch $sourceVersionPattern) {
+      throw "Android release metadata must be prepared and committed before compilation; run scripts/prepare_android_release.py --version $Version first."
+    }
+    $androidPrepared = $true
+    $VersionFiles = @()
+  }
+  if ($requestedVersion -le $currentVersion -and -not $androidPrepared) {
     throw "Requested version $Version must be higher than companion/package.json version $($companion.version)."
   }
   $newVersionCode = $null
@@ -348,12 +366,15 @@ try {
     if ([string]$mobilePackage.version -ne [string]$mobileApp.expo.version) {
       throw "Android release version mismatch: apps/mobile/package.json and app.json must match before release."
     }
-    if ($requestedVersion -le (ConvertTo-Version ([string]$mobilePackage.version))) {
+    if (-not $androidPrepared -and $requestedVersion -le (ConvertTo-Version ([string]$mobilePackage.version))) {
       throw "With -Android, requested version $Version must also exceed the mobile version $($mobilePackage.version)."
     }
     $newVersionCode = Get-AndroidVersionCode $requestedVersion
-    if ($newVersionCode -le [int]$mobileApp.expo.android.versionCode) {
+    if (-not $androidPrepared -and $newVersionCode -le [int]$mobileApp.expo.android.versionCode) {
       throw "Computed Android versionCode $newVersionCode must be higher than the current versionCode $($mobileApp.expo.android.versionCode)."
+    }
+    if (-not $androidPrepared) {
+      throw "Android version metadata must be prepared before APK compilation. Run scripts/prepare_android_release.py --version $Version, commit the prepared files, then build and release the APK."
     }
   }
 
@@ -380,25 +401,14 @@ try {
     }
   }
 
-  foreach ($relativePath in $VersionFiles) {
-    $OriginalBytes[$relativePath] = [System.IO.File]::ReadAllBytes((Join-Path $RepoRoot $relativePath))
-  }
-  $VersionFilesChanged = $true
+  if (-not $androidPrepared) {
+    foreach ($relativePath in $VersionFiles) {
+      $OriginalBytes[$relativePath] = [System.IO.File]::ReadAllBytes((Join-Path $RepoRoot $relativePath))
+    }
+    $VersionFilesChanged = $true
 
-  Set-JsonStringField -RelativePath $CompanionManifest -FieldName "version" -Value $Version
-  Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "companion" -ExpectedName ([string]$companion.name) -NewVersion $Version
-  if ($Android) {
-    Set-JsonStringField -RelativePath $MobileManifest -FieldName "version" -Value $Version
-    Set-JsonStringField -RelativePath $MobileAppConfig -FieldName "version" -Value $Version
-    Set-JsonStringField -RelativePath $MobileAppConfig -FieldName "buildNumber" -Value $Version
-    Set-JsonNumberField -RelativePath $MobileAppConfig -FieldName "versionCode" -Value $newVersionCode
-    $mobileVersionPath = Join-Path $RepoRoot $MobileVersionSource
-    $mobileVersionText = [System.IO.File]::ReadAllText($mobileVersionPath)
-    $mobileVersionUpdated = [regex]::Replace($mobileVersionText, '(?m)^(export const MOBILE_APP_VERSION = ")[^"]+(" as const;)$', ('$1' + $Version + '$2'))
-    if ($mobileVersionUpdated -eq $mobileVersionText) { throw "Could not update the generated mobile version source: $MobileVersionSource" }
-    $utf8NoBom = New-Object -TypeName System.Text.UTF8Encoding -ArgumentList $false
-    [System.IO.File]::WriteAllText($mobileVersionPath, $mobileVersionUpdated, $utf8NoBom)
-    Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "apps/mobile" -ExpectedName ([string]$mobilePackage.name) -NewVersion $Version
+    Set-JsonStringField -RelativePath $CompanionManifest -FieldName "version" -Value $Version
+    Set-WorkspaceLockVersion -RelativePath $RootLockfile -Workspace "companion" -ExpectedName ([string]$companion.name) -NewVersion $Version
   }
 
   $scripts = $companion.scripts
@@ -411,7 +421,7 @@ try {
   Invoke-CheckedCommand -Command "npm" -Arguments @("run", "package:win", "--workspace=companion") -FailureMessage "Windows companion package build failed. Release stopped."
 
   $ReleaseArtifacts = Assert-ReleaseArtifacts -ExpectedVersion $Version
-  if ($Android) { $AndroidArtifact = Prepare-AndroidArtifact -SourcePath $AndroidApkPath }
+  if ($Android) { $AndroidArtifact = Prepare-AndroidArtifact -SourcePath $AndroidApkPath -ExpectedVersion $Version }
   $trackedChanges = @(& git diff --name-only)
   if ($LASTEXITCODE -ne 0) {
     throw "Could not inspect tracked changes after the build."
@@ -441,17 +451,21 @@ try {
     return
   }
 
-  Invoke-CheckedCommand -Command "git" -Arguments (@("add", "--") + $VersionFiles) -FailureMessage "Could not stage the approved version files."
-  $stagedPaths = @(& git diff --cached --name-only)
-  if ($LASTEXITCODE -ne 0) {
-    throw "Could not verify staged release files."
+  if (-not $androidPrepared) {
+    Invoke-CheckedCommand -Command "git" -Arguments (@("add", "--") + $VersionFiles) -FailureMessage "Could not stage the approved version files."
+    $stagedPaths = @(& git diff --cached --name-only)
+    if ($LASTEXITCODE -ne 0) {
+      throw "Could not verify staged release files."
+    }
+    $unexpectedPaths = @($stagedPaths | Where-Object { $_ -notin $VersionFiles })
+    if ($unexpectedPaths.Count -gt 0) {
+      throw "Refusing to commit unexpected files: $($unexpectedPaths -join ', ')"
+    }
+    Invoke-CheckedCommand -Command "git" -Arguments @("commit", "-m", "chore(release): v$Version") -FailureMessage "Could not commit the version bump."
+    $VersionCommitCreated = $true
+  } else {
+    Write-Host "Android version metadata was prepared before compilation; no version files were changed after the APK build."
   }
-  $unexpectedPaths = @($stagedPaths | Where-Object { $_ -notin $VersionFiles })
-  if ($unexpectedPaths.Count -gt 0) {
-    throw "Refusing to commit unexpected files: $($unexpectedPaths -join ', ')"
-  }
-  Invoke-CheckedCommand -Command "git" -Arguments @("commit", "-m", "chore(release): v$Version") -FailureMessage "Could not commit the version bump."
-  $VersionCommitCreated = $true
   Invoke-CheckedCommand -Command "git" -Arguments @("tag", "-a", $Tag, "-m", "Institutional EA $Tag") -FailureMessage "Version bump committed, but tag $Tag could not be created."
 
   Write-Host ""

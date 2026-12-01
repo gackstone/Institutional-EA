@@ -30,6 +30,7 @@ import { triggerLightHaptic } from "../services/haptics.ts";
 import type { PairingCredentials } from "../services/SecureStorage.ts";
 
 import { MOBILE_APP_VERSION } from "../version.ts";
+import { isLanPairingEnabled, LAN_PAIRING_PRODUCTION_MESSAGE } from "../utils/pairingPolicy.ts";
 const APP_VERSION = MOBILE_APP_VERSION;
 
 interface SecurityScreenProps {
@@ -178,6 +179,10 @@ export function SecurityScreen({
         });
         return;
       }
+      if (!isLanPairingEnabled(__DEV__)) {
+        setPairError(LAN_PAIRING_PRODUCTION_MESSAGE);
+        return;
+      }
       setHost(qr.host);
       setPort(String(qr.port));
       setCode(qr.code);
@@ -202,6 +207,10 @@ export function SecurityScreen({
   };
 
   const handleManualLanPair = () => {
+    if (!isLanPairingEnabled(__DEV__)) {
+      setPairError(LAN_PAIRING_PRODUCTION_MESSAGE);
+      return;
+    }
     const cleanHost = host.trim();
     const parsedPort = Number(port.trim() || "8766");
     const cleanCode = code.trim();
@@ -381,52 +390,58 @@ export function SecurityScreen({
             </TouchableOpacity>
 
             {/* Optional Advanced Local Wi-Fi Fallback */}
-            <TouchableOpacity
-              onPress={() => setShowAdvancedLan((prev) => !prev)}
-              style={{ paddingTop: 6, alignItems: "center" }}
-            >
-              <Text style={[styles.rowSub, { color: tokens.textDim }]}>
-                {showAdvancedLan ? "Hide Local Wi-Fi Fallback ▲" : "Advanced: Local Wi-Fi Fallback ▼"}
-              </Text>
-            </TouchableOpacity>
-
-            {showAdvancedLan && (
-              <View style={{ gap: 8, marginTop: 4 }}>
-                <View style={styles.inputRow}>
-                  <TextInput
-                    value={host}
-                    onChangeText={setHost}
-                    placeholder="LAN Host IP (e.g. 192.168.x.x)"
-                    placeholderTextColor={tokens.textDim}
-                    autoCapitalize="none"
-                    keyboardType="numbers-and-punctuation"
-                    style={[
-                      styles.input,
-                      { flex: 2, backgroundColor: tokens.cardSecondary, color: tokens.text, borderColor: tokens.borderSubtle },
-                    ]}
-                  />
-                  <TextInput
-                    value={port}
-                    onChangeText={setPort}
-                    placeholder="8766"
-                    placeholderTextColor={tokens.textDim}
-                    keyboardType="number-pad"
-                    style={[
-                      styles.input,
-                      { flex: 1, backgroundColor: tokens.cardSecondary, color: tokens.text, borderColor: tokens.borderSubtle },
-                    ]}
-                  />
-                </View>
+            {isLanPairingEnabled(__DEV__) ? (
+              <>
                 <TouchableOpacity
-                  onPress={handleManualLanPair}
-                  disabled={pairingBusy}
-                  style={[styles.secondaryBtn, { backgroundColor: tokens.cardSecondary, borderColor: tokens.borderSubtle }]}
+                  onPress={() => setShowAdvancedLan((prev) => !prev)}
+                  style={{ paddingTop: 6, alignItems: "center" }}
                 >
-                  <Text style={[styles.secondaryBtnText, { color: tokens.textDim }]}>
-                    Pair via Local Wi-Fi
+                  <Text style={[styles.rowSub, { color: tokens.textDim }]}>
+                    {showAdvancedLan ? "Hide Local Wi-Fi Fallback ▲" : "Advanced: Local Wi-Fi Fallback ▼"}
                   </Text>
                 </TouchableOpacity>
-              </View>
+
+                {showAdvancedLan && (
+                  <View style={{ gap: 8, marginTop: 4 }}>
+                    <View style={styles.inputRow}>
+                      <TextInput
+                        value={host}
+                        onChangeText={setHost}
+                        placeholder="LAN Host IP (e.g. 192.168.x.x)"
+                        placeholderTextColor={tokens.textDim}
+                        autoCapitalize="none"
+                        keyboardType="numbers-and-punctuation"
+                        style={[
+                          styles.input,
+                          { flex: 2, backgroundColor: tokens.cardSecondary, color: tokens.text, borderColor: tokens.borderSubtle },
+                        ]}
+                      />
+                      <TextInput
+                        value={port}
+                        onChangeText={setPort}
+                        placeholder="8766"
+                        placeholderTextColor={tokens.textDim}
+                        keyboardType="number-pad"
+                        style={[
+                          styles.input,
+                          { flex: 1, backgroundColor: tokens.cardSecondary, color: tokens.text, borderColor: tokens.borderSubtle },
+                        ]}
+                      />
+                    </View>
+                    <TouchableOpacity
+                      onPress={handleManualLanPair}
+                      disabled={pairingBusy}
+                      style={[styles.secondaryBtn, { backgroundColor: tokens.cardSecondary, borderColor: tokens.borderSubtle }]}
+                    >
+                      <Text style={[styles.secondaryBtnText, { color: tokens.textDim }]}>Pair via Local Wi-Fi</Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
+              </>
+            ) : (
+              <Text style={[styles.rowSub, { color: tokens.textDim }]}>
+                Local Wi-Fi pairing is disabled in production. Use secure Cloud pairing.
+              </Text>
             )}
           </View>
         )}
