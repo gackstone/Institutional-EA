@@ -30,7 +30,7 @@ import {
 } from "../../types";
 import { SHORT_FORM_GLOSSARY, UI_COPY } from "../../constants/uiCopy";
 import { DESIGN_TOKENS } from "../../styles/designTokens";
-import { redactLogText, redactLogValue } from "../../utils/logRedaction";
+import { createEventLogFilename, formatEventLogs } from "../../utils/eventLogExport";
 
 export const LogsScreen: React.FC<{
   logs: ControlLogEntry[];
@@ -44,48 +44,29 @@ export const LogsScreen: React.FC<{
   const [search, setSearch] = useState("");
   const visibleLogs = useMemo(() => {
     const needle = search.trim().toLowerCase();
-    return needle ? logs.filter((entry) => `${entry.timestamp} ${entry.severity} ${entry.component} ${entry.message}`.toLowerCase().includes(needle)) : logs;
-  }, [logs, search]);
-
-  const exportHeader = () =>
-    `Institutional EA Event Log Export\nApp version: ${appVersion}\nService version: ${serviceVersion || "unknown"}\nPlatform: Windows\nExported at: ${new Date().toISOString()}\n`;
-
-  const formatLogsForExport = async () => {
-    const chunks: string[] = [];
-    for (let start = 0; start < visibleLogs.length; start += 100) {
-      chunks.push(visibleLogs.slice(start, start + 100).map((rawLog) => {
-        const log = redactLogValue(rawLog);
-        const time = new Date(log.timestamp);
-        const timestamp = Number.isNaN(time.getTime()) ? log.timestamp : time.toISOString();
-        const metadata = [
-          log.instrument ? `instrument=${log.instrument}` : "",
-          log.ticket != null ? `ticket=${log.ticket}` : "",
-          log.correlation_id ? `correlation_id=${log.correlation_id}` : "",
-        ].filter(Boolean);
-        return redactLogText(`${timestamp} [${log.severity}] [${log.component}] ${log.message}${
-          metadata.length ? ` | ${metadata.join(" ")}` : ""
-        }`);
-      }).join("\n"));
-      if (start + 100 < visibleLogs.length) await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
-    }
-    return exportHeader() + chunks.join("\n");
-  };
+    const moduleNeedle = component.trim().toLowerCase();
+    return logs.filter((entry) =>
+      (!severity || entry.severity === severity) &&
+      (!moduleNeedle || entry.component.toLowerCase().includes(moduleNeedle)) &&
+      (!needle || `${entry.timestamp} ${entry.severity} ${entry.component} ${entry.message}`.toLowerCase().includes(needle))
+    );
+  }, [logs, search, severity, component]);
+  const windowsElectron = window.electronAPI?.platform === "win32";
 
   const handleCopyLogs = async () => {
     if (visibleLogs.length === 0) return;
-    const text = await formatLogsForExport();
+    const text = formatEventLogs(visibleLogs);
     try {
       if (navigator.clipboard?.writeText) {
         try {
           await navigator.clipboard.writeText(text);
         } catch {
-          // Fall through to the desktop-compatible selection copy path.
           copyWithSelection(text);
         }
       } else {
         copyWithSelection(text);
       }
-      onActionMessage(`Copied ${visibleLogs.length} visible log entries.`);
+      onActionMessage(`Copied ${visibleLogs.length} logs.`);
     } catch {
       onActionMessage("Could not copy logs. Select the log text and press Ctrl+C.", true);
     }
@@ -105,25 +86,28 @@ export const LogsScreen: React.FC<{
 
   const handleDownloadLogs = async () => {
     if (visibleLogs.length === 0) return;
-    const text = await formatLogsForExport();
-    const stamp = new Date().toISOString();
-    const filename = `institutional-ea-logs-${stamp.slice(0, 10).replace(/-/g, "")}-${stamp.slice(11, 19).replace(/:/g, "")}.log`;
-    const nativeSave = await window.electronAPI?.saveLogExport?.(filename, text);
-    if (nativeSave) {
-      if (nativeSave.saved) onActionMessage(`Saved ${visibleLogs.length} visible log entries.`);
-      else if (!nativeSave.canceled) onActionMessage(nativeSave.error || "Could not save logs.", true);
-      return;
+    const text = formatEventLogs(visibleLogs);
+    const filename = createEventLogFilename();
+    try {
+      const nativeSave = await window.electronAPI?.saveLogExport?.(filename, text);
+      if (nativeSave) {
+        if (nativeSave.saved) onActionMessage(`Downloaded ${visibleLogs.length} logs.`);
+        else if (!nativeSave.canceled) onActionMessage(nativeSave.error || "Could not download logs.", true);
+        return;
+      }
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      onActionMessage(`Downloaded ${visibleLogs.length} logs.`);
+    } catch {
+      onActionMessage("Could not download logs. Please try again.", true);
     }
-    const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    anchor.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    onActionMessage(`Downloaded ${visibleLogs.length} visible log entries.`);
   };
 
   const handleClear = async () => {
@@ -175,24 +159,26 @@ export const LogsScreen: React.FC<{
           >
             Filter
           </button>
-          <button
+          {windowsElectron && <button
             onClick={handleCopyLogs}
             disabled={visibleLogs.length === 0}
             className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
             title="Copy the currently visible logs"
+            aria-label="Copy visible event logs"
           >
             <Copy className="w-3.5 h-3.5" />
-            <span>Copy visible</span>
-          </button>
-          <button
+            <span>Copy</span>
+          </button>}
+          {windowsElectron && <button
             onClick={handleDownloadLogs}
             disabled={visibleLogs.length === 0}
             className="iea-pill-control px-3.5 py-1.5 text-iea-textPrimary font-semibold inline-flex items-center gap-1.5 disabled:opacity-40"
             title="Download the currently visible logs as a text file"
+            aria-label="Download visible event logs"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Download</span>
-          </button>
+          </button>}
           <button
             onClick={handleClear}
             className="px-4 py-1.5 bg-iea-danger hover:opacity-90 text-white font-semibold rounded-full inline-flex items-center space-x-1"

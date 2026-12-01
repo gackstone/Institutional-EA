@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("electronAPI", {
+  platform: process.platform,
   getBotState: () => ipcRenderer.invoke("get-bot-state"),
   startBot: () => ipcRenderer.invoke("start-bot"),
   stopBot: () => ipcRenderer.invoke("stop-bot"),
