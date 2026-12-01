@@ -1,5 +1,5 @@
 """
-Unit tests for Portfolio Risk and Circuit Breaker Engine.
+Unit tests for portfolio risk tracking and entry permissions.
 """
 
 import unittest
@@ -34,7 +34,7 @@ class TestPortfolioRiskEngine(unittest.TestCase):
             timestamp=datetime.now(timezone.utc)
         )
 
-    def test_daily_loss_limit_circuit_breaker(self):
+    def test_daily_loss_limit_disabled_does_not_block_entry(self):
         self.risk_engine.initialize_day(10000.0)
         # Realize $210 loss (> 2% of $10,000)
         self.risk_engine.record_closed_trade(-210.0)

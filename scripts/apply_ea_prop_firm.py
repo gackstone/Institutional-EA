@@ -97,7 +97,6 @@ input double               InpMaxRiskPercentPerTrade= 2.0;                 // Ha
 input double               InpMaxLot                = 0.5;                 // Hard Cap: Maximum Lot Size
 input int                  InpMaxPositions          = 999;                 // Position limit disabled: opportunity-driven
 input int                  InpMaxTradesPerDay       = 10;                  // Hard Cap: Max Trades Per Day
-input int                  InpMaxConsecutiveLosses  = 3;                   // Consecutive Losses Pause Trigger
 
 //--- Input Parameters: Prop Firm Rule Toggles
 input group "=== Prop Firm Rule Toggles ==="
@@ -116,18 +115,12 @@ input bool                 InpForbidTickScalping    = true;                // Bl
 assert old_gate_inputs in content, "old_gate_inputs not found"
 content = content.replace(old_gate_inputs, new_gate_inputs, 1)
 
-# Remove duplicate InpMaxConsecutiveLosses further down if present
-old_loss_streak = "input int                 InpMaxConsecutiveLosses  = 3;           // Consecutive Losses Pause Trigger\n"
-if old_loss_streak in content:
-    content = content.replace(old_loss_streak, "", 1)
-
 # 3. Add Global State Variables for Prop Firm & Challenge Tracking
 old_globals = """// Daily Risk Metrics
 datetime       g_current_day = 0;
 double         g_day_start_equity = 0.0;
 double         g_daily_loss = 0.0;
 int            g_trades_today = 0;
-int            g_consecutive_losses = 0;
 bool           g_risk_halted = false;
 string         g_risk_halt_reason = "";"""
 
@@ -146,7 +139,6 @@ datetime       g_current_day = 0;
 double         g_day_start_equity = 0.0;
 double         g_daily_loss = 0.0;
 int            g_trades_today = 0;
-int            g_consecutive_losses = 0;
 bool           g_risk_halted = false;
 string         g_risk_halt_reason = "";"""
 
@@ -189,7 +181,6 @@ old_oninit_risk = """   // 3. Execution Gate Check
    g_day_start_equity = AccountInfoDouble(ACCOUNT_EQUITY);
    g_daily_loss = 0.0;
    g_trades_today = 0;
-   g_consecutive_losses = 0;
    g_risk_halted = false;
    g_last_heartbeat_time = TimeCurrent();"""
 
@@ -283,7 +274,6 @@ new_oninit_risk = """   // 3. Account Mode & Profile Identification
    g_day_start_balance = AccountInfoDouble(ACCOUNT_BALANCE);
    g_daily_loss = 0.0;
    g_trades_today = 0;
-   g_consecutive_losses = 0;
    g_risk_halted = false;
    g_buffer_halted = false;
    g_hard_locked_today = false;

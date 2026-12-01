@@ -395,8 +395,6 @@ class TestExecutionUpgradeComprehensive(unittest.TestCase):
         pr.daily_realized_loss = 0.0
         pr.daily_starting_equity = 4604.96
         pr.config.risk_percentage = 1.0
-        pr.circuit_breaker_tripped = False
-        pr.circuit_breaker_reason = ""
         state = dash.build_snapshot(
             account=acc,
             active_positions=[],
@@ -438,8 +436,8 @@ class TestExecutionUpgradeComprehensive(unittest.TestCase):
         for ok_sym in [s for s in expected_syms if s != "NAS100"]:
             self.assertEqual(orch.health_monitor.symbol_states[ok_sym].scan_count, 1)
 
-    # Test A: Historical Drawdown & Stale Circuit Breaker Do Not Block Valid Entries
-    def test_drawdown_circuit_breaker_removed_manual_kill_switch_retained(self):
+    # Test A: Historical Drawdown and stale halt state do not block valid entries
+    def test_historical_drawdown_does_not_block_manual_kill_switch_retained(self):
         from src.risk.portfolio_risk import PortfolioRiskEngine
 
         pr = PortfolioRiskEngine(self.cfg)
@@ -447,9 +445,10 @@ class TestExecutionUpgradeComprehensive(unittest.TestCase):
             "initial_balance": 6835.0,
             "peak_equity": 6835.0,
             "daily_starting_equity": 6835.0,
-            "circuit_breaker_active": True,
             "hard_locked": True,
         })
+        for ticket in range(3):
+            pr.record_closed_trade(profit=-1.0, ticket=ticket + 1)
         acc = AccountInfo(balance=6835.0, equity=4440.64, free_margin=4000.0)
         cand = SignalCandidate(
             id="TEST_DD_OK",
@@ -468,7 +467,6 @@ class TestExecutionUpgradeComprehensive(unittest.TestCase):
         allowed, reason = pr.evaluate_new_order_permission(cand, acc, [], proposed_monetary_risk=44.0, proposed_volume=0.10)
         self.assertTrue(allowed, f"Unexpected block: {reason}")
         self.assertGreater(acc.drawdown_pct, 35.0)
-        self.assertFalse(hasattr(pr, "circuit_breaker_active"))
 
         # Manual kill switch must still block
         pr.kill_switch_active = True

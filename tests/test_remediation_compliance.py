@@ -169,7 +169,7 @@ class TestPortfolioSafetyEnforcement:
         cand2 = _make_candidate("XAUUSD", cid="BUF_1")
         chk2 = om.run_pre_trade_checklist(cand2, acc, _make_symbol_info("XAUUSD"), [])
         assert chk2.passed is False
-        assert any("Kill switch" in r or "Portfolio Safety" in r for r in chk2.rejection_reasons)
+        assert any("Kill switch" in r for r in chk2.rejection_reasons)
         assert mock_bridge.execute_trade.call_count == 1
 
     def test_real_account_safety_lock_blocks_when_demo_mode(self):

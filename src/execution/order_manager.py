@@ -145,6 +145,22 @@ class OrderManager:
         """
         rejections: List[str] = []
 
+        # Preserve the explicitly manual emergency stop independently of the removed portfolio breaker.
+        if self.portfolio_risk.is_kill_switch_active():
+            rejections.append(
+                f"Kill switch is ACTIVE: {self.portfolio_risk.kill_switch_reason or 'STOP.flag present'}"
+            )
+        acct_mode = str(getattr(account, "trade_mode", "DEMO") or "DEMO").upper()
+        risk_app_config = getattr(self.portfolio_risk, "app_config", None)
+        if acct_mode in ("REAL", "LIVE", "2") and risk_app_config is not None:
+            if (
+                getattr(risk_app_config, "execution_mode", ExecutionMode.DEMO) == ExecutionMode.DEMO
+                or not bool(getattr(risk_app_config, "live_trading_enabled", False))
+            ):
+                rejections.append(
+                    "Safety Lock: Refusing to trade REAL account while execution_mode=DEMO or LIVE_TRADING_ENABLED=false."
+                )
+
         # 0. Unconditional Allowed-Instrument Universe & Schedule Pre-Checks (XAUUSD, BTCUSD ONLY)
         from src.core.symbol_universe import get_symbol_universe
         universe = get_symbol_universe()
@@ -383,25 +399,6 @@ class OrderManager:
                 f"symbol={candidate.symbol} reason={cap_res.rejection_reason}"
             )
             rejections.append(f"Pre-check failed ({cap_res.rejection_code}): {cap_res.rejection_reason}")
-
-        # Preserve independent portfolio constraints while loss-streak checks are absent.
-        try:
-            allowed, risk_reason = self.portfolio_risk.evaluate_new_order_permission(
-                candidate=candidate,
-                account=account,
-                active_positions=active_positions,
-                proposed_monetary_risk=size_result.monetary_risk,
-                proposed_volume=size_result.volume,
-            )
-            if not allowed:
-                logger.warning(
-                    f"[PORTFOLIO_CONSTRAINT_REJECTED] setup={candidate.id} "
-                    f"symbol={candidate.symbol} reason={risk_reason}"
-                )
-                rejections.append(f"Pre-check failed (Portfolio Constraint): {risk_reason}")
-        except Exception as e:
-            logger.error(f"Portfolio constraint evaluation failed closed: {e}")
-            rejections.append(f"Pre-check failed (Portfolio Constraint Error): {e}")
 
         # 7. Duplicate order / signal prevention
         if candidate.id in self._executed_signal_ids:
@@ -694,25 +691,6 @@ class OrderManager:
             if not check.passed:
                 candidate.status = "REJECTED"
                 candidate.rejection_reasons.extend(check.rejection_reasons)
-                return None
-
-            # A caller may supply a prevalidated checklist result. Refresh the
-            # equity-based daily guard at the final execution boundary so a
-            # loss reached after validation cannot authorize a stale order.
-            self.portfolio_risk.update_equity(account)
-            daily_limit_enabled = (
-                getattr(self.portfolio_risk.config, "max_daily_loss_enabled", False) is True
-                and float(
-                    getattr(self.portfolio_risk.config, "max_daily_loss_percent", 0.0) or 0.0
-                ) > 0
-            )
-            if daily_limit_enabled and self.portfolio_risk.daily_loss_tripped:
-                candidate.status = "REJECTED"
-                candidate.rejection_reasons.append(
-                    f"Daily loss limit reached ({self.portfolio_risk.daily_loss_pct:.2f}% / "
-                    f"{self.portfolio_risk.config.max_daily_loss_percent:.2f}%); "
-                    "new entries are blocked until the next UTC day."
-                )
                 return None
 
             # Re-verify capacity against any concurrent in-flight reservations
