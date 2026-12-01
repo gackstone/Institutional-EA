@@ -4,7 +4,7 @@ Covers all 18 mandatory acceptance criteria:
 - Unconditional 3-symbol lockdown (cannot be disabled by config)
 - Final MT5 submission boundary protection (OrderManager, BridgeClient, LiveMT5Broker)
 - Explicit broker suffix mappings & fail-closed unknown symbols
-- Portfolio safety enforcement (circuit breaker, buffer halt, kill switch, real-account lock)
+- Independent portfolio constraints (buffer halt, kill switch, real-account lock)
 - Unrestricted position count (0-min, >7-max: 8th, 9th, 10th entries)
 - Strategy-level spread veto removal & independent layered setups
 - Companion ConfigurationService & EngineController synchronization
@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 import tempfile
+import uuid
 
 import pytest
 
@@ -137,7 +138,7 @@ class TestUnconditionalThreeSymbolLockdown:
 
 
 class TestPortfolioSafetyEnforcement:
-    def test_circuit_breaker_and_buffer_halt_block_submission(self):
+    def test_loss_streak_does_not_block_submission_but_kill_switch_does(self):
         cfg = AppConfig.load_from_dir("config")
         pr = PortfolioRiskEngine(cfg)
         mock_bridge = MagicMock()
@@ -146,26 +147,30 @@ class TestPortfolioSafetyEnforcement:
         om = OrderManager(cfg, mock_bridge, PositionSizingEngine(1.0), pr)
         acc = _make_demo_account()
 
-        # 1. Circuit breaker active -> blocked
-        pr.circuit_breaker_active = True
-        pr.circuit_breaker_reason = "Drawdown limit breached"
-        cand1 = _make_candidate("XAUUSD", cid="CB_1")
-        chk1 = om.run_pre_trade_checklist(cand1, acc, _make_symbol_info("XAUUSD"), [])
-        assert chk1.passed is False
-        assert any("Portfolio Safety" in r for r in chk1.rejection_reasons)
-        assert cand1.metadata["portfolio_risk_eval"]["allowed"] is False
-        assert cand1.metadata["portfolio_risk_eval"]["setup_id"] == "CB_1"
-        assert om.execute_signal(cand1, acc, _make_symbol_info("XAUUSD"), []) is None
-        mock_bridge.execute_trade.assert_not_called()
+        for _ in range(3):
+            pr.record_closed_trade(-10.0)
+        cand1 = _make_candidate("XAUUSD", cid=f"LOSS_STREAK_{uuid.uuid4().hex}")
+        mock_bridge.execute_trade.return_value = {
+            "status": "SUCCESS", "ticket": 54321, "price": cand1.entry_price, "retcode": 10009
+        }
+        mock_bridge.get_positions.return_value = [
+            Position(
+                ticket=54321, symbol="XAUUSD", order_type=OrderType.BUY, volume=0.02,
+                open_price=cand1.entry_price, current_price=cand1.entry_price,
+                stop_loss=cand1.stop_loss, take_profit=cand1.take_profit, profit=0.0,
+                magic=cfg.magic_number,
+            )
+        ]
+        om.execute_signal(cand1, acc, _make_symbol_info("XAUUSD"), [])
+        mock_bridge.execute_trade.assert_called_once()
 
-        # 2. Emergency kill switch -> blocked
-        pr.circuit_breaker_active = False
+        # Emergency kill switch remains an independent gate.
         pr.trigger_kill_switch("Emergency stop test")
         cand2 = _make_candidate("XAUUSD", cid="BUF_1")
         chk2 = om.run_pre_trade_checklist(cand2, acc, _make_symbol_info("XAUUSD"), [])
         assert chk2.passed is False
         assert any("Kill switch" in r or "Portfolio Safety" in r for r in chk2.rejection_reasons)
-        mock_bridge.execute_trade.assert_not_called()
+        assert mock_bridge.execute_trade.call_count == 1
 
     def test_real_account_safety_lock_blocks_when_demo_mode(self):
         cfg = AppConfig.load_from_dir("config")

@@ -15,7 +15,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.0,
-      "consecutive_loss_limit": 1,
       "max_margin_percent_of_free": 0.0,
       "trading_allowed": false
     },
@@ -31,7 +30,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.0,
-      "consecutive_loss_limit": 2,
       "max_margin_percent_of_free": 50.0,
       "trading_allowed": true
     },
@@ -47,7 +45,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.0,
-      "consecutive_loss_limit": 2,
       "max_margin_percent_of_free": 50.0,
       "trading_allowed": true
     },
@@ -63,7 +60,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.0,
-      "consecutive_loss_limit": 3,
       "max_margin_percent_of_free": 60.0,
       "trading_allowed": true
     },
@@ -79,7 +75,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.0,
-      "consecutive_loss_limit": 3,
       "max_margin_percent_of_free": 70.0,
       "trading_allowed": true
     },
@@ -95,7 +90,6 @@
       "daily_loss_limit_pct": 0.0,
       "min_reward_to_risk": 2.0,
       "min_expected_net_to_cost_ratio": 2.5,
-      "consecutive_loss_limit": 3,
       "max_margin_percent_of_free": 80.0,
       "trading_allowed": true
     }

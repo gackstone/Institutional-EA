@@ -606,7 +606,6 @@ class TestContinuousScalpingUpgrade(unittest.TestCase):
         allowed, reason = pr.evaluate_new_order_permission(cand, acc, [], 10.0)
         # The configured flag is False, so this test protects the explicit opt-out behavior.
         self.assertTrue(allowed)
-        self.assertFalse(pr.circuit_breaker_active)
         self.assertIsNone(reason)
 
     # -------------------------------------------------------------------------

@@ -1,8 +1,7 @@
 """
-Portfolio Risk and Circuit Breaker Engine.
+Portfolio Risk Engine.
 Enforces aggregate portfolio safety constraints, tracking daily/weekly losses,
-consecutive losses, correlated currency exposure, and maximum simultaneous positions.
-Triggers institutional circuit breakers upon limit breach.
+    correlated currency exposure, and maximum simultaneous positions.
 """
 
 from __future__ import annotations
@@ -40,8 +39,6 @@ class PortfolioRiskEngine:
             self.app_config = None
             self.profile = profile_config or get_default_account_profiles()["DEMO"]
 
-        self.circuit_breaker_active = False
-        self.circuit_breaker_reason: Optional[str] = None
         self.buffer_halted = False
         self.hard_locked = False
         self.kill_switch_active = False
@@ -62,12 +59,9 @@ class PortfolioRiskEngine:
         self.daily_realized_loss: float = 0.0
         self.weekly_starting_equity: float = 0.0
         self.weekly_realized_loss: float = 0.0
-        self.consecutive_losses: int = 0
         self.session_trades_count: int = 0
         self.last_deal_profit: float = 0.0
         self.last_deal_volume: float = 0.0
-        self.symbol_consecutive_losses: Dict[str, int] = {}
-        self.symbol_cooldown_until: Dict[str, datetime] = {}
         self.trading_days_count: int = 0
         self.last_known_balance: float = 0.0
 
@@ -210,9 +204,7 @@ class PortfolioRiskEngine:
 
             if dd_pct >= dd_limit * 0.95:
                 self.hard_locked = True
-                self._trigger_circuit_breaker(
-                    f"Hard drawdown limit breached! Total DD: {dd_pct:.2f}% (limit {dd_limit}%)"
-                )
+                self.buffer_halted = True
             elif dd_pct >= dd_limit * buffer_ratio:
                 self.buffer_halted = True
             else:
@@ -240,14 +232,9 @@ class PortfolioRiskEngine:
         self.last_known_balance = current_balance
         self.daily_realized_loss = 0.0
         self.weekly_realized_loss = 0.0
-        self.consecutive_losses = 0
-        self.symbol_consecutive_losses.clear()
-        self.symbol_cooldown_until.clear()
         self.session_trades_count = 0
         self.trading_days_count = 0
         self.last_deal_profit = 0.0
-        self.circuit_breaker_active = False
-        self.circuit_breaker_reason = None
         self.buffer_halted = False
         self.hard_locked = False
 
@@ -266,7 +253,6 @@ class PortfolioRiskEngine:
                 self.current_day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc
             ).isoformat(),
             "daily_realized_loss": self.daily_realized_loss,
-            "consecutive_losses": self.consecutive_losses,
             "session_trades_count": self.session_trades_count,
             "trading_days_count": self.trading_days_count,
             "current_day": self.current_day.isoformat(),
@@ -315,16 +301,12 @@ class PortfolioRiskEngine:
             self.daily_realized_loss = 0.0
             self.session_trades_count = 0
 
-        if "consecutive_losses" in data:
-            self.consecutive_losses = int(data["consecutive_losses"])
         if "trading_days_count" in data:
             self.trading_days_count = int(data["trading_days_count"])
         if "last_known_balance" in data and float(data["last_known_balance"]) > 0:
             self.last_known_balance = float(data["last_known_balance"])
 
-        # Never restore automatic drawdown/circuit-breaker locks from persisted state
-        self.circuit_breaker_active = False
-        self.circuit_breaker_reason = None
+        # Never restore automatic drawdown locks from persisted state
         self.buffer_halted = False
         self.hard_locked = False
 
@@ -338,7 +320,7 @@ class PortfolioRiskEngine:
         is_partial: bool = False,
     ) -> bool:
         """
-        Updates realized losses, win/loss streaks and per-symbol cooldowns for confirmed closed trades.
+        Updates realized losses for confirmed closed trades.
         Deduplicates close events by deal_id or ticket and avoids double-counting partial closes as full streak losses.
         """
         dedup_keys: List[str] = []
@@ -355,41 +337,11 @@ class PortfolioRiskEngine:
 
         self.last_deal_profit = profit
         self.last_deal_volume = volume
-        sym_key = str(symbol).upper() if symbol else None
         if profit < 0:
             self.daily_realized_loss += abs(profit)
             self.weekly_realized_loss += abs(profit)
-            if not is_partial:
-                self.consecutive_losses += 1
-                if sym_key:
-                    self.symbol_consecutive_losses[sym_key] = self.symbol_consecutive_losses.get(sym_key, 0) + 1
-                    trigger = int(getattr(self.config, "consecutive_loss_trigger", 2))
-                    if self.symbol_consecutive_losses[sym_key] >= trigger:
-                        cooldown_min = int(getattr(self.config, "consecutive_loss_cooldown_minutes", 15))
-                        self.symbol_cooldown_until[sym_key] = (
-                            datetime.now(timezone.utc) + timedelta(minutes=cooldown_min)
-                        )
 
-                max_consec = int(getattr(self.config, "max_consecutive_losses", 3))
-                if self.consecutive_losses >= max_consec:
-                    self._trigger_circuit_breaker(
-                        f"Max consecutive losses reached: {self.consecutive_losses} in a row."
-                    )
-
-            # Note: Daily-loss limits and circuit breakers have been completely removed
-            # per architecture directive. Daily metrics remain for audit tracking only.
-            if self.weekly_starting_equity > 0 and getattr(self.app_config, "legacy_filters_enabled", False):
-                weekly_pct = (self.weekly_realized_loss / self.weekly_starting_equity) * 100.0
-                max_weekly = float(getattr(self.config, "max_weekly_loss_percent", 10.0))
-                if weekly_pct >= max_weekly:
-                    self._trigger_circuit_breaker(
-                        f"Weekly loss limit breached: {weekly_pct:.2f}% >= {max_weekly:.2f}%"
-                    )
-        elif profit > 0 and not is_partial:
-            self.consecutive_losses = 0
-            if sym_key:
-                self.symbol_consecutive_losses.pop(sym_key, None)
-                self.symbol_cooldown_until.pop(sym_key, None)
+            # Daily metrics remain available for reporting; entry checks apply separately.
         return True
 
     def record_trade_result(
@@ -410,14 +362,6 @@ class PortfolioRiskEngine:
             deal_id=deal_id,
             is_partial=is_partial,
         )
-
-    @property
-    def effective_risk_multiplier(self) -> float:
-        """Temporary risk reduction while a consecutive-loss streak is active."""
-        trigger = int(getattr(self.config, "consecutive_loss_trigger", 2))
-        if self.consecutive_losses >= trigger:
-            return float(getattr(self.config, "consecutive_loss_risk_reduction", 0.5))
-        return 1.0
 
     @staticmethod
     def _correlation_group(symbol: str) -> Optional[str]:
@@ -495,38 +439,6 @@ class PortfolioRiskEngine:
                 return 0.0
         return float(getattr(pos, "initial_risk_amount", 0.0) or 0.0)
 
-    def _auto_recover_consecutive_loss_breaker(self) -> None:
-        """Consecutive-loss breakers pause trading temporarily instead of locking forever."""
-        if not self.circuit_breaker_active:
-            return
-        reason = self.circuit_breaker_reason or ""
-        if not reason.startswith("Max consecutive losses"):
-            return
-        cooldown_min = int(getattr(self.config, "consecutive_loss_cooldown_minutes", 15))
-        streak_time = getattr(self, "circuit_breaker_trip_time", None)
-        if streak_time is None:
-            for ev in reversed(self.risk_events):
-                if ev.event_type == "CIRCUIT_BREAKER_TRIGGERED" and ev.message.startswith("Max consecutive losses"):
-                    streak_time = ev.timestamp
-                    break
-        now_utc = datetime.now(timezone.utc)
-        if streak_time is None:
-            streak_time = now_utc - timedelta(minutes=cooldown_min + 1)
-        elif streak_time.tzinfo is None:
-            streak_time = streak_time.replace(tzinfo=timezone.utc)
-
-        if now_utc >= streak_time + timedelta(minutes=cooldown_min):
-            self.circuit_breaker_active = False
-            self.circuit_breaker_reason = None
-            self.consecutive_losses = 0
-            self.risk_events.append(
-                RiskBreachEvent(
-                    event_type="AUTO_RECOVERY",
-                    message=f"Consecutive-loss pause elapsed after {cooldown_min} minutes; trading resumed with 50% risk scaling.",
-                    severity="INFO",
-                )
-            )
-
     def evaluate_new_order_permission(
         self,
         candidate: SignalCandidate,
@@ -542,7 +454,6 @@ class PortfolioRiskEngine:
         """
         self.initialize_day(account.equity, account.balance)
         self.update_equity(account)
-        self._auto_recover_consecutive_loss_breaker()
 
         # 0a. Manual Kill Switch & Emergency Pause Checks
         if self.is_kill_switch_active():
@@ -577,23 +488,7 @@ class PortfolioRiskEngine:
             if not (account_enabled and config_enabled):
                 return False, f"Trading is disabled for {self.profile.profile_name.value if hasattr(self.profile.profile_name, 'value') else self.profile.profile_name} profile. Enable via input or /enable."
 
-        # 0c. Check Symbol-Specific Consecutive Loss Cooldown
-        if self.app_config is None or getattr(self.app_config, "legacy_filters_enabled", False):
-            sym_key = str(candidate.symbol).upper()
-            cooldown_until = self.symbol_cooldown_until.get(sym_key)
-            now_utc = datetime.now(timezone.utc)
-            if cooldown_until:
-                if now_utc < cooldown_until:
-                    rem_sec = int((cooldown_until - now_utc).total_seconds())
-                    consec = self.symbol_consecutive_losses.get(sym_key, 2)
-                    return False, f"Symbol {candidate.symbol} in consecutive-loss cooldown ({consec} losses) for {rem_sec}s."
-                else:
-                    self.symbol_cooldown_until.pop(sym_key, None)
-                    self.symbol_consecutive_losses.pop(sym_key, None)
-
-        # 1. Circuit Breaker & Safety Buffer Checks
-        if self.circuit_breaker_active:
-            return False, f"Portfolio Circuit Breaker is ACTIVE: {self.circuit_breaker_reason}"
+        # 1. Safety Buffer Check
         if self.buffer_halted:
             return False, "Safety buffer reached: Pausing trading to prevent hard drawdown breach."
 
@@ -667,9 +562,6 @@ class PortfolioRiskEngine:
         if getattr(self.app_config, "legacy_filters_enabled", False) and self.weekly_starting_equity > 0:
             weekly_loss_pct = (self.weekly_realized_loss / self.weekly_starting_equity) * 100.0
             if weekly_loss_pct >= self.config.max_weekly_loss_percent:
-                self._trigger_circuit_breaker(
-                    f"Weekly loss limit breached: {weekly_loss_pct:.2f}% >= {self.config.max_weekly_loss_percent:.2f}%"
-                )
                 return False, f"Weekly loss limit breached ({weekly_loss_pct:.2f}%)."
 
         # 6. Per-symbol exposure protection (hedging enforcement only when prohibited by rules)
@@ -687,22 +579,3 @@ class PortfolioRiskEngine:
 
     def register_trade_executed(self) -> None:
         self.session_trades_count += 1
-
-    def _trigger_circuit_breaker(self, reason: str) -> None:
-        self.circuit_breaker_active = True
-        self.circuit_breaker_reason = reason
-        self.risk_events.append(
-            RiskBreachEvent(event_type="CIRCUIT_BREAKER_TRIGGERED", message=reason)
-        )
-
-    def manual_reset_circuit_breaker(self, admin_token: str) -> bool:
-        """Requires explicit admin authorization to resume after safety halt."""
-        if admin_token == "AUTHORIZE_SYSTEM_RESET":
-            self.circuit_breaker_active = False
-            self.circuit_breaker_reason = None
-            self.consecutive_losses = 0
-            self.risk_events.append(
-                RiskBreachEvent(event_type="MANUAL_RESET", message="Circuit breaker cleared by admin.", severity="INFO")
-            )
-            return True
-        return False

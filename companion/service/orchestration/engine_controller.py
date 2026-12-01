@@ -928,8 +928,6 @@ class EngineController:
                 "last_execution_error": self.last_execution_error,
                 "risk_state": risk_state,
                 "portfolio_capacity": portfolio_capacity,
-                "circuit_breaker_active": self.risk_engine.circuit_breaker_active,
-                "circuit_breaker_reason": self.risk_engine.circuit_breaker_reason,
                 "approved_universe": approved_universe,
                 "resolved_universe": resolved_universe,
                 "schedule_mode": sched_status.get("mode", "WEEKDAY_GOLD_MODE"),

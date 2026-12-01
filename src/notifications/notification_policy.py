@@ -3,7 +3,7 @@ Centralized Notification Policy and Smart Deduplication Manager.
 Enforces the Institutional EA Success-First Alert System:
 - Suppresses repetitive rejected-trade alerts (ORDER REJECTED, SETUP SKIPPED, PRE-CHECK FAILED)
 - Emits confirmed execution, closure, and validated signal alerts
-- Guarantees immediate delivery of critical risk, connectivity, and circuit-breaker alerts
+- Guarantees immediate delivery of critical risk and connectivity alerts
 - Manages persistent state transitions and one-time recovery notifications
 """
 
@@ -139,7 +139,7 @@ class NotificationPolicy:
     # -------------------------------------------------------------------------
     def transition_state(self, key: str, active: bool, summary: str = "") -> Tuple[bool, bool]:
         """
-        Transitions a state condition (e.g. BRIDGE_OFFLINE, CIRCUIT_BREAKER_ACTIVE).
+        Transitions a state condition (e.g. BRIDGE_OFFLINE).
         Returns: (state_changed: bool, is_now_active: bool)
         """
         with self._lock:

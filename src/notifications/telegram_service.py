@@ -649,7 +649,7 @@ class TelegramNotifier:
     def notify_risk_limit_hit(self, limit_type: str, details: str) -> None:
         """Dispatches Risk Limit Breaches (Daily Loss, Drawdown, Max Positions)."""
         body = (
-            f"🚨 <b>RISK CIRCUIT BREAKER TRIGGERED</b>\n\n"
+            f"🚨 <b>RISK LIMIT REACHED</b>\n\n"
             f"⚠️ <b>Limit Breached:</b> <code>{escape_html(limit_type)}</code>\n"
             f"📋 <b>Details:</b> {escape_html(details)}\n\n"
             f"<i>New trade entries have been halted for protection.</i>"

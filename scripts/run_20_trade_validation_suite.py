@@ -1228,7 +1228,6 @@ def run_validation_program() -> Dict[str, Any]:
         not chk_v7.passed
         and v7_daily_loss_rejection
         and orch_v7.portfolio_risk.daily_loss_tripped
-        and not orch_v7.portfolio_risk.circuit_breaker_active
     )
     records.append(
         TradeLifecycleRecord(
@@ -1260,7 +1259,7 @@ def run_validation_program() -> Dict[str, Any]:
                 else "Daily loss entry lock was not reported."
             ),
             pass_status="PASS" if v7_passed else "FAIL",
-            verification_notes="Confirmed the configured daily equity loss blocks new entries without flattening or using the unrelated circuit breaker.",
+            verification_notes="Confirmed the configured daily equity loss blocks new entries without flattening.",
         )
     )
 

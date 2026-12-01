@@ -12,8 +12,7 @@ These guardrails strictly TIGHTEN risk and NEVER relax any baseline limit:
    - Sum of open position SL risks + proposed trade risk <= max_combined_open_risk_pct_equity.
    - Prohibits averaging down / grid entries in drawdown, prohibits lot increases after losses (martingale),
      and blocks same-direction stacking unless explicitly enabled with independent signal ID.
-5. Consecutive-Loss Circuit Breaker & Equity-Velocity Kill Switch:
-   - Pauses Fast Mode after N consecutive losses.
+5. Equity-Velocity Kill Switch.
    - If floating loss drops > X% of equity within Y seconds, triggers CRITICAL alert, flattens all, and pauses.
 """
 
@@ -62,11 +61,10 @@ class FastRiskGuardEngine:
 
         self.paused: bool = False
         self.pause_reason: Optional[str] = None
-        self.consecutive_losses: int = 0
         self.last_trade_was_loss: bool = False
         self.last_loss_volume: float = 0.0
 
-        # M7 Fix: Load persisted consecutive loss state if state_file provided
+        # Load persisted anti-martingale and velocity protection state if configured.
         if self.state_file:
             self._load_state()
 
@@ -91,12 +89,11 @@ class FastRiskGuardEngine:
         return {}
 
     def _load_state(self) -> None:
-        """M7 Fix: Restores consecutive loss tracking across bot restarts."""
+        """Restores anti-martingale and velocity protection state across restarts."""
         if self.state_file and os.path.exists(self.state_file):
             try:
                 with open(self.state_file, "r", encoding="utf-8") as f:
                     st = json.load(f)
-                self.consecutive_losses = int(st.get("consecutive_losses", 0))
                 self.last_trade_was_loss = bool(st.get("last_trade_was_loss", False))
                 self.last_loss_volume = float(st.get("last_loss_volume", 0.0))
                 self.paused = bool(st.get("paused", False))
@@ -105,13 +102,12 @@ class FastRiskGuardEngine:
                 pass
 
     def _save_state(self) -> None:
-        """M7 Fix: Persists consecutive loss state to disk safely."""
+        """Persists anti-martingale and velocity protection state safely."""
         if not self.state_file:
             return
         try:
             os.makedirs(os.path.dirname(self.state_file) or ".", exist_ok=True)
             data = {
-                "consecutive_losses": self.consecutive_losses,
                 "last_trade_was_loss": self.last_trade_was_loss,
                 "last_loss_volume": self.last_loss_volume,
                 "paused": self.paused,
@@ -359,14 +355,10 @@ class FastRiskGuardEngine:
     ) -> Tuple[bool, Optional[str]]:
         """
         Enforces all speed risk guardrails on a proposed trade:
-        - Fast mode circuit breaker / pause status
         - Max concurrent positions (global and per-symbol)
         - No stacking same-direction positions, no averaging down / grid, no martingale lot increases
         - Projected margin level >= 300% and combined open risk <= cap
         """
-        if self.paused:
-            return False, f"Fast Mode paused by risk circuit breaker: {self.pause_reason}"
-
         risk_cfg = self._cfg.get("risk_guardrails", {})
         allow_stacking = bool(risk_cfg.get("allow_same_direction_stacking", True))
         no_martingale = bool(risk_cfg.get("prohibit_martingale", False))
@@ -411,28 +403,9 @@ class FastRiskGuardEngine:
         return True, None
 
     def record_trade_outcome(self, pnl_usd: float, volume: float) -> Tuple[bool, Optional[str]]:
-        """
-        Updates consecutive-loss tracker and triggers circuit breaker if limit reached.
-        Returns `(breaker_triggered, reason)`.
-        """
-        risk_cfg = self._cfg.get("risk_guardrails", {})
-        max_consec = int(risk_cfg.get("consecutive_loss_limit", 2))
-
-        if pnl_usd < 0:
-            self.consecutive_losses += 1
-            self.last_trade_was_loss = True
-            self.last_loss_volume = volume
-            if self.consecutive_losses >= max_consec:
-                self.paused = True
-                self.pause_reason = f"Consecutive-loss circuit breaker triggered ({self.consecutive_losses} losses)"
-                self.critical_alerts.append(self.pause_reason)
-                self._save_state()
-                return True, self.pause_reason
-        else:
-            self.consecutive_losses = 0
-            self.last_trade_was_loss = False
-            self.last_loss_volume = 0.0
-
+        """Update prior-trade details used by the independent anti-martingale rule."""
+        self.last_trade_was_loss = pnl_usd < 0
+        self.last_loss_volume = volume if self.last_trade_was_loss else 0.0
         self._save_state()
         return False, None
 

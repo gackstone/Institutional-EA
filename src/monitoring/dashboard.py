@@ -44,8 +44,6 @@ class DashboardState:
     risk_per_trade_pct: float
     aggregate_open_risk_pct: float
     daily_loss_pct: float
-    circuit_breaker_active: bool
-    circuit_breaker_status: str
     # 6. Specialized Universe & Schedule State
     active_universe: List[str] = field(default_factory=lambda: ["XAUUSD", "BTCUSD"])
     schedule_mode: str = "WEEKDAY_GOLD_MODE"
@@ -151,8 +149,6 @@ class TradingDashboard:
             risk_per_trade_pct=portfolio_risk_engine.config.risk_percentage,
             aggregate_open_risk_pct=round(agg_open_risk_pct, 2),
             daily_loss_pct=round(daily_loss_pct, 2),
-            circuit_breaker_active=portfolio_risk_engine.circuit_breaker_active,
-            circuit_breaker_status=portfolio_risk_engine.circuit_breaker_reason or "OPERATIONAL_NORMAL",
             active_universe=(schedule_info or {}).get("resolved_symbols", ["XAUUSD", "BTCUSD"]),
             schedule_mode=(schedule_info or {}).get("mode", "WEEKDAY_GOLD_MODE"),
             operating_day=(schedule_info or {}).get("weekday_name", "Monday"),
@@ -165,19 +161,17 @@ class TradingDashboard:
 
     def render_cli(self, state: DashboardState) -> str:
         """Renders an institutional ASCII dashboard view."""
-        cb_color = "[ALERT HALTED]" if state.circuit_breaker_active else "[NORMAL]"
         out = []
         out.append("=" * 80)
         out.append(f"  QUANT INSTITUTIONAL MT5 DAY-TRADING DASHBOARD | MODE: {state.execution_mode}")
-        out.append(f"  Timestamp: {state.timestamp} | Status: {cb_color}")
+        out.append(f"  Timestamp: {state.timestamp} | Status: [NORMAL]")
         out.append("=" * 80)
         out.append(" [1] ACCOUNT OVERVIEW")
         out.append(f"  Balance: ${state.balance:<10.2f} | Equity: ${state.equity:<10.2f} | Floating P&L: ${state.floating_pnl:<8.2f}")
         out.append(f"  Free Margin: ${state.free_margin:<8.2f} | Realized P&L: ${state.realized_pnl:<8.2f} | Current DD: {state.current_drawdown_pct:.2f}%")
         out.append("-" * 80)
-        out.append(" [2] RISK & CIRCUIT BREAKERS")
+        out.append(" [2] RISK")
         out.append(f"  Risk Per Trade: {state.risk_per_trade_pct}% | Open Risk: {state.aggregate_open_risk_pct:.2f}% | Daily Loss: {state.daily_loss_pct:.2f}%")
-        out.append(f"  Breaker Status: {state.circuit_breaker_status}")
         out.append("-" * 80)
         out.append(" [3] PERFORMANCE METRICS")
         out.append(f"  Trades: {state.total_trades:<4} | Win Rate: {state.win_rate_pct:<5.1f}% | Profit Factor: {state.profit_factor:<4.2f} | Expectancy: ${state.expectancy:<5.2f}")

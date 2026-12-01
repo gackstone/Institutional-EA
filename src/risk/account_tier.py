@@ -37,7 +37,6 @@ class TierDefinition:
     daily_loss_limit_pct: float
     min_reward_to_risk: float
     min_expected_net_to_cost_ratio: float
-    consecutive_loss_limit: int
     max_margin_percent_of_free: float
     trading_allowed: bool
 
@@ -91,7 +90,6 @@ class AccountTierManager:
                 daily_loss_limit_pct=float(t["daily_loss_limit_pct"]),
                 min_reward_to_risk=max(2.0, float(t["min_reward_to_risk"])),
                 min_expected_net_to_cost_ratio=float(t["min_expected_net_to_cost_ratio"]),
-                consecutive_loss_limit=int(t["consecutive_loss_limit"]),
                 max_margin_percent_of_free=float(t.get("max_margin_percent_of_free", 50.0)),
                 trading_allowed=bool(t["trading_allowed"])
             )

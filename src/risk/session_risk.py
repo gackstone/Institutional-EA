@@ -2,7 +2,7 @@
 Institutional Session Risk and Correlation Guard.
 Enforces:
 1. Per-session trade count ceiling (e.g. max 2 trades per session).
-2. Per-session loss cap (% of balance) and consecutive loss circuit breaker.
+2. Per-session loss cap (% of balance).
 3. Per-session risk multipliers (e.g. 0.5x in Asia, 1.0x in London/NY).
    CRITICAL: These can only tighten global risk limits, never loosen them.
 4. Cross-pair session correlation exposure guard.
@@ -22,7 +22,6 @@ from src.core.contracts import SessionType, Position, OrderType, SignalCandidate
 class SessionRiskTracker:
     session: SessionType
     trades_executed: int = 0
-    consecutive_losses: int = 0
     realized_loss_usd: float = 0.0
     start_balance: float = 10000.0
 
@@ -33,13 +32,11 @@ class SessionRiskEngine:
         config_path: str = "config/risk_config.json",
         max_trades_per_session: int = 2,
         max_concurrent_session_positions: int = 2,
-        max_consecutive_losses: int = 2,
         session_loss_cap_percent: float = 1.0
     ):
         self.config_path = config_path
         self.max_trades = max_trades_per_session
         self.max_concurrent = max_concurrent_session_positions
-        self.max_consecutive_losses = max_consecutive_losses
         self.session_loss_cap_pct = session_loss_cap_percent
         
         self._current_tracker: Optional[SessionRiskTracker] = None
@@ -86,24 +83,20 @@ class SessionRiskEngine:
 
         risk_mult = self._get_risk_multiplier(active_session)
 
-        # 1. Consecutive losses cap
-        if tracker and tracker.consecutive_losses >= self.max_consecutive_losses:
-            return False, 0.0, f"Session consecutive loss limit reached ({tracker.consecutive_losses} losses in {active_session.value})"
-
-        # 2. Session loss budget
+        # 1. Session loss budget
         if tracker and tracker.start_balance > 0:
             loss_pct = (tracker.realized_loss_usd / tracker.start_balance) * 100.0
             if loss_pct >= self.session_loss_cap_pct:
                 return False, 0.0, f"Session loss cap exceeded ({loss_pct:.2f}% >= {self.session_loss_cap_pct:.2f}% in {active_session.value})"
 
-        # 3. Trade count cap
+        # 2. Trade count cap
         if tracker and tracker.trades_executed >= self.max_trades:
             return False, 0.0, f"Session trade cap reached ({tracker.trades_executed}/{self.max_trades} trades in {active_session.value})"
 
-        # 4. Concurrent session positions cap
+        # 3. Concurrent session positions cap
         # Opportunity-driven: fixed session position count cap removed (governed by dynamic risk capacity)
 
-        # 5. Correlation guard (e.g. EURUSD + GBPUSD in same direction)
+        # 4. Correlation guard (e.g. EURUSD + GBPUSD in same direction)
         clean_cand_sym = candidate.symbol.replace(".m", "").replace("m", "").upper()
         cand_dir = candidate.direction
 
@@ -123,7 +116,4 @@ class SessionRiskEngine:
     def record_trade_closed(self, pnl_usd: float) -> None:
         if self._current_tracker:
             if pnl_usd < 0:
-                self._current_tracker.consecutive_losses += 1
                 self._current_tracker.realized_loss_usd += abs(pnl_usd)
-            else:
-                self._current_tracker.consecutive_losses = 0

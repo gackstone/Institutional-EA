@@ -81,7 +81,6 @@
     "allow_same_direction_stacking": true,
     "max_concurrent_positions_global": 100,
     "max_concurrent_positions_per_symbol": 100,
-    "consecutive_loss_limit": 2,
     "equity_velocity_loss_pct": 2.5,
     "equity_velocity_window_seconds": 60,
     "prohibit_martingale": true,

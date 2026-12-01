@@ -384,34 +384,24 @@ class OrderManager:
             )
             rejections.append(f"Pre-check failed ({cap_res.rejection_code}): {cap_res.rejection_reason}")
 
-        # Authoritative portfolio safety permission enforcement (circuit breakers, halts, real-account locks)
+        # Preserve independent portfolio constraints while loss-streak checks are absent.
         try:
             allowed, risk_reason = self.portfolio_risk.evaluate_new_order_permission(
                 candidate=candidate,
                 account=account,
                 active_positions=active_positions,
                 proposed_monetary_risk=size_result.monetary_risk,
-                proposed_volume=size_result.volume
+                proposed_volume=size_result.volume,
             )
-            eval_ts = datetime.now(timezone.utc).isoformat()
-            candidate.metadata["portfolio_risk_eval"] = {
-                "allowed": allowed,
-                "reason": risk_reason,
-                "setup_id": candidate.id,
-                "symbol": candidate.symbol,
-                "direction": candidate.direction.value,
-                "timestamp": eval_ts,
-                "safety_condition": risk_reason if not allowed else "PASSED",
-            }
             if not allowed:
                 logger.warning(
-                    f"[PORTFOLIO_SAFETY_DENIED] setup={candidate.id} symbol={candidate.symbol} "
-                    f"dir={candidate.direction.value} reason={risk_reason} ts={eval_ts}"
+                    f"[PORTFOLIO_CONSTRAINT_REJECTED] setup={candidate.id} "
+                    f"symbol={candidate.symbol} reason={risk_reason}"
                 )
-                rejections.append(f"Pre-check failed (Portfolio Safety): {risk_reason}")
+                rejections.append(f"Pre-check failed (Portfolio Constraint): {risk_reason}")
         except Exception as e:
-            logger.error(f"Portfolio risk safety evaluation failed closed: {e}")
-            rejections.append(f"Pre-check failed (Portfolio Safety Error): {e}")
+            logger.error(f"Portfolio constraint evaluation failed closed: {e}")
+            rejections.append(f"Pre-check failed (Portfolio Constraint Error): {e}")
 
         # 7. Duplicate order / signal prevention
         if candidate.id in self._executed_signal_ids:

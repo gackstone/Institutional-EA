@@ -468,7 +468,7 @@ class TestExecutionUpgradeComprehensive(unittest.TestCase):
         allowed, reason = pr.evaluate_new_order_permission(cand, acc, [], proposed_monetary_risk=44.0, proposed_volume=0.10)
         self.assertTrue(allowed, f"Unexpected block: {reason}")
         self.assertGreater(acc.drawdown_pct, 35.0)
-        self.assertFalse(pr.circuit_breaker_active)
+        self.assertFalse(hasattr(pr, "circuit_breaker_active"))
 
         # Manual kill switch must still block
         pr.kill_switch_active = True

@@ -275,39 +275,24 @@ class TestModernArchitectureConsolidation(unittest.TestCase):
     # =========================================================================
     # 3. RISK MANAGEMENT & TRADE OUTCOME ACCOUNTING TESTS
     # =========================================================================
-    def test_05_trade_outcome_accounting_and_cooldown_recovery(self) -> None:
-        """
-        Verifies:
-        - Opening a trade does NOT count as a closed win or loss.
-        - Duplicate close events (same ticket or deal_id) are deduplicated.
-        - Partial closes update realized P/L without double-incrementing consecutive losses.
-        - Winning closed trade resets consecutive-loss streak and symbol cooldown.
-        - Consecutive-loss cooldown expires cleanly without permanent lockout.
-        """
-        risk_cfg = RiskConfig(
-            max_consecutive_losses=3,
-            consecutive_loss_trigger=2,
-            consecutive_loss_cooldown_minutes=15,
-            max_daily_loss_percent=5.0,
-        )
+    def test_05_trade_outcome_accounting_and_loss_streak_entry(self) -> None:
+        """Confirmed close accounting remains active without a loss-streak entry veto."""
+        risk_cfg = RiskConfig(max_daily_loss_percent=5.0)
         pr = PortfolioRiskEngine(risk_cfg)
         pr.initialize_day(5000.0, 5000.0)
 
-        # Opening a trade only increments session_trades_count, never consecutive_losses
+        # Opening a trade only increments session_trades_count.
         pr.register_trade_executed()
-        self.assertEqual(pr.consecutive_losses, 0)
         self.assertEqual(pr.daily_realized_loss, 0.0)
 
-        # Partial close loss updates realized loss but does not increment consecutive_losses
+        # Partial close loss updates realized loss.
         recorded_partial = pr.record_closed_trade(-10.0, volume=0.01, symbol="XAUUSD.m", ticket=1001, is_partial=True)
         self.assertTrue(recorded_partial)
         self.assertEqual(pr.daily_realized_loss, 10.0)
-        self.assertEqual(pr.consecutive_losses, 0)
 
         # Full close loss #1 on ticket 1001
         rec1 = pr.record_closed_trade(-20.0, volume=0.01, symbol="XAUUSD.m", ticket=1001, deal_id=5001)
         self.assertTrue(rec1)
-        self.assertEqual(pr.consecutive_losses, 1)
         self.assertEqual(pr.daily_realized_loss, 30.0)
 
         # Duplicate close event for same deal_id or ticket is ignored
@@ -315,13 +300,11 @@ class TestModernArchitectureConsolidation(unittest.TestCase):
         dup_ticket = pr.record_closed_trade(-20.0, volume=0.01, symbol="XAUUSD.m", ticket=1001)
         self.assertFalse(dup_deal)
         self.assertFalse(dup_ticket)
-        self.assertEqual(pr.consecutive_losses, 1)
         self.assertEqual(pr.daily_realized_loss, 30.0)
 
-        # Full close loss #2 on XAUUSD.m triggers per-symbol cooldown
+        # Additional consecutive losses do not block a subsequent entry.
         pr.record_closed_trade(-25.0, volume=0.01, symbol="XAUUSD.m", ticket=1002, deal_id=5002)
-        self.assertEqual(pr.consecutive_losses, 2)
-        self.assertIn("XAUUSD.M", pr.symbol_cooldown_until)
+        pr.record_closed_trade(-15.0, volume=0.01, symbol="XAUUSD.m", ticket=1004, deal_id=5004)
 
         acc = AccountInfo(balance=4945.0, equity=4945.0, free_margin=4945.0, trade_mode="DEMO")
         cand = SignalCandidate(
@@ -339,18 +322,7 @@ class TestModernArchitectureConsolidation(unittest.TestCase):
             status="APPROVED",
         )
         ok, reason = pr.evaluate_new_order_permission(cand, acc, [], 25.0, 0.01)
-        self.assertFalse(ok)
-        self.assertIn("consecutive-loss cooldown", reason)
-
-        # Expire symbol cooldown -> recovers cleanly
-        pr.symbol_cooldown_until["XAUUSD.M"] = datetime.now(timezone.utc) - timedelta(seconds=5)
-        ok_after, _ = pr.evaluate_new_order_permission(cand, acc, [], 25.0, 0.01)
-        self.assertTrue(ok_after)
-        self.assertNotIn("XAUUSD.M", pr.symbol_cooldown_until)
-
-        # Winning trade resets consecutive_losses to 0
-        pr.record_closed_trade(+45.0, volume=0.01, symbol="XAUUSD.m", ticket=1003, deal_id=5003)
-        self.assertEqual(pr.consecutive_losses, 0)
+        self.assertTrue(ok, reason)
 
     def test_06_kill_switch_latch_and_demo_account_protection(self) -> None:
         """Verifies STOP.flag kill switch latches until cleared and REAL accounts are blocked in DEMO mode."""
