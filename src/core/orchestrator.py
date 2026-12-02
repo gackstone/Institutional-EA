@@ -65,19 +65,15 @@ from src.smc.smc_rulebook import NoTradeReason
 from src.smc.strategy_engine import SmcStrategyEngine
 from src.core.symbol_universe import SpecializedSymbolUniverse, get_symbol_universe
 from src.core.trading_schedule import TradingScheduleManager, get_trading_schedule, OperatingMode
-from src.strategy.inverse_coordination import InverseDirectionCoordinator, CorrelationRegime
 
 
 class TradingBotOrchestrator:
     def __init__(self, config: Optional[AppConfig] = None):
         self.config = config or AppConfig.load_from_dir()
 
-        # 0. Specialized 3-Symbol Universe, Trading Scheduler & Inverse Direction Coordinator
+        # 0. Approved XAUUSD/BTCUSD universe and broker-session scan ordering
         self.symbol_universe = get_symbol_universe()
         self.trading_scheduler = get_trading_schedule(getattr(self.config, "weekday_btc_fallback_enabled", False))
-        self.inverse_coordinator = InverseDirectionCoordinator(
-            enabled=getattr(self.config, "inverse_coordination_enabled", True)
-        )
 
         # 1. Market Data & Environment
         self.market_data = MarketDataEngine(symbols=self.config.symbols)
@@ -250,7 +246,7 @@ class TradingBotOrchestrator:
             if mgmt_broker is None and hasattr(self, "bridge") and self.bridge:
                 from src.adapters.live_mt5_broker import LiveMT5Broker
                 mgmt_broker = LiveMT5Broker(self.bridge)
-            if mgmt_broker:
+            if mgmt_broker and mm_config.enabled and mm_config.auto_manage_manual_trades:
                 self.manual_mgmt_detector = ManualPositionDetector(
                     config=mm_config,
                     broker=mgmt_broker,
@@ -1072,27 +1068,6 @@ class TradingBotOrchestrator:
         best = candidates[0]
         self.recent_signals.append(best)
 
-        # Inverse Directional Coordination between XAUUSD and USDJPY
-        coord_enabled = getattr(self.config, "inverse_coordination_enabled", True) and not getattr(self.config, "legacy_filters_enabled", False)
-        if coord_enabled:
-            if canonical == "XAUUSD":
-                self.inverse_coordinator.update_xauusd_signal(best)
-                logger.info(
-                    f"[DIRECTIONAL_ENGINE] XAUUSD signal registered: {best.direction.value} @ {best.entry_price:.2f} "
-                    f"| Preferred USDJPY: {self.inverse_coordinator.preferred_usdjpy_direction}"
-                )
-            elif canonical == "USDJPY":
-                logger.warning("[DIRECTIONAL_ENGINE] USDJPY candidate rejected: INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted.")
-                outcome = DecisionOutcome(
-                    symbol=symbol,
-                    bar_time=bar_time,
-                    outcome_type=DecisionOutcomeType.TRADE_SKIPPED,
-                    reason_code="UNAUTHORIZED_SYMBOL",
-                    details="INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted.",
-                )
-                self._record_and_dispatch_outcome(outcome)
-                return None
-
         # Phase 3 & 4: Quantitative Intelligence, Volatility Targeting, & Kelly Sizing
         if hasattr(self, "regime_detector") and self.regime_detector and getattr(self.regime_detector, "enabled", False):
             try:
@@ -1327,27 +1302,6 @@ class TradingBotOrchestrator:
             )
             self._record_and_dispatch_outcome(outcome)
             return None
-
-        # Inverse Directional Coordination between XAUUSD and USDJPY
-        coord_enabled = getattr(self.config, "inverse_coordination_enabled", True) and not getattr(self.config, "legacy_filters_enabled", False)
-        if coord_enabled:
-            if canonical == "XAUUSD":
-                self.inverse_coordinator.update_xauusd_signal(best)
-                logger.info(
-                    f"[DIRECTIONAL_ENGINE] XAUUSD signal registered: {best.direction.value} @ {best.entry_price:.2f} "
-                    f"| Preferred USDJPY: {self.inverse_coordinator.preferred_usdjpy_direction}"
-                )
-            elif canonical == "USDJPY":
-                logger.warning("[DIRECTIONAL_ENGINE] USDJPY candidate rejected: INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted.")
-                outcome = DecisionOutcome(
-                    symbol=symbol,
-                    bar_time=bar_time,
-                    outcome_type=DecisionOutcomeType.TRADE_SKIPPED,
-                    reason_code="UNAUTHORIZED_SYMBOL",
-                    details="INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted.",
-                )
-                self._record_and_dispatch_outcome(outcome)
-                return None
 
         self.recent_signals.append(best)
         if hasattr(self, "health_monitor") and self.health_monitor:
@@ -1906,7 +1860,7 @@ class TradingBotOrchestrator:
         perf = self.performance_tracker.calculate_summary()
         active_positions = self.order_manager.get_active_positions()
         sched_state = self.trading_scheduler.get_status() if hasattr(self, "trading_scheduler") else {}
-        coord_state = self.inverse_coordinator.get_status() if hasattr(self, "inverse_coordinator") else {}
+        coord_state = {}
         return self.dashboard.build_snapshot(
             account=self.account_info,
             active_positions=active_positions,

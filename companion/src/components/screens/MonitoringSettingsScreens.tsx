@@ -358,7 +358,6 @@ export const AnalyticsScreen: React.FC<{
             >
               <option value="ALL" className="bg-iea-card">All Symbols</option>
               <option value="XAU" className="bg-iea-card">XAUUSD</option>
-              <option value="JPY" className="bg-iea-card">USDJPY</option>
               <option value="BTC" className="bg-iea-card">BTCUSD</option>
             </select>
 

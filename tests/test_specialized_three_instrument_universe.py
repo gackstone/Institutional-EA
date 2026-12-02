@@ -184,10 +184,9 @@ class TestTradingScheduleAndPriority:
         scheduler = TradingScheduleManager(weekday_btc_fallback_enabled=False)
         tuesday_dt = datetime(2026, 11, 17, 14, 0, tzinfo=timezone.utc)
         priority = scheduler.get_scanning_priority_order(tuesday_dt)
-        assert len(priority) == 1
-        assert "XAUUSD" in priority[0]  # Gold must be Priority 1
-        assert not any("JPY" in s for s in priority)  # USDJPY excluded
-        assert not any("BTC" in s for s in priority)  # BTC disabled on normal weekday without fallback
+        assert len(priority) == 2
+        assert "XAUUSD" in priority[0]
+        assert "BTCUSD" in priority[1]
 
     def test_weekday_btc_fallback_when_enabled(self):
         scheduler = TradingScheduleManager(weekday_btc_fallback_enabled=True)
@@ -210,8 +209,7 @@ class TestTradingScheduleAndPriority:
         assert "INSTRUMENT_NOT_ALLOWED" in reason_jpy
 
         ok_btc, reason_btc = scheduler.is_instrument_eligible_for_new_entry("BTCUSD", tuesday_dt)
-        assert ok_btc is False
-        assert "inactive" in reason_btc.lower() or "weekday" in reason_btc.lower()
+        assert ok_btc is True
 
 
 # ---------------------------------------------------------------------------
@@ -233,23 +231,23 @@ class TestWeekendBtcMode:
         mode = scheduler.get_operating_mode(sunday_dt)
         assert mode == OperatingMode.WEEKEND_BTC_MODE
 
-    def test_weekend_priority_is_btc_only(self):
+    def test_weekend_priority_keeps_both_symbols_for_broker_session_checks(self):
         scheduler = TradingScheduleManager()
         saturday_dt = datetime(2026, 11, 21, 15, 0, tzinfo=timezone.utc)
         priority = scheduler.get_scanning_priority_order(saturday_dt)
-        assert len(priority) == 1
-        assert "BTCUSD" in priority[0]
+        assert len(priority) == 2
+        assert "XAUUSD" in priority[0]
+        assert "BTCUSD" in priority[1]
 
-    def test_weekend_new_entries_for_gold_and_jpy_blocked(self):
+    def test_weekend_symbols_still_defer_to_broker_sessions(self):
         scheduler = TradingScheduleManager()
         saturday_dt = datetime(2026, 11, 21, 15, 0, tzinfo=timezone.utc)
 
         ok_btc, _ = scheduler.is_instrument_eligible_for_new_entry("BTCUSD", saturday_dt)
         assert ok_btc is True
 
-        ok_gold, reason_gold = scheduler.is_instrument_eligible_for_new_entry("XAUUSD", saturday_dt)
-        assert ok_gold is False
-        assert "weekend" in reason_gold.lower()
+        ok_gold, _ = scheduler.is_instrument_eligible_for_new_entry("XAUUSD", saturday_dt)
+        assert ok_gold is True
 
         ok_jpy, reason_jpy = scheduler.is_instrument_eligible_for_new_entry("USDJPY", saturday_dt)
         assert ok_jpy is False
@@ -402,7 +400,7 @@ class TestOrderManagerUniverseEnforcement:
             portfolio_risk=PortfolioRiskEngine(config),
         )
 
-        # Set Saturday timestamp for candidate
+        # A Saturday calendar timestamp cannot overrule MT5 symbol sessions.
         saturday_dt = datetime(2026, 11, 21, 14, 0, tzinfo=timezone.utc)
         gold_cand = make_signal("XAUUSD", OrderType.BUY, score=80.0, entry=2650.0, sl=2649.0, tp=2652.0, dt=saturday_dt)
         sym_info = SymbolInfo(
@@ -427,8 +425,7 @@ class TestOrderManagerUniverseEnforcement:
             active_positions=[],
         )
 
-        assert result.passed is False
-        assert any("Schedule Mode" in r for r in result.rejection_reasons)
+        assert result.passed is True
 
 
 # ---------------------------------------------------------------------------
@@ -453,7 +450,7 @@ class TestOrchestratorSpecializationIntegration:
         assert outcome.reason_code == "UNAUTHORIZED_SYMBOL"
         assert outcome.outcome_type == DecisionOutcomeType.NO_SETUP
 
-    def test_orchestrator_skips_schedule_inactive_symbol(self):
+    def test_orchestrator_keeps_weekend_gold_eligible_for_broker_session_check(self):
         from src.core.orchestrator import TradingBotOrchestrator
 
         config = AppConfig()
@@ -462,9 +459,9 @@ class TestOrchestratorSpecializationIntegration:
 
         # Force weekend schedule on scheduler
         saturday_dt = datetime(2026, 11, 21, 14, 0, tzinfo=timezone.utc)
-        # In weekend mode, XAUUSD is inactive
+        # The bridge decides whether the broker has the gold market open.
         is_eligible, _ = orchestrator.trading_scheduler.is_instrument_eligible_for_new_entry("XAUUSD", saturday_dt)
-        assert is_eligible is False
+        assert is_eligible is True
 
     def test_orchestrator_dashboard_state_includes_specialized_metadata(self):
         from src.core.orchestrator import TradingBotOrchestrator

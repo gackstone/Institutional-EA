@@ -13,7 +13,7 @@ import {
   TradeDirection,
 } from "../utils/tradeChartMath";
 
-export type ChartSymbol = "XAUUSD" | "USDJPY" | "BTCUSD";
+export type ChartSymbol = "XAUUSD" | "BTCUSD";
 export type ChartTimeframe = "M1" | "M5" | "M15" | "H1" | "H4";
 export type DataFeedStatus = "LIVE_SSE" | "POLLING" | "STALE" | "DISCONNECTED" | "LOADING";
 
@@ -140,10 +140,7 @@ export interface NormalizedDashboardData {
     floatingPnl: number | null;
     todayPnlUsd: number | null;
     todayPnlR: number | null;
-    dailyLossUsedPct: number;
-    dailyLossLimitPct: number;
-    dailyLossUsedUsd: number;
-    dailyLossLimitUsd: number;
+    realizedPnlTodayUsd: number;
     totalDrawdownUsedPct: number;
     totalDrawdownCapPct: number;
     botPositionsCount: number;
@@ -168,12 +165,6 @@ const SYMBOL_CONFIG_SPECS: Record<
     point: 0.01,
     contractValuePerPoint: 100,
   },
-  USDJPY: {
-    brokerSymbol: "USDJPY.m",
-    digits: 3,
-    point: 0.001,
-    contractValuePerPoint: 650,
-  },
   BTCUSD: {
     brokerSymbol: "BTCUSD.m",
     digits: 2,
@@ -191,7 +182,6 @@ const TIMEFRAME_SECONDS: Record<ChartTimeframe, number> = {
 };
 
 // Risk policy limits from config/risk_config.json (config constants only, never market data)
-const CONFIG_DAILY_LOSS_LIMIT_PCT = 3.0;
 const CONFIG_TOTAL_DRAWDOWN_CAP_PCT = 8.0;
 const CONFIG_RISK_UNIT_PCT = 0.005;
 const STALE_SYNC_THRESHOLD_MS = 15_000;
@@ -430,16 +420,7 @@ export function buildNormalizedDashboardData(
       ? Number((todayPnlUsd / unitRiskUsd).toFixed(2))
       : null;
 
-  const dailyLossLimitUsd =
-    balance !== null ? Number(((balance * CONFIG_DAILY_LOSS_LIMIT_PCT) / 100).toFixed(2)) : 0;
-  const realizedLossToday = Math.abs(
-    closedToday.filter((t) => t.profit < 0).reduce((s, t) => s + t.profit, 0)
-  );
-  const dailyLossUsedUsd = Number(realizedLossToday.toFixed(2));
-  const dailyLossUsedPct =
-    dailyLossLimitUsd > 0
-      ? Number(((dailyLossUsedUsd / dailyLossLimitUsd) * CONFIG_DAILY_LOSS_LIMIT_PCT).toFixed(2))
-      : 0;
+  const realizedPnlTodayUsd = Number(closedPnlToday.toFixed(2));
 
   const totalDrawdownUsedPct =
     balance !== null && equity !== null && balance > 0 && equity < balance
@@ -467,10 +448,7 @@ export function buildNormalizedDashboardData(
       floatingPnl,
       todayPnlUsd,
       todayPnlR,
-      dailyLossUsedPct,
-      dailyLossLimitPct: CONFIG_DAILY_LOSS_LIMIT_PCT,
-      dailyLossUsedUsd,
-      dailyLossLimitUsd,
+      realizedPnlTodayUsd,
       totalDrawdownUsedPct,
       totalDrawdownCapPct: CONFIG_TOTAL_DRAWDOWN_CAP_PCT,
       botPositionsCount: positions.filter((p) => p.ownership === "BOT").length,

@@ -148,7 +148,6 @@
     "enabled": true,
     "execution_mode_for_new_setups": "DEMO_EXECUTE",
     "reference_symbols": [
-      "USDJPY",
       "XAGUSD",
       "DXY",
       "ETHUSD",
@@ -156,9 +155,8 @@
     ],
     "smt_pairs": {
       "XAUUSD": {
-        "symbol": "USDJPY",
-        "inverse": true,
-        "fallback_reference": "XAGUSD"
+        "symbol": "XAGUSD",
+        "inverse": false
       },
       "BTCUSD": {
         "symbol": "ETHUSD",

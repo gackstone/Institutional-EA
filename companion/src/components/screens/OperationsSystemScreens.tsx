@@ -268,7 +268,7 @@ export const OperationsCentreScreen: React.FC<{
     {
       op_id: "sync_instruments",
       name: "Sync Symbol Specs",
-      description: "Refresh XAUUSD, USDJPY & BTCUSD contract specs.",
+      description: "Refresh XAUUSD & BTCUSD contract specs.",
       timeout_sec: 20,
     },
   ]);

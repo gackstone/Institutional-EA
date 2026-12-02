@@ -72,6 +72,8 @@ class ActiveTradingConfig:
     min_entry_distance_atr_mult: float = 1.0
     loss_cooldown_seconds: float = 900.0  # 15 minutes
     safe_margin_level_min_percent: float = 300.0
+    enforce_capacity: bool = False
+    enforce_profile_rules: bool = False
 
 
 @dataclass
@@ -161,20 +163,10 @@ class ActiveTradingEngine:
         self.daily_trades_count = 0
         self.last_loss_timestamps: Dict[str, float] = {}  # symbol -> timestamp of last loss
         self.previous_trade_records: Dict[str, Dict[str, Any]] = {}  # symbol -> last trade info
-        self.daily_halted = False
-        self.daily_halt_reason = ""
 
     def reset_daily_counters(self):
         self.daily_trades_count = 0
         self.hourly_trades.clear()
-        self.daily_halted = False
-        self.daily_halt_reason = ""
-
-    def resume_after_halt(self) -> str:
-        """Called upon operator /run command."""
-        self.daily_halted = False
-        self.daily_halt_reason = ""
-        return "Trading resumed by operator /run command."
 
     # -------------------------------------------------------------------------
     # Hard Prohibition Enforcers (Strict institutional rules)
@@ -213,8 +205,10 @@ class ActiveTradingEngine:
             if candidate_risk_pct > (prev_risk_pct + 1e-4) or candidate_lots > (prev_lots + 1e-4):
                 msg = (f"Martingale prohibited: Attempted lot increase to {candidate_lots:.2f} (risk {candidate_risk_pct:.2f}%) "
                        f"after loss (previous lots={prev_lots:.2f}, risk={prev_risk_pct:.2f}%)")
-                logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
-                raise MartingaleViolationError(msg)
+                if self.config.enforce_profile_rules:
+                    logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
+                    raise MartingaleViolationError(msg)
+                logger.warning("WARN_NOT_ENFORCED %s", msg)
 
         # 3. Averaging Down Prohibition (No adding to existing losing position in same direction)
         same_sym_positions = [p for p in active_positions if p.symbol == symbol]
@@ -229,8 +223,10 @@ class ActiveTradingEngine:
                 if is_in_drawdown:
                     msg = (f"Averaging down prohibited: Existing {direction.value} position #{pos.ticket} "
                            f"opened at {pos.open_price} is currently in drawdown (candidate entry {candidate_price})")
-                    logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
-                    raise AveragingDownViolationError(msg)
+                    if self.config.enforce_profile_rules:
+                        logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
+                        raise AveragingDownViolationError(msg)
+                    logger.warning("WARN_NOT_ENFORCED %s", msg)
 
         # 4. Stacking Prohibition (Must be at least min_entry_distance_atr_mult * ATR away)
         min_dist = self.config.min_entry_distance_atr_mult * atr
@@ -239,8 +235,10 @@ class ActiveTradingEngine:
             if price_dist < min_dist:
                 msg = (f"Stacking prohibited: Distance {price_dist:.5f} to existing position #{pos.ticket} "
                        f"is below minimum {min_dist:.5f} ({self.config.min_entry_distance_atr_mult:.1f}x ATR)")
-                logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
-                raise StackingViolationError(msg)
+                if self.config.enforce_profile_rules:
+                    logger.warning(f"[{symbol}] PROHIBITION REFUSAL: {msg}")
+                    raise StackingViolationError(msg)
+                logger.warning("WARN_NOT_ENFORCED %s", msg)
 
         # 5. Opportunity-driven execution: Arbitrary position caps disabled
         pass
@@ -251,23 +249,25 @@ class ActiveTradingEngine:
         self.hourly_trades[symbol] = recent_hour_trades
         if len(recent_hour_trades) >= self.config.max_trades_per_symbol_per_hour:
             msg = f"Hourly trade cap reached for {symbol} ({len(recent_hour_trades)}/{self.config.max_trades_per_symbol_per_hour})"
-            return False, msg
+            if self.config.enforce_capacity:
+                return False, msg
+            logger.warning("WARN_NOT_ENFORCED %s; proceeding", msg)
 
         # 7. Daily Trade Cap
         if self.daily_trades_count >= self.config.max_trades_per_day:
             msg = f"Daily trade cap reached ({self.daily_trades_count}/{self.config.max_trades_per_day})"
-            return False, msg
+            if self.config.enforce_capacity:
+                return False, msg
+            logger.warning("WARN_NOT_ENFORCED %s; proceeding", msg)
 
         # 8. Loss Cooldown
         last_loss = self.last_loss_timestamps.get(symbol, 0.0)
         if now - last_loss < self.config.loss_cooldown_seconds:
             rem_cd = self.config.loss_cooldown_seconds - (now - last_loss)
             msg = f"Loss cooldown active on {symbol}: {rem_cd:.0f}s remaining of {self.config.loss_cooldown_seconds:.0f}s"
-            return False, msg
-
-        # 9. Daily loss protection
-        if self.daily_halted:
-            return False, f"Daily trading halted: {self.daily_halt_reason}. Resume via /run."
+            if self.config.enforce_profile_rules:
+                return False, msg
+            logger.warning("WARN_NOT_ENFORCED %s; proceeding", msg)
 
         return True, "PROHIBITIONS_PASSED"
 

@@ -1,17 +1,7 @@
 """
 Trading Calendar and Schedule Engine for MT5 001.
-Governs operating modes:
-- WEEKDAY_GOLD_MODE (Monday to Friday):
-    1. XAUUSD — Primary trading instrument (highest scanning and analysis priority).
-    2. USDJPY — Secondary instrument with inverse directional coordination.
-    3. BTCUSD — Disabled during normal weekdays unless explicitly enabled as fallback.
-- WEEKEND_BTC_MODE (Saturday and Sunday):
-    1. BTCUSD — Primary and exclusively permitted new-entry trading instrument.
-    2. XAUUSD — Inactive for new entries (existing positions continue to be managed).
-    3. USDJPY — Inactive for new entries (existing positions continue to be managed).
-
-Uses broker server time / configured timezone as reference for calendar day transitions.
-Preserves existing position management across all schedule transitions without force-closing.
+BTCUSD is always scanned. XAUUSD is scanned continuously and actual broker session
+availability is checked by the bridge before order submission.
 """
 
 from __future__ import annotations
@@ -132,28 +122,10 @@ class TradingScheduleManager:
             return False, reject_reason or f"Unauthorized symbol '{symbol}'"
 
         canon = self.universe.get_canonical_symbol(symbol)
-        if canon == "USDJPY" or self.universe.normalize_root(symbol) == "USDJPY":
-            return False, "INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted."
 
-        mode = self.get_current_operating_mode(current_dt)
-
-        # 2. Weekday Mode rules
-        if mode == OperatingMode.WEEKDAY_GOLD_MODE:
-            if canon == "XAUUSD":
-                return True, "WEEKDAY_PRIMARY: XAUUSD eligible for primary execution."
-            elif canon == "BTCUSD":
-                if self.weekday_btc_fallback_enabled:
-                    return True, "WEEKDAY_FALLBACK: BTCUSD eligible as configured fallback instrument."
-                return False, "WEEKDAY_INACTIVE: BTCUSD is inactive during standard weekday Gold mode."
-
-        # 3. Weekend Mode rules
-        elif mode == OperatingMode.WEEKEND_BTC_MODE:
-            if canon == "BTCUSD":
-                return True, "WEEKEND_PRIMARY: BTCUSD eligible for primary weekend execution."
-            elif canon == "XAUUSD":
-                return False, "WEEKEND_INACTIVE: XAUUSD trading is disabled during weekend mode."
-
-        return False, f"SCHEDULE_INACTIVE: Symbol '{symbol}' not eligible under mode {mode.value}"
+        # Calendar modes only affect scan ordering and UI context. Broker sessions
+        # are the sole authority for whether an order may be submitted.
+        return True, f"{canon}: eligible; broker session validation is required before execution."
 
     def get_scanning_priority_order(self, current_dt: Optional[datetime] = None) -> List[str]:
         """
@@ -165,13 +137,7 @@ class TradingScheduleManager:
         xau_broker = self.universe.get_broker_symbol("XAUUSD")
         btc_broker = self.universe.get_broker_symbol("BTCUSD")
 
-        if mode == OperatingMode.WEEKDAY_GOLD_MODE:
-            order = [xau_broker]
-            if self.weekday_btc_fallback_enabled:
-                order.append(btc_broker)
-            return order
-        else:
-            return [btc_broker]
+        return [xau_broker, btc_broker]
 
     def get_instrument_status(
         self,
@@ -180,20 +146,7 @@ class TradingScheduleManager:
     ) -> InstrumentTradingStatus:
         """Returns the high-level trading status for UI/dashboard reporting."""
         canon = self.universe.get_canonical_symbol(symbol)
-        mode = self.get_current_operating_mode(current_dt)
-
-        if mode == OperatingMode.WEEKDAY_GOLD_MODE:
-            if canon == "XAUUSD":
-                return InstrumentTradingStatus.PRIMARY
-            elif canon == "BTCUSD":
-                return InstrumentTradingStatus.FALLBACK if self.weekday_btc_fallback_enabled else InstrumentTradingStatus.INACTIVE
-        else:
-            if canon == "BTCUSD":
-                return InstrumentTradingStatus.PRIMARY
-            else:
-                return InstrumentTradingStatus.INACTIVE
-
-        return InstrumentTradingStatus.INACTIVE
+        return InstrumentTradingStatus.PRIMARY if canon in {"XAUUSD", "BTCUSD"} else InstrumentTradingStatus.INACTIVE
 
     def get_operating_mode(self, current_dt: Optional[datetime] = None) -> OperatingMode:
         """Alias for get_current_operating_mode."""
@@ -219,7 +172,6 @@ class TradingScheduleManager:
         mode = self.get_current_operating_mode(now)
         statuses = {
             "XAUUSD": self.get_instrument_status("XAUUSD", now).value,
-            "USDJPY": self.get_instrument_status("USDJPY", now).value,
             "BTCUSD": self.get_instrument_status("BTCUSD", now).value,
         }
         return ScheduleStatusSnapshot(

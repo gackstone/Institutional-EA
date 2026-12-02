@@ -66,6 +66,10 @@ class MockBroker(BrokerAdapter):
 
     def modify_order(self, ticket: int, sl: float, tp: float) -> OrderResult:
         self.modify_calls.append((ticket, sl, tp))
+        for position in self._positions:
+            if position.ticket == ticket:
+                position.stop_loss = sl
+                position.take_profit = tp
         return OrderResult(success=True, ticket=ticket, retcode=10009)
 
     def cancel_order(self, ticket: int) -> OrderResult:
@@ -557,11 +561,12 @@ class TestManualPositionManagement(unittest.TestCase):
         mock_broker = MockBroker(account_info=self.account_demo)
         # Mock modify_order to fail on first attempt with 10004 then succeed
         call_count = [0]
+        original_modify = mock_broker.modify_order
         def custom_modify(ticket, sl, tp):
             call_count[0] += 1
             if call_count[0] == 1:
                 return OrderResult(success=False, ticket=ticket, retcode=10004, error_message="Requote")
-            return OrderResult(success=True, ticket=ticket, retcode=10009)
+            return original_modify(ticket, sl, tp)
 
         mock_broker.modify_order = custom_modify
         registry = ManualPositionRegistry(state_file=self.state_file, history_file=self.hist_file)
@@ -570,6 +575,7 @@ class TestManualPositionManagement(unittest.TestCase):
 
         pos = Position(ticket=400, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
                        open_price=1.1000, current_price=1.1050, stop_loss=1.0950, take_profit=1.1100, profit=50.0, magic=0)
+        mock_broker._positions = [pos]
         rec = registry.adopt_position(pos, mode=ManagementMode.PROTECT)
         assessment = AdoptionAssessment(ticket=400, symbol="EURUSD.m", direction=OrderType.BUY,
                                         classification=PositionClass.MANUAL, action="BREAK_EVEN",
@@ -821,10 +827,11 @@ class TestManualPositionManagement(unittest.TestCase):
         self.assertEqual(len(res["detected_positions"]), 0)
 
         # Restore connection
-        mock_broker.get_positions = lambda symbol=None: [
+        mock_broker._positions = [
             Position(ticket=513, symbol="EURUSD.m", order_type=OrderType.BUY, volume=0.1,
                      open_price=1.1000, current_price=1.1010, stop_loss=0.0, take_profit=0.0, profit=10.0, magic=0)
         ]
+        mock_broker.get_positions = lambda symbol=None: list(mock_broker._positions)
         res2 = detector.run_cycle(
             market_data_candles_m15={"EURUSD.m": self.candles_m15},
             symbol_info_map={"EURUSD.m": self.symbol_eurusd}

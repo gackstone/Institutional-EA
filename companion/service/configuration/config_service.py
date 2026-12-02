@@ -103,11 +103,6 @@ class ConfigurationService:
         if not (0.05 <= risk_pct <= 2.0):
             errors.append(f"risk_percentage ({risk_pct}) must be between 0.05% and 2.00%.")
 
-        # Note: Daily-loss limits are disabled per architecture directive
-        max_daily = float(risk.get("max_daily_loss_percent", 0.0))
-        if max_daily > 0 and not (0.5 <= max_daily <= 20.0):
-            errors.append(f"max_daily_loss_percent ({max_daily}) must be between 0.5% and 20.0%.")
-
         max_agg = float(risk.get("max_aggregate_open_risk_percent", 6.0))
         if not (0.5 <= max_agg <= 25.0):
             errors.append(f"max_aggregate_open_risk_percent ({max_agg}) must be between 0.5% and 25.0%.")
@@ -195,11 +190,6 @@ class ConfigurationService:
             raise ConfigurationValidationError("; ".join(preview["errors"]))
 
         proposed = preview["proposed"]
-        if "risk" in proposed:
-            proposed["risk"]["max_daily_loss_enabled"] = False
-            proposed["risk"]["max_daily_loss_percent"] = 0.0
-        if "settings" in proposed and "MAX_DAILY_LOSS_ENABLED" in proposed["settings"]:
-            proposed["settings"]["MAX_DAILY_LOSS_ENABLED"] = False
         self._write_json(self.settings_path, proposed["settings"])
         self._write_json(self.risk_path, proposed["risk"])
         self._write_json(self.strategy_path, proposed["strategy"])

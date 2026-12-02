@@ -486,7 +486,6 @@ export const IPC = {
       apiUrl: "https://arcadefx.live/api/v1",
       tradingMode: "CONTINUOUS_SCALPING",
       riskPerTradePct: 1.0,
-      maxDailyLossPct: 0.0,
       bridgeHost: "127.0.0.1",
       bridgePort: 5555,
       ipcPort: 5556,

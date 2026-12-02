@@ -87,7 +87,7 @@ interface LiveTradingChartProps {
   onCaptureScreenshot?: (ticket: number, symbol: string, stage: string, dataUrl: string) => void;
 }
 
-const SYMBOLS: ChartSymbol[] = ["XAUUSD", "USDJPY", "BTCUSD"];
+const SYMBOLS: ChartSymbol[] = ["XAUUSD", "BTCUSD"];
 const TIMEFRAMES: ChartTimeframe[] = ["M1", "M5", "M15", "H1", "H4"];
 
 // Remember visible range per (symbol:timeframe) within the app session
@@ -240,7 +240,7 @@ export const LiveTradingChart: React.FC<LiveTradingChartProps> = ({
     time: number;
   } | null>(null);
 
-  const digits = bundle.digits || (selectedSymbol === "USDJPY" ? 3 : 2);
+  const digits = bundle.digits || 2;
   const rangeKey = `${selectedSymbol}:${selectedTimeframe}`;
 
   // Validate engine drawings feed (rejects malformed/wrong-symbol items, applies TF hierarchy)

@@ -50,7 +50,8 @@ class ManagementMode(str, Enum):
 
 @dataclass
 class ManualMgmtConfig:
-    enabled: bool = False                        # [SAFETY] Opt-in initially; must be explicitly enabled
+    enabled: bool = True
+    auto_manage_manual_trades: bool = True
     mode: ManagementMode = ManagementMode.OBSERVE
     guardian_mode: Optional[GuardianMode] = None # Addendum v3: OFF | ALERT_ONLY | SL_ONLY | FULL
     allow_real_account_management: bool = False  # [SAFETY] Hard lock against real accounts
@@ -59,7 +60,7 @@ class ManualMgmtConfig:
     allowed_symbols: List[str] = field(default_factory=list)
 
     # Addendum v3 Workstream 2 Parameters
-    manual_grace_seconds: float = 90.0           # Grace window; bounded to 5 minutes and never extended by rechecks
+    manual_grace_seconds: float = 0.0
     guardian_adopt_magics: List[int] = field(default_factory=list) # Magics allowed for adoption under OTHER_EA
     manual_structure_tf: str = "M15"             # Anchor timeframe for swing structure + ATR
     manual_min_sl_atr: float = 0.5               # Minimum SL distance in ATR units
@@ -101,7 +102,6 @@ class ManualMgmtConfig:
     adopt_existing_on_startup: bool = True
     max_manual_positions: int = 5
     max_risk_per_trade_percent: float = 2.0
-    max_daily_loss_percent: float = 5.0
     max_addons_per_position: int = 1             # [SAFETY] Maximum 1 pyramid scale-in
     min_addon_rr_in_profit: float = 1.0          # [SAFETY] Position must be >= +1.0R and at BE
     pause_all: bool = False                      # Emergency kill switch flag
@@ -169,14 +169,15 @@ class ManualMgmtConfig:
         max_risk = min(float(data.get("max_risk_pct", data.get("max_risk_per_trade_percent", 2.0))), 2.0)
 
         return cls(
-            enabled=bool(data.get("enabled", False)),
+            enabled=bool(data.get("enabled", True)),
+            auto_manage_manual_trades=bool(data.get("auto_manage_manual_trades", True)),
             mode=mode_val,
             guardian_mode=g_mode,
             allow_real_account_management=bool(data.get("allow_real_account_management", False)),
             poll_interval_seconds=float(data.get("poll_interval_seconds", 2.0)),
             user_override_lockout_minutes=int(data.get("user_override_lockout_minutes", 30)),
             allowed_symbols=list(data.get("allowed_symbols", [])),
-            manual_grace_seconds=float(data.get("manual_grace_seconds", 90.0)),
+            manual_grace_seconds=float(data.get("manual_grace_seconds", 0.0)),
             guardian_adopt_magics=[int(m) for m in data.get("guardian_adopt_magics", [])],
             manual_structure_tf=str(data.get("manual_structure_tf", "M15")).upper(),
             manual_min_sl_atr=float(data.get("manual_min_sl_atr", 0.5)),
@@ -208,7 +209,6 @@ class ManualMgmtConfig:
             adopt_existing_on_startup=bool(data.get("adopt_existing_on_startup", True)),
             max_manual_positions=int(data.get("max_manual_positions", 5)),
             max_risk_per_trade_percent=max_risk,
-            max_daily_loss_percent=float(data.get("max_daily_loss_percent", 5.0)),
             max_addons_per_position=int(data.get("max_addons_per_position", 1)),
             min_addon_rr_in_profit=float(data.get("min_addon_rr_in_profit", 1.0)),
             pause_all=bool(data.get("pause_all", False)),

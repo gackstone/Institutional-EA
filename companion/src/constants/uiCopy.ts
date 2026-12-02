@@ -42,7 +42,7 @@ export const UI_COPY = {
   kpis: {
     balEq: { label: "Bal / Eq", tooltip: "Account Balance & Live Equity" },
     todayPnl: { label: "Today P&L", tooltip: "Today realized + floating P&L in USD and R-multiples" },
-    dailyLoss: { label: "Daily Loss", tooltip: "Realized and floating equity loss since UTC day start vs the configured daily entry lock" },
+    dailyLoss: { label: "Realized P&L Today", tooltip: "Closed trade profit and loss recorded today" },
     ddCap: { label: "DD vs Cap", tooltip: "Total account drawdown vs maximum drawdown cap" },
     openExp: { label: "Open Exp", tooltip: "Active exposure: open positions & pending orders" },
   },

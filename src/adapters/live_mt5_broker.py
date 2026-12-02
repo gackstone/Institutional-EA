@@ -152,7 +152,7 @@ class LiveMT5Broker(BrokerAdapter):
                         broker_identity=f"{acc_info.broker_server}:{acc_info.account_number}",
                         magic=int(p.magic),
                         comment=str(p.comment),
-                        open_time=datetime.fromtimestamp(p.time, timezone.utc) if p.time else datetime.now(timezone.utc),
+                        open_time=datetime.fromtimestamp(p.time - int(getattr(self.bridge, "broker_utc_offset", 0)), timezone.utc) if p.time else datetime.now(timezone.utc),
                     )
                 )
             return positions
@@ -237,7 +237,7 @@ class LiveMT5Broker(BrokerAdapter):
                     if isinstance(t_val, str):
                         t = datetime.fromisoformat(t_val)
                     elif isinstance(t_val, (int, float)):
-                        t = datetime.fromtimestamp(t_val, timezone.utc)
+                        t = datetime.fromtimestamp(t_val - int(getattr(self.bridge, "broker_utc_offset", 0)), timezone.utc)
                     else:
                         t = datetime.now(timezone.utc)
                     candles.append(
@@ -273,7 +273,7 @@ class LiveMT5Broker(BrokerAdapter):
             for r in rates:
                 candles.append(
                     Candle(
-                        time=datetime.fromtimestamp(r["time"], timezone.utc),
+                        time=datetime.fromtimestamp(r.get("time_utc", r["time"]), timezone.utc),
                         open=float(r["open"]),
                         high=float(r["high"]),
                         low=float(r["low"]),
@@ -372,7 +372,7 @@ class LiveMT5Broker(BrokerAdapter):
                     error_message=f"mt5.order_send returned None: {err}",
                     raw_response={"error": err},
                 )
-            success = result.retcode == mt5.TRADE_RETCODE_DONE
+            success = result.retcode in (mt5.TRADE_RETCODE_DONE, getattr(mt5, "TRADE_RETCODE_PLACED", 10008))
             return OrderResult(
                 success=success,
                 ticket=int(result.order),

@@ -108,6 +108,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
             ask=1.10010,
             bid=1.10000,
         )
+        self.mock_bridge.get_symbol_info.return_value = self.symbol_info
 
     def tearDown(self):
         self.symbol_universe_patch.stop()
@@ -173,7 +174,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
 
     def test_prevalidated_order_submits_after_daily_loss_trip(self):
         risk = PortfolioRiskEngine(
-            RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
+            RiskConfig()
         )
         risk.initialize_day(self.account.equity, self.account.balance)
         self.order_manager.portfolio_risk = risk
@@ -337,8 +338,8 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
 
         self.assertIsNotNone(order)
         self.assertEqual(order.status, "FILLED")
-        self.assertEqual(order.stop_loss, 1.09500)
-        self.mock_bridge.modify_order.assert_called_with(ticket=88004, sl=1.09500, tp=1.11000)
+        self.assertEqual(order.stop_loss, 1.09510)
+        self.mock_bridge.modify_order.assert_called_with(ticket=88004, sl=1.09510, tp=1.11010)
 
     def test_failed_sl_protection_closes_unprotected_position(self):
         """

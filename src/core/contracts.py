@@ -336,7 +336,6 @@ class AccountInfo:
     initial_balance: float = 0.0
     daily_loss_pct: float = 0.0
     drawdown_pct: float = 0.0
-    remaining_daily_loss: float = 500.0
     remaining_drawdown: float = 1000.0
     profit_target_pct: float = 10.0
     trading_days: int = 0

@@ -173,6 +173,20 @@ class ManualMgmtExecutor:
                 )
 
                 if res.success or res.retcode == 10009:  # TRADE_RETCODE_DONE
+                    # Treat the broker position snapshot as authoritative; do not
+                    # mark adoption complete until both requested levels are visible.
+                    try:
+                        verified = self.broker.get_positions(symbol=pos.symbol)
+                        verified_pos = next((p for p in verified if int(p.ticket) == ticket), None)
+                    except Exception as exc:
+                        verified_pos = None
+                        logger.warning("SLTP_VERIFY_RETRY ticket=%s error=%s", ticket, exc)
+                    if verified_pos is None or abs(float(verified_pos.stop_loss) - target_sl) > tol or abs(float(verified_pos.take_profit) - target_tp) > tol:
+                        last_err = "Broker accepted modification but fresh MT5 position did not confirm requested SL/TP."
+                        if attempt < self.max_retries:
+                            time.sleep(self.backoff_sec * attempt)
+                            continue
+                        break
                     self.registry.record_bot_modification(
                         ticket=ticket,
                         new_sl=target_sl if target_sl > 0 else None,

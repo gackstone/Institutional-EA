@@ -8,7 +8,6 @@ user_override_lockout_minutes: 30
 allowed_symbols:
   - "EURUSD"
   - "GBPUSD"
-  - "USDJPY"
   - "XAUUSD"
 break_even_activation_r: 1.0
 break_even_buffer_points: 10.0

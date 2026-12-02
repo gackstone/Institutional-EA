@@ -43,7 +43,6 @@ class AccountProfileConfig:
     risk_percent_per_trade: float = 1.0
     max_total_open_risk_percent: float = 6.0
     max_open_positions: int = 100
-    max_daily_loss_percent: float = 0.0
     max_total_drawdown_percent: float = 10.0
     safety_buffer_percent: float = 80.0
     profit_target_percent: float = 10.0
@@ -64,7 +63,6 @@ def get_default_account_profiles() -> Dict[str, AccountProfileConfig]:
             risk_percent_per_trade=1.0,
             max_total_open_risk_percent=6.0,
             max_open_positions=100,
-            max_daily_loss_percent=0.0,
             max_total_drawdown_percent=10.0,
             safety_buffer_percent=90.0,
             profit_target_percent=10.0,
@@ -88,7 +86,6 @@ def get_default_account_profiles() -> Dict[str, AccountProfileConfig]:
             risk_percent_per_trade=1.0,
             max_total_open_risk_percent=2.0,
             max_open_positions=100,
-            max_daily_loss_percent=0.0,
             max_total_drawdown_percent=6.0,
             safety_buffer_percent=85.0,
             profit_target_percent=0.0,
@@ -115,7 +112,6 @@ def get_default_account_profiles() -> Dict[str, AccountProfileConfig]:
             risk_percent_per_trade=0.5,
             max_total_open_risk_percent=1.5,
             max_open_positions=100,
-            max_daily_loss_percent=0.0,
             max_total_drawdown_percent=8.0,
             safety_buffer_percent=80.0,
             profit_target_percent=10.0,
@@ -142,7 +138,6 @@ def get_default_account_profiles() -> Dict[str, AccountProfileConfig]:
             risk_percent_per_trade=1.0,
             max_total_open_risk_percent=5.0,
             max_open_positions=100,
-            max_daily_loss_percent=0.0,
             max_total_drawdown_percent=15.0,
             safety_buffer_percent=90.0,
             profit_target_percent=0.0,
@@ -172,8 +167,12 @@ class RiskConfig:
     risk_percentage: float = 1.0
     max_risk_pct: float = 2.0
     sizing_reference: str = "EQUITY"
-    max_daily_loss_enabled: bool = False
-    max_daily_loss_percent: float = 0.0
+    enforce_aggregate_risk: bool = False
+    enforce_capacity: bool = False
+    enforce_session_mode: bool = False
+    enforce_quality_gate: bool = False
+    enforce_profile_rules: bool = False
+    enforce_drawdown_buffer: bool = False
     max_weekly_loss_percent: float = 4.0
     max_drawdown_protection_enabled: bool = True
     max_aggregate_open_risk_percent: float = 6.0
@@ -327,7 +326,6 @@ class AppConfig:
     auto_rescan_after_closure: bool = True
     multi_symbol_execution: bool = True
     risk_profile: str = "ADAPTIVE_SCALPING"
-    max_daily_loss_enabled: bool = False
     max_drawdown_protection_enabled: bool = True
     live_trading_enabled: bool = False  # [GROUND RULE 3] Explicit flag required for live trading
     legacy_filters_enabled: bool = False  # False = bypass all legacy day-trading filters; True = restore original gating
@@ -456,7 +454,6 @@ class AppConfig:
                         ("PARTIAL_PROFIT_ENABLED", "partial_profit_enabled"),
                         ("AUTO_RESCAN_AFTER_CLOSURE", "auto_rescan_after_closure"),
                         ("MULTI_SYMBOL_EXECUTION", "multi_symbol_execution"),
-                        ("MAX_DAILY_LOSS_ENABLED", "max_daily_loss_enabled"),
                         ("MAX_DRAWDOWN_PROTECTION_ENABLED", "max_drawdown_protection_enabled"),
                         ("LEGACY_FILTERS_ENABLED", "legacy_filters_enabled"),
                     ]:

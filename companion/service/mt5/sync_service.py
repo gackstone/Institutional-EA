@@ -22,6 +22,7 @@ from companion.service.events.event_bus import EventBus
 from src.core.contracts import AccountInfo, Position, SymbolInfo
 from src.data.market_feed import (
     detect_broker_utc_offset_sec,
+    convert_broker_time_to_utc,
     fetch_live_quote,
     fetch_ohlc_candles,
     load_broker_symbol_map,
@@ -350,6 +351,7 @@ class MT5SyncService:
             if self.bridge.is_connected():
                 try:
                     acc_obj = self.bridge.get_account()
+                    self.broker_utc_offset_seconds = int(getattr(self.bridge, "broker_utc_offset", 0) or 0)
                     raw_positions = self.bridge.get_positions() or []
                     ord_res = self.bridge.send_request({"action": "ORDERS"})
                     if isinstance(ord_res, dict) and ord_res.get("status") == "SUCCESS":
@@ -389,8 +391,10 @@ class MT5SyncService:
                         for p in pos_list:
                             from src.core.contracts import OrderType
                             raw_t = int(getattr(p, "time", 0) or 0)
+                            broker_offset = detect_broker_utc_offset_sec(mt5, now_utc=datetime.now(timezone.utc))
+                            self.broker_utc_offset_seconds = broker_offset
                             open_dt = (
-                                datetime.fromtimestamp(raw_t, tz=timezone.utc)
+                                convert_broker_time_to_utc(raw_t, broker_offset)
                                 if raw_t > 0
                                 else datetime.now(timezone.utc)
                             )
@@ -748,7 +752,7 @@ class MT5SyncService:
                 "swap": round(float(getattr(p, "swap", 0.0)), 2),
                 "magic": magic,
                 "ownership": ownership,
-                "guardian_status": "UNMANAGED" if ownership != "BOT" else "MANAGED",
+                "guardian_status": "MANAGED" if ownership == "BOT" else "UNMANAGED",
                 "guardian_mode": None,
                 "skip_reason_code": None,
                 "comment": str(getattr(p, "comment", "")),
@@ -838,12 +842,12 @@ class MT5SyncService:
                 close_price = float(getattr(d, "price", 0.0) or 0.0)
                 close_ts = int(getattr(d, "time", 0) or 0)
                 opened_iso = (
-                    datetime.fromtimestamp(open_ts, tz=timezone.utc).isoformat()
+                    convert_broker_time_to_utc(open_ts, self.broker_utc_offset_seconds).isoformat()
                     if open_ts > 0
                     else datetime.now(timezone.utc).isoformat()
                 )
                 closed_iso = (
-                    datetime.fromtimestamp(close_ts, tz=timezone.utc).isoformat()
+                    convert_broker_time_to_utc(close_ts, self.broker_utc_offset_seconds).isoformat()
                     if close_ts > 0
                     else datetime.now(timezone.utc).isoformat()
                 )

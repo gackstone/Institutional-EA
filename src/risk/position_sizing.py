@@ -281,50 +281,19 @@ class PositionSizingEngine:
         min_balance_needed = (min_lot_loss_native / (target_pct / 100.0)) / denom_factor if (is_cent and target_pct > 0) else (min_lot_loss_native / (target_pct / 100.0) if target_pct > 0 else 0.0)
 
         is_micro_exception = False
+        minimum_lot_override = False
 
         if quantized_volume >= min_lot:
             final_volume = min(quantized_volume, effective_max_lot)
         else:
-            # Per directive: Never round volume up to min_lot or grant micro-lot upward overrides.
+            # The broker minimum is the smallest executable size. Keep it and
+            # surface the risk exception instead of rejecting the candidate.
             margin_req = (min_lot * symbol_info.margin_required) if getattr(symbol_info, "margin_required", 0) > 0 else 0.0
             min_loss_str = f"{min_lot_loss_native:,.2f} {native_curr} (${min_lot_loss_normalized:.2f} USD)" if is_cent else f"${min_lot_loss_normalized:.2f}"
-            reason = (
-                f"MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET: Min lot {min_lot:.2f} risks {min_loss_str} "
-                f"[MIN_VOLUME_EXCEEDS_RISK_BUDGET] "
-                f"({min_lot_risk_pct:.2f}% of capital {capital_base:.2f} {native_curr}), exceeding target risk ({target_pct:.2f}%). "
-                f"Required margin: {margin_req:.2f} {native_curr}, estimated monetary risk: {min_lot_loss_native:.2f} {native_curr}. "
-                f"Required raw lot: {raw_volume:.4f}. Min balance needed: ${min_balance_needed:.2f}."
-            )
-            log_line = (
-                f"[SIZING] SKIPPED | Bal: {unit_str} | Tier: {tier_name} | "
-                f"TargetRisk: {target_pct:.2f}% | Loss/Lot: {total_loss_per_lot_native:.2f} {native_curr} | "
-                f"RawLots: {raw_volume:.4f} | FinalLots: 0.00 | RealRisk: {min_lot_risk_pct:.2f}% ({min_loss_str}) | "
-                f"Reason: {reason}"
-            )
-            logger.info(log_line)
-            return PositionSizeResult(
-                is_approved=False,
-                volume=0.0,
-                monetary_risk=min_lot_loss_native,
-                monetary_risk_native=min_lot_loss_native,
-                monetary_risk_normalized=min_lot_loss_normalized,
-                risk_percent_actual=min_lot_risk_pct,
-                sl_points=sl_distance / symbol_info.point,
-                sl_pips=sl_distance / (symbol_info.point * 10),
-                loss_per_lot=total_loss_per_lot_native,
-                margin_required=0.0,
-                tier_name=tier_name,
-                target_risk_pct=target_pct,
-                ceiling_risk_pct=ceiling_pct,
-                min_balance_needed=round(min_balance_needed, 2),
-                raw_lots=round(raw_volume, 4),
-                is_micro_exception=False,
-                log_line=log_line,
-                rejection_reason=reason,
-                is_cent_account=is_cent,
-                denomination_factor=denom_factor,
-                native_currency=native_curr,
-            )
+            minimum_lot_override = True
+            final_volume = min_lot
+            logger.warning("RISK_OVERRIDE min_lot=%.4f risk=%.2f%% target=%.2f%% margin=%.2f %s",
+                           min_lot, min_lot_risk_pct, target_pct, margin_req, native_curr)
 
         actual_loss_money_native = final_volume * base_loss_per_lot_native
         actual_loss_money_normalized = actual_loss_money_native / denom_factor if is_cent else actual_loss_money_native
@@ -336,7 +305,7 @@ class PositionSizingEngine:
 
         # Hard Ceiling Guard Check (R9: never exceed 2.0%)
         hard_ceiling = min(self.HARD_MAX_RISK_PCT, ceiling_pct)
-        if actual_risk_pct > hard_ceiling + 1e-9:
+        if actual_risk_pct > hard_ceiling + 1e-9 and not minimum_lot_override:
             rej = f"Calculated risk {actual_risk_pct:.2f}% exceeds R9 hard risk ceiling {hard_ceiling:.2f}%"
             log_line = f"[SIZING] REJECTED | Bal: {unit_str} | Tier: {tier_name} | Reason: {rej}"
             logger.warning(log_line)

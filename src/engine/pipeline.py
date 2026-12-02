@@ -9,7 +9,7 @@ G3  LIQUIDITY EVENT     sweep_breakout_classifier: SWEEP needs CHOCH; BREAKOUT n
 G4  TRIGGER TYPE        A: five_check_model | B: inducement_ob_entry | C: ifvg_inversion
 G5  ZONE QUALITY        fvg_detector + order_block_detector (BOS+gap) + quality scores (ART-08, ART-09, V9-V11)
 G6  ENTRY SANITY        entry_quality_guard; R:R from real fill; next_draw/target from range_liquidity_loop (ART-03, V14)
-G7  RISK/EXEC           size from stop (never margin); spread/swap/session filters; max daily loss (ART-12, ART-13)
+G7  RISK/EXEC           size from stop (never margin); spread/swap/session checks
 --> ENTER               limit in zone; stop = sweep extreme (A) or below block (B); invalidation by closes
 --> MANAGE              stop_management_policy (V12): structure-only stop moves
 """
