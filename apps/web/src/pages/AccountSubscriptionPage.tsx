@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   AlertTriangle,
   Check,
@@ -9,7 +9,6 @@ import {
   RefreshCw,
   ShieldAlert,
   Trash2,
-  Upload,
   Wallet,
 } from "lucide-react";
 import {
@@ -22,7 +21,7 @@ import {
 } from "@institutional-ea/cloud-contract";
 import { Link } from "../lib/router";
 import { useAuth } from "../context/AuthContext";
-import { supabaseDb, supabaseStorage } from "../lib/supabaseClient";
+import { supabaseDb } from "../lib/supabaseClient";
 
 function statusTone(status: SubscriptionStatus): string {
   switch (status) {
@@ -54,6 +53,7 @@ export const AccountSubscriptionPage: React.FC = () => {
     subscription,
     entitlement,
     payments,
+    invoices,
     devices,
     loading,
     refreshAccount,
@@ -63,12 +63,22 @@ export const AccountSubscriptionPage: React.FC = () => {
   const [amountSent, setAmountSent] = useState<string>(String(BINANCE_USDT_TRC20_CONFIG.amountUsdt));
   const [txid, setTxid] = useState("");
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 16));
-  const [proofFile, setProofFile] = useState<File | null>(null);
   const [networkConfirmed, setNetworkConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
+  const [creatingInvoice, setCreatingInvoice] = useState(false);
+  const activeInvoice = invoices.find((item) => item.status === "PENDING_PAYMENT" && Date.parse(item.expires_at) > Date.now());
+  const [invoiceSeconds, setInvoiceSeconds] = useState(0);
+
+  useEffect(() => {
+    if (!activeInvoice) { setInvoiceSeconds(0); return; }
+    const update = () => setInvoiceSeconds(Math.max(0, Math.floor((Date.parse(activeInvoice.expires_at) - Date.now()) / 1000)));
+    update();
+    const timer = window.setInterval(update, 1000);
+    return () => window.clearInterval(timer);
+  }, [activeInvoice?.id, activeInvoice?.expires_at]);
 
   if (!session) {
     return (
@@ -114,6 +124,10 @@ export const AccountSubscriptionPage: React.FC = () => {
     const numericAmount = Number(amountSent);
     const isoDate = paymentDate ? new Date(paymentDate).toISOString() : "";
 
+    if (!activeInvoice) {
+      setSubmitError("Create a payment invoice before submitting a transaction.");
+      return;
+    }
     const check = validatePaymentSubmission({
       amountSent: numericAmount,
       transactionReference: trimmedTxid,
@@ -138,26 +152,14 @@ export const AccountSubscriptionPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      let proofPath: string | null = null;
-      if (proofFile) {
-        proofPath = await supabaseStorage.uploadPaymentProof(
-          session.access_token,
-          session.user.id,
-          proofFile
-        );
-      }
-
       await supabaseDb.submitBinancePayment(session.access_token, {
-        user_id: session.user.id,
-        subscription_id: subscription?.id ?? null,
+        invoice_id: activeInvoice.id,
         amount: numericAmount,
         transaction_reference: trimmedTxid,
         payment_date: isoDate,
-        proof_file_path: proofPath,
       });
 
       setTxid("");
-      setProofFile(null);
       setNetworkConfirmed(false);
       setSubmitSuccess(
         "Payment submitted for administrator verification. Your subscription will activate once the TRC20 deposit is verified."
@@ -172,6 +174,19 @@ export const AccountSubscriptionPage: React.FC = () => {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleCreateInvoice = async () => {
+    setSubmitError(null);
+    setCreatingInvoice(true);
+    try {
+      await supabaseDb.createPaymentInvoice(session.access_token);
+      await refreshAccount();
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : "Could not create a payment invoice.");
+    } finally {
+      setCreatingInvoice(false);
     }
   };
 
@@ -356,9 +371,17 @@ export const AccountSubscriptionPage: React.FC = () => {
           <div className="border-b border-white/[0.07] pb-4">
             <h2 className="text-base font-bold text-white">Submit Payment for Verification</h2>
             <p className="mt-1 text-xs text-[#9CA3AF]">
-              Workflow: Pending Payment → Submitted for Verification → Under Review → Approved /
-              Rejected → Subscription Activated
+              Send USDT only after creating an authenticated invoice. Submitted transactions require administrator verification.
             </p>
+            {activeInvoice ? (
+              <div className="mt-3 rounded-lg border border-blue-500/25 bg-blue-500/[0.07] p-3 text-xs text-blue-100">
+                Invoice <strong className="font-mono">{activeInvoice.invoice_reference}</strong> · {activeInvoice.expected_amount} USDT · expires in {Math.floor(invoiceSeconds / 60)}:{String(invoiceSeconds % 60).padStart(2, "0")}
+              </div>
+            ) : (
+              <button type="button" onClick={handleCreateInvoice} disabled={creatingInvoice} className="mt-3 rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60">
+                {creatingInvoice ? "Creating Invoice…" : "Proceed to Secure Payment"}
+              </button>
+            )}
           </div>
 
           <ol className="mt-4 space-y-1.5 rounded-xl border border-white/[0.06] bg-[#0D0E11] p-4 text-xs text-[#D1D5DB]">
@@ -392,7 +415,7 @@ export const AccountSubscriptionPage: React.FC = () => {
                 <input
                   type="number"
                   step="0.01"
-                  min={BINANCE_USDT_TRC20_CONFIG.amountUsdt}
+                  min={activeInvoice?.expected_amount ?? BINANCE_USDT_TRC20_CONFIG.amountUsdt}
                   required
                   value={amountSent}
                   onChange={(e) => setAmountSent(e.target.value)}
@@ -423,30 +446,9 @@ export const AccountSubscriptionPage: React.FC = () => {
                 required
                 value={txid}
                 onChange={(e) => setTxid(e.target.value)}
-                placeholder="Paste your 64-character TRON TXID or Binance transfer ID"
+                placeholder="Paste the 64-character TRON transaction hash"
                 className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0D0E11] px-3 py-2.5 font-mono text-xs text-white placeholder-[#6B7280] focus:border-[#3B82F6] focus:outline-none"
               />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-[#D1D5DB]">
-                Optional Receipt Screenshot (PNG/JPG/PDF, max 5 MB)
-              </label>
-              <label className="mt-1.5 flex cursor-pointer items-center justify-between rounded-lg border border-dashed border-white/15 bg-[#0D0E11] px-3.5 py-2.5 text-xs text-[#9CA3AF] hover:border-white/30">
-                <span className="truncate">
-                  {proofFile ? proofFile.name : "Select receipt screenshot (optional)"}
-                </span>
-                <Upload className="h-4 w-4 shrink-0 text-[#3B82F6]" />
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp,application/pdf"
-                  className="hidden"
-                  onChange={(e) => setProofFile(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              <p className="mt-1 text-[11px] text-[#6B7280]">
-                Note: A screenshot assists review but is not proof of an on-chain transaction.
-              </p>
             </div>
 
             <label className="flex items-start gap-2.5 rounded-lg border border-white/[0.07] bg-[#0D0E11] p-3 text-xs text-[#D1D5DB]">
@@ -468,7 +470,7 @@ export const AccountSubscriptionPage: React.FC = () => {
 
             <button
               type="submit"
-              disabled={submitting}
+              disabled={submitting || !activeInvoice}
               className="w-full rounded-xl bg-[#3B82F6] py-3 text-sm font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60"
             >
               {submitting ? "Submitting Payment..." : "Submit Payment for Verification"}
@@ -483,6 +485,18 @@ export const AccountSubscriptionPage: React.FC = () => {
           <Clock className="h-4 w-4 text-[#3B82F6]" />
           <h2 className="text-base font-bold text-white">Payment & Transaction History</h2>
         </div>
+
+        {invoices.length > 0 && <div className="mt-4 space-y-2">
+          {invoices.map((invoice) => (
+            <div key={invoice.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.06] bg-[#0D0E11] px-3 py-2 text-xs">
+              <span className="font-mono text-white">{invoice.invoice_reference}</span>
+              <span>{invoice.expected_amount} {invoice.currency} · {invoice.network}</span>
+              <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 font-semibold">{(invoice.status === "PENDING_PAYMENT" && Date.parse(invoice.expires_at) <= Date.now() ? "EXPIRED" : invoice.status).replace(/_/g, " ")}</span>
+              {invoice.transaction_hash && <a className="font-mono text-blue-300 underline" href={`https://tronscan.org/#/transaction/${encodeURIComponent(invoice.transaction_hash)}`} target="_blank" rel="noreferrer">View TXID</a>}
+              {invoice.rejection_reason && <span className="text-red-300">{invoice.rejection_reason}</span>}
+            </div>
+          ))}
+        </div>}
 
         {payments.length === 0 ? (
           <p className="mt-4 text-xs text-[#9CA3AF]">

@@ -106,6 +106,14 @@ test("validateTransactionReference and validatePaymentSubmission reject malforme
   assert.equal(unconfirmed.valid, false);
 });
 
+test("TRC20 payment references accept only a 64-character hexadecimal transaction hash", () => {
+  const hash = "a".repeat(64);
+  assert.equal(validateTransactionReference(hash).valid, true);
+  assert.equal(validateTransactionReference("x".repeat(64)).valid, false);
+  assert.equal(validateTransactionReference("a".repeat(63)).valid, false);
+  assert.equal(validateTransactionReference("internal_1234567890123456").valid, false);
+});
+
 test("validateEmail and validateStrongPassword enforce strong account security", () => {
   assert.equal(validateEmail("trader@institutionalea.com"), true);
   assert.equal(validateEmail("not-an-email"), false);

@@ -16,6 +16,8 @@ import {
   type AuditLogRecord,
   type DeviceRecord,
   type PaymentRecord,
+  type PaymentInvoiceRecord,
+  type PaymentReviewNoteRecord,
   type ProfileRecord,
   type SubscriptionRecord,
 } from "@institutional-ea/cloud-contract";
@@ -34,9 +36,13 @@ export const AdminDashboardPage: React.FC = () => {
   const [profiles, setProfiles] = useState<ProfileRecord[]>([]);
   const [subscriptions, setSubscriptions] = useState<SubscriptionRecord[]>([]);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [invoices, setInvoices] = useState<PaymentInvoiceRecord[]>([]);
+  const [reviewNotes, setReviewNotes] = useState<PaymentReviewNoteRecord[]>([]);
   const [devices, setDevices] = useState<DeviceRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
+  const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
+  const [manuallyVerified, setManuallyVerified] = useState<Record<string, boolean>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
@@ -44,16 +50,20 @@ export const AdminDashboardPage: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const [profs, subs, pmts, devs, logs] = await Promise.all([
+      const [profs, subs, pmts, invs, notes, devs, logs] = await Promise.all([
         supabaseDb.adminListProfiles(session.access_token),
         supabaseDb.adminListSubscriptions(session.access_token),
         supabaseDb.adminListPayments(session.access_token),
+        supabaseDb.adminListPaymentInvoices(session.access_token),
+        supabaseDb.adminListPaymentReviewNotes(session.access_token),
         supabaseDb.adminListDevices(session.access_token),
         supabaseDb.adminListAuditLogs(session.access_token),
       ]);
       setProfiles(profs);
       setSubscriptions(subs);
       setPayments(pmts);
+      setInvoices(invs);
+      setReviewNotes(notes);
       setDevices(devs);
       setAuditLogs(logs);
     } catch (err) {
@@ -92,8 +102,13 @@ export const AdminDashboardPage: React.FC = () => {
     setError(null);
     setActionFeedback(null);
     const reason = (rejectReasons[paymentId] || "").trim();
-    if (decision === "reject" && reason.length < 5) {
-      setError("Please enter a rejection reason (at least 5 characters) before rejecting.");
+    if (decision === "reject" && reason.length < 12) {
+      setError("Please enter a clear rejection reason (at least 12 characters) before rejecting.");
+      return;
+    }
+    const notes = (verificationNotes[paymentId] || reason).trim();
+    if (decision === "approve" && (!manuallyVerified[paymentId] || notes.length < 12)) {
+      setError("Confirm each TRONSCAN check and add at least 12 characters of verification notes before approval.");
       return;
     }
 
@@ -103,6 +118,8 @@ export const AdminDashboardPage: React.FC = () => {
         payment_id: paymentId,
         decision,
         rejection_reason: decision === "reject" ? reason : undefined,
+        verification_notes: notes,
+        manually_verified: manuallyVerified[paymentId] === true,
       });
       setActionFeedback(`Payment ${paymentId.slice(0, 8)} updated (${decision}).`);
       await loadAdminData();
@@ -227,6 +244,7 @@ export const AdminDashboardPage: React.FC = () => {
             ) : (
               payments.map((p) => {
                 const userProf = profileById.get(p.user_id);
+                const invoice = invoices.find((item) => item.id === p.invoice_id);
                 const actionable = p.status === "submitted" || p.status === "under_review" || p.status === "pending";
                 return (
                   <div
@@ -245,6 +263,9 @@ export const AdminDashboardPage: React.FC = () => {
                         <div className="mt-1 break-all font-mono text-[11px] text-blue-300">
                           TXID: {p.transaction_reference}
                         </div>
+                        {invoice && <div className="mt-1 space-y-1 text-[11px] text-[#9CA3AF]">Invoice {invoice.invoice_reference} · Plan {invoice.plan_id}<br />Expected {invoice.expected_amount} USDT · Reported {invoice.reported_amount ?? p.amount} USDT · {invoice.network}<br />Wallet: <span className="font-mono">{invoice.receiving_address}</span><br />Paid {invoice.payment_date ? new Date(invoice.payment_date).toISOString() : "date unavailable"}</div>}
+                        {reviewNotes.filter((note) => note.payment_id === p.id).map((note) => <div key={note.id} className="mt-2 rounded border border-white/[0.06] bg-[#111216] p-2 text-[11px] text-[#9CA3AF]">Internal review note ({new Date(note.created_at).toISOString()}): {note.note}</div>)}
+                        <a className="mt-2 inline-block font-semibold text-blue-300 underline" href={`https://tronscan.org/#/transaction/${encodeURIComponent(p.transaction_reference)}`} target="_blank" rel="noreferrer">Inspect on TRONSCAN</a>
                       </div>
                       <span className="rounded-full border border-white/15 bg-white/5 px-2.5 py-0.5 text-[11px] font-semibold text-white">
                         {formatPaymentStatusLabel(p.status)}
@@ -253,6 +274,10 @@ export const AdminDashboardPage: React.FC = () => {
 
                     {actionable && (
                       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
+                        <>
+                          <textarea value={verificationNotes[p.id] || ""} onChange={(e) => setVerificationNotes((prev) => ({ ...prev, [p.id]: e.target.value }))} placeholder="Internal verification notes (required to approve)" className="min-h-16 min-w-full rounded-lg border border-white/10 bg-[#111216] px-3 py-2 text-xs text-white" />
+                          <label className="flex w-full items-start gap-2 text-[11px] text-[#D1D5DB]"><input type="checkbox" checked={manuallyVerified[p.id] === true} onChange={(e) => setManuallyVerified((prev) => ({ ...prev, [p.id]: e.target.checked }))} /><span>I verified success/confirmation, USDT TRC20 contract, recipient wallet, exact amount, TRON network, and that this TXID has not been used before.</span></label>
+                        </>
                         {p.status !== "under_review" && (
                           <button
                             type="button"
@@ -270,7 +295,7 @@ export const AdminDashboardPage: React.FC = () => {
                           className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 font-semibold text-white hover:bg-emerald-500"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Approve & Activate 30d
+                          Approve & Activate
                         </button>
                         <input
                           type="text"

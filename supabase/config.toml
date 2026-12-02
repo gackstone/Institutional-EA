@@ -37,6 +37,15 @@ file_size_limit = "5MiB"
 [functions.admin-review-payment]
 verify_jwt = true
 
+[functions.create-payment-invoice]
+verify_jwt = true
+
+[functions.submit-payment-invoice]
+verify_jwt = true
+
+[functions.protected-installer-download]
+verify_jwt = true
+
 [functions.admin-manage-subscription]
 verify_jwt = true
 

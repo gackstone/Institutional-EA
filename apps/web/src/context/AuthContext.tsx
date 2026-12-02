@@ -4,6 +4,7 @@ import {
   type DeviceRecord,
   type EffectiveEntitlement,
   type PaymentRecord,
+  type PaymentInvoiceRecord,
   type ProfileRecord,
   type SubscriptionRecord,
 } from "@institutional-ea/cloud-contract";
@@ -24,6 +25,7 @@ interface AuthContextValue {
   subscription: SubscriptionRecord | null;
   entitlement: EffectiveEntitlement;
   payments: PaymentRecord[];
+  invoices: PaymentInvoiceRecord[];
   devices: DeviceRecord[];
   isAdmin: boolean;
   error: string | null;
@@ -41,6 +43,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<ProfileRecord | null>(null);
   const [subscription, setSubscription] = useState<SubscriptionRecord | null>(null);
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
+  const [invoices, setInvoices] = useState<PaymentInvoiceRecord[]>([]);
   const [devices, setDevices] = useState<DeviceRecord[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +54,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfile(null);
       setSubscription(null);
       setPayments([]);
+      setInvoices([]);
       setDevices([]);
     }
   }, []);
@@ -71,16 +75,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(activeSession);
       }
 
-      const [prof, sub, pmts, devs] = await Promise.all([
+      const [prof, sub, pmts, invs, devs] = await Promise.all([
         supabaseDb.getOwnProfile(activeSession.access_token, activeSession.user.id),
         supabaseDb.getOwnSubscription(activeSession.access_token, activeSession.user.id),
         supabaseDb.getOwnPayments(activeSession.access_token, activeSession.user.id),
+        supabaseDb.getOwnPaymentInvoices(activeSession.access_token, activeSession.user.id),
         supabaseDb.getOwnDevices(activeSession.access_token, activeSession.user.id),
       ]);
 
       setProfile(prof);
       setSubscription(sub);
       setPayments(pmts);
+      setInvoices(invs);
       setDevices(devs);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Failed to synchronize account state.";
@@ -122,6 +128,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       subscription,
       entitlement,
       payments,
+      invoices,
       devices,
       isAdmin,
       error,
@@ -137,6 +144,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       subscription,
       entitlement,
       payments,
+      invoices,
       devices,
       isAdmin,
       error,

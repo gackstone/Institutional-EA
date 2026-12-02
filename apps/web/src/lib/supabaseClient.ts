@@ -12,6 +12,8 @@ import type {
   AuditLogRecord,
   DeviceRecord,
   PaymentRecord,
+  PaymentInvoiceRecord,
+  PaymentReviewNoteRecord,
   PlanRecord,
   ProfileRecord,
   SubscriptionRecord,
@@ -351,34 +353,36 @@ export const supabaseDb = {
     );
   },
 
+  async getOwnPaymentInvoices(accessToken: string, userId: string): Promise<PaymentInvoiceRecord[]> {
+    return restFetch<PaymentInvoiceRecord[]>(
+      `payment_invoices?user_id=eq.${encodeURIComponent(userId)}&select=*&order=created_at.desc&limit=50`,
+      accessToken
+    );
+  },
+
   async submitBinancePayment(
     accessToken: string,
     payload: {
-      user_id: string;
-      subscription_id?: string | null;
+      invoice_id: string;
       amount: number;
       transaction_reference: string;
       payment_date: string;
       proof_file_path?: string | null;
     }
-  ): Promise<PaymentRecord> {
-    const rows = await restFetch<PaymentRecord[]>("payments", accessToken, {
-      method: "POST",
-      prefer: "return=representation",
-      body: JSON.stringify({
-        user_id: payload.user_id,
-        subscription_id: payload.subscription_id ?? null,
-        provider: "Binance",
-        network: "TRON (TRC20)",
-        asset: "USDT",
-        amount: payload.amount,
-        transaction_reference: payload.transaction_reference.trim(),
-        payment_date: payload.payment_date,
-        proof_file_path: payload.proof_file_path ?? null,
-        status: "submitted",
-      }),
+  ): Promise<PaymentInvoiceRecord> {
+    const result = await supabaseFunctions.invoke<{ invoice: PaymentInvoiceRecord }>("submit-payment-invoice", accessToken, {
+      invoice_id: payload.invoice_id,
+      amount: payload.amount,
+      txid: payload.transaction_reference.trim(),
+      payment_date: payload.payment_date,
+      network_confirmed: true,
     });
-    return rows[0];
+    return result.invoice;
+  },
+
+  async createPaymentInvoice(accessToken: string): Promise<PaymentInvoiceRecord> {
+    const result = await supabaseFunctions.invoke<{ invoice: PaymentInvoiceRecord }>("create-payment-invoice", accessToken, {});
+    return result.invoice;
   },
 
   async getOwnDevices(accessToken: string, userId: string): Promise<DeviceRecord[]> {
@@ -419,6 +423,20 @@ export const supabaseDb = {
   async adminListPayments(accessToken: string): Promise<PaymentRecord[]> {
     return restFetch<PaymentRecord[]>(
       "payments?select=*&order=submitted_at.desc&limit=200",
+      accessToken
+    );
+  },
+
+  async adminListPaymentInvoices(accessToken: string): Promise<PaymentInvoiceRecord[]> {
+    return restFetch<PaymentInvoiceRecord[]>(
+      "payment_invoices?select=*&order=created_at.desc&limit=200",
+      accessToken
+    );
+  },
+
+  async adminListPaymentReviewNotes(accessToken: string): Promise<PaymentReviewNoteRecord[]> {
+    return restFetch<PaymentReviewNoteRecord[]>(
+      "payment_review_notes?select=*&order=created_at.desc&limit=500",
       accessToken
     );
   },
@@ -490,6 +508,8 @@ export const supabaseFunctions = {
       payment_id: string;
       decision: "under_review" | "approve" | "reject";
       rejection_reason?: string;
+      verification_notes?: string;
+      manually_verified?: boolean;
     }
   ) {
     return this.invoke<{ ok: boolean; payment: PaymentRecord; subscription?: SubscriptionRecord }>(
@@ -497,6 +517,11 @@ export const supabaseFunctions = {
       accessToken,
       payload
     );
+  },
+
+  async getProtectedInstallerUrl(accessToken: string): Promise<string> {
+    const result = await this.invoke<{ url: string }>("protected-installer-download", accessToken, {});
+    return result.url;
   },
 
   adminManageSubscription(

@@ -91,6 +91,38 @@ export interface PaymentRecord {
   reviewed_at: string | null;
   reviewed_by: string | null;
   rejection_reason: string | null;
+  invoice_id?: string | null;
+  verification_notes?: string | null;
+}
+
+export interface PaymentInvoiceRecord {
+  id: string;
+  invoice_reference: string;
+  user_id: string;
+  plan_id: string;
+  subscription_id: string | null;
+  expected_amount: number;
+  currency: "USDT";
+  network: "TRON (TRC20)";
+  receiving_address: string;
+  transaction_hash: string | null;
+  reported_amount: number | null;
+  payment_date: string | null;
+  status: "PENDING_PAYMENT" | "SUBMITTED" | "UNDER_REVIEW" | "APPROVED" | "REJECTED" | "EXPIRED" | "CANCELLED";
+  expires_at: string;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
+  rejection_reason: string | null;
+  created_at: string;
+}
+
+export interface PaymentReviewNoteRecord {
+  id: string;
+  payment_id: string;
+  admin_id: string;
+  note: string;
+  created_at: string;
 }
 
 export interface DeviceRecord {
@@ -339,12 +371,8 @@ export function validateTransactionReference(txid: string): ValidationResult {
   }
 
   const isTronHex = /^[a-fA-F0-9]{64}$/.test(trimmed);
-  const isBinanceInternal = /^(internal|offchain|tx)?[a-zA-Z0-9_-]{16,128}$/i.test(trimmed);
-
-  if (!isTronHex && !isBinanceInternal) {
-    errors.push(
-      "Invalid Transaction ID format. Enter the 64-character TRON (TRC20) TXID hash or Binance transfer reference (16–128 alphanumeric characters)."
-    );
+  if (!isTronHex) {
+    errors.push("Invalid Transaction ID format. Enter the 64-character hexadecimal TRON (TRC20) transaction hash.");
   }
 
   return { valid: errors.length === 0, errors };

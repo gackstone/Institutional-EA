@@ -18,6 +18,8 @@ import {
   Terminal,
 } from "lucide-react";
 import { Link } from "../lib/router";
+import { useAuth } from "../context/AuthContext";
+import { supabaseFunctions } from "../lib/supabaseClient";
 import {
   DEFAULT_APP_VERSION,
   DOWNLOAD_PLATFORMS,
@@ -194,6 +196,7 @@ const DOCUMENTATION_PANELS = [
 ];
 
 export const LandingPage: React.FC = () => {
+  const { session, entitlement } = useAuth();
   const [release, setRelease] = useState<ReleaseInfo>({
     version: DEFAULT_APP_VERSION,
     sizeFormatted: DOWNLOAD_PLATFORMS.windows.fallbackSize,
@@ -202,6 +205,22 @@ export const LandingPage: React.FC = () => {
   });
   const [copiedHash, setCopiedHash] = useState(false);
   const [activeDocumentationTab, setActiveDocumentationTab] = useState(0);
+  const [downloadPending, setDownloadPending] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  const downloadProtectedInstaller = async () => {
+    if (!session || !entitlement.isActive) return;
+    setDownloadPending(true);
+    setDownloadError(null);
+    try {
+      const url = await supabaseFunctions.getProtectedInstallerUrl(session.access_token);
+      window.location.assign(url);
+    } catch (err) {
+      setDownloadError(err instanceof Error ? err.message : "Installer download is unavailable.");
+    } finally {
+      setDownloadPending(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -543,8 +562,8 @@ export const LandingPage: React.FC = () => {
               </h2>
               <p className="mt-3 text-sm leading-relaxed text-[#9CA3AF]">
                 Built for Windows 10 and Windows 11 (64-bit) alongside MetaTrader 5. Release
-                installers are published exclusively through official versioned releases with
-                SHA-256 verification.
+                installers are delivered through a private download link after your active
+                subscription is checked by the server.
               </p>
 
               <div className="mt-5 grid gap-3 text-xs text-[#D1D5DB] sm:grid-cols-3">
@@ -566,27 +585,18 @@ export const LandingPage: React.FC = () => {
             </div>
 
             <div className="flex flex-col gap-3 lg:col-span-5">
-              {release.downloadAvailable ? (
-                <a
-                  href={release.downloadUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]"
-                >
+              {session && entitlement.isActive ? (
+                <button type="button" onClick={downloadProtectedInstaller} disabled={downloadPending} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60">
                   <Download className="h-4 w-4" />
-                  Download Windows Installer (v{release.version})
-                </a>
+                  {downloadPending ? "Preparing secure download…" : `Download Windows Installer (v${release.version})`}
+                </button>
               ) : (
-                <a
-                  href={SITE_LINKS.releases}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]"
-                >
+                <Link to={session ? "/account/subscription" : "/auth/sign-in?next=/account/subscription"} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]">
                   <Download className="h-4 w-4" />
-                  View Official Releases on GitHub
-                </a>
+                  {session ? "Subscription required to download" : "Sign in to download"}
+                </Link>
               )}
+              {downloadError && <p role="alert" className="text-center text-xs text-red-300">{downloadError}</p>}
 
               <Link
                 to="/pricing"
