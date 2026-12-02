@@ -1,6 +1,15 @@
 -- Snapshot the email, price-plan duration, and USDT token contract on each invoice.
 -- Additive and safe for deployments that have already applied the initial invoice migration.
 
+DO $$
+BEGIN
+  IF to_regclass('public.payment_invoices') IS NULL THEN
+    RAISE EXCEPTION 'Missing prerequisite public.payment_invoices; apply 20261202000006_direct_trc20_invoices.sql successfully first'
+      USING ERRCODE = '55000';
+  END IF;
+END;
+$$;
+
 ALTER TABLE public.payment_invoices
   ADD COLUMN IF NOT EXISTS customer_email text,
   ADD COLUMN IF NOT EXISTS duration_days integer,

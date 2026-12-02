@@ -28,8 +28,18 @@ ALTER TABLE public.payments ADD COLUMN IF NOT EXISTS invoice_id uuid REFERENCES 
 ALTER TABLE public.payments ALTER COLUMN amount TYPE numeric(20,6);
 ALTER TABLE public.payments DROP CONSTRAINT IF EXISTS payments_amount_check;
 ALTER TABLE public.payments ADD CONSTRAINT payments_amount_check CHECK (amount > 0) NOT VALID;
-ALTER TABLE public.payments ADD CONSTRAINT payments_trc20_txid_check
-  CHECK (invoice_id IS NULL OR transaction_reference ~ '^[A-Fa-f0-9]{64}$') NOT VALID;
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'public.payments'::regclass
+      AND conname = 'payments_trc20_txid_check'
+  ) THEN
+    ALTER TABLE public.payments ADD CONSTRAINT payments_trc20_txid_check
+      CHECK (invoice_id IS NULL OR transaction_reference ~ '^[A-Fa-f0-9]{64}$') NOT VALID;
+  END IF;
+END;
+$$;
 CREATE UNIQUE INDEX IF NOT EXISTS uq_payments_invoice_txid ON public.payments (lower(transaction_reference)) WHERE invoice_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_payment_invoices_user_created ON public.payment_invoices(user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_payment_invoices_review_queue ON public.payment_invoices(status, submitted_at DESC);
@@ -58,10 +68,6 @@ CREATE POLICY payment_review_notes_admin_read ON public.payment_review_notes FOR
 REVOKE ALL ON public.payment_review_notes FROM anon, authenticated;
 GRANT SELECT ON public.payment_review_notes TO authenticated;
 GRANT ALL ON public.payment_review_notes TO service_role;
-REVOKE ALL ON FUNCTION public.create_payment_invoice(uuid,text) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.submit_payment_invoice(uuid,uuid,text,numeric,timestamptz,boolean) FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.review_payment_invoice(uuid,uuid,text,text,boolean) FROM PUBLIC, anon, authenticated;
-
 -- Clients may no longer insert payment rows directly; authenticated Edge Functions call service-only RPCs.
 DROP POLICY IF EXISTS "payments_insert_own_submitted_only" ON public.payments;
 
@@ -212,6 +218,12 @@ BEGIN
   INSERT INTO public.payment_review_notes(payment_id,admin_id,note) VALUES(p_payment_id,p_admin_id,trim(p_notes));
   RETURN jsonb_build_object('ok',true,'status','REJECTED','payment_id',p_payment_id);
 END; $$;
+
+-- These RPCs are callable only by trusted Edge Functions using the service role.
+-- Revoke only after the functions exist; REVOKE against a missing function aborts the migration.
+REVOKE ALL ON FUNCTION public.create_payment_invoice(uuid,text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.submit_payment_invoice(uuid,uuid,text,numeric,timestamptz,boolean) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.review_payment_invoice(uuid,uuid,text,text,boolean) FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.create_payment_invoice(uuid,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.submit_payment_invoice(uuid,uuid,text,numeric,timestamptz,boolean) TO service_role;
