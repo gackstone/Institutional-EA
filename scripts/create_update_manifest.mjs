@@ -37,7 +37,7 @@ for (const [platform, name] of Object.entries(assetNames)) {
     size_bytes: bytes.length,
   };
 }
-if (!platforms.windows || !platforms.android) throw new Error("Release requires Windows installer and Android APK artifacts");
+if (!platforms.android) throw new Error("Release requires an Android APK artifact");
 const date = process.env.RELEASED_AT || new Date().toISOString();
 const manifest = {
   version,

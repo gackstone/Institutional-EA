@@ -464,6 +464,27 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
+      - name: Store Windows installer in private Supabase Storage
+        if: ${{ needs.windows.result == 'success' }}
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_URL" || { echo "SUPABASE_URL repository secret is required" >&2; exit 1; }
+          test -n "$SUPABASE_SERVICE_ROLE_KEY" || { echo "SUPABASE_SERVICE_ROLE_KEY repository secret is required" >&2; exit 1; }
+          installer="release-artifacts/InstitutionalEA-Setup.exe"
+          test -s "$installer" || { echo "Windows installer artifact is missing" >&2; exit 1; }
+          curl --fail --silent --show-error --max-time 120 \
+            -X POST \
+            "$SUPABASE_URL/storage/v1/object/installers/InstitutionalEA-Setup.exe" \
+            -H "apikey: $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Authorization: Bearer $SUPABASE_SERVICE_ROLE_KEY" \
+            -H "Content-Type: application/vnd.microsoft.portable-executable" \
+            -H "x-upsert: true" \
+            --data-binary "@$installer"
+          rm -f release-artifacts/InstitutionalEA-Setup.exe release-artifacts/InstitutionalEA-Setup-*.exe release-artifacts/InstitutionalEA-Setup.exe.sha256 release-artifacts/InstitutionalEA-Setup.exe.blockmap release-artifacts/latest.yml
+
       - name: Assemble combined SHA256SUMS.txt & release notes
         env:
           WEB_STATUS: ${{ needs.web.result }}
@@ -489,7 +510,7 @@ jobs:
           ## Institutional EA Multi-Platform Release
 
           ### Direct Downloads
-          - **Windows (x64 NSIS Installer):** \`InstitutionalEA-Setup.exe\` *(build: ${WIN_STATUS})*
+          - **Windows (x64 NSIS Installer):** Available through the paid checkout on the Institutional EA website *(private installer upload: ${WIN_STATUS})*
           ${MAC_LINE}
           - **Android (API 24+ / Android 7.0+):** \`InstitutionalEA.apk\` & \`InstitutionalEA.aab\` *(build: ${AND_STATUS})*
           - **Web Production Bundle:** \`InstitutionalEA-Web-*.tar.gz\` *(build: ${WEB_STATUS})*
