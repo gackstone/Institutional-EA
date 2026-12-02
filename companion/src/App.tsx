@@ -56,6 +56,12 @@ import { MobileSyncModal } from "./components/MobileSyncModal";
 import { DiagnosticsModal } from "./components/DiagnosticsModal";
 import { TradeReplayModal } from "./components/TradeReplayModal";
 import { UpdateBanner } from "./components/UpdateBanner";
+import {
+  runCloudSnapshotPublishCycle,
+  shouldLogCloudSyncResult,
+  type CloudPublishResult,
+} from "./utils/cloudSnapshotPublisher";
+import { redactLogText } from "./utils/logRedaction";
 
 import {
   AuditLogRecord,
@@ -292,6 +298,12 @@ export const App: React.FC = () => {
   // Authoritative Cloud Authentication & Subscription State (Electron Main Process + Windows DPAPI)
   const [cloudState, setCloudState] = useState<CompanionCloudState | null>(null);
   const [cloudAuthReady, setCloudAuthReady] = useState<boolean>(false);
+  const [cloudPublishResult, setCloudPublishResult] = useState<CloudPublishResult | null>(null);
+  const [cloudPublishAttemptAt, setCloudPublishAttemptAt] = useState<string | null>(null);
+  const [cloudPublishBusy, setCloudPublishBusy] = useState(false);
+  const cloudPublishCycleRef = useRef<(() => Promise<CloudPublishResult>) | null>(null);
+  const cloudPublishSuccessAtRef = useRef<string | null>(null);
+  const cloudPublishFailureRef = useRef<CloudPublishResult | null>(null);
   const [signingOut, setSigningOut] = useState<boolean>(false);
   const [publicNotice, setPublicNotice] = useState<{ message: string; isError?: boolean } | null>(
     null
@@ -536,42 +548,90 @@ export const App: React.FC = () => {
 
   // Background Cloud Relay Telemetry & Live Signals Publisher (cross-network Android Read-Only sync)
   const cloudSyncSeqRef = useRef<number>(0);
+  const runCloudPublishNow = useCallback(async () => {
+    setCloudPublishBusy(true);
+    try {
+      const result = await cloudPublishCycleRef.current?.();
+      if (result) setCloudPublishResult(result);
+      return result;
+    } finally {
+      setCloudPublishBusy(false);
+    }
+  }, []);
+
   useEffect(() => {
     const api = (window as any)?.electronAPI;
-    if (!cloudState?.authenticated || !api?.cloudMobilePushSnapshot) return;
     let active = true;
+    let activeCycle: Promise<CloudPublishResult> | null = null;
 
-    const pushSnapshot = async () => {
-      if (!active) return;
-      try {
-        // Date-based sequence survives publisher restarts while +1 preserves order for
-        // multiple snapshots produced within one millisecond.
+    const publishCycle = async () => {
+      if (activeCycle) return activeCycle;
+      activeCycle = (async () => {
+        const attemptedAt = new Date().toISOString();
+        if (active) setCloudPublishAttemptAt(attemptedAt);
         cloudSyncSeqRef.current = Math.max(Date.now(), cloudSyncSeqRef.current + 1);
         const seq = cloudSyncSeqRef.current;
-
-        // Primary path: fetch authoritative v1.1.0 cloud bundle from Python Control Service
-        // (includes status, account with marginLevel, single-source stats, positions,
-        // closed trades only, symbols, multi-TF candles, SMC drawings/overlays, and equityPoints).
-        const bundle = await controlClient.getMobileCloudBundle({ limit: 80 }).catch(() => null);
-        if (!bundle || typeof bundle !== "object" || !bundle.status || !bundle.account) {
-          // Keep the last complete cloud snapshot; a partial fallback would erase
-          // orders/charts and falsely refresh stale data while Control Service is down.
-          return;
-        }
-        await api.cloudMobilePushSnapshot({
-          sequenceNo: seq,
-          ...bundle,
-          meta: { ...(bundle.meta || {}), sequenceNo: seq },
+        const result = await runCloudSnapshotPublishCycle({
+          authenticated: Boolean(cloudState?.authenticated),
+          now: () => new Date(attemptedAt),
+          getBundle: async () => {
+            if (!api?.cloudMobilePushSnapshot) throw new Error("Companion desktop bridge is unavailable.");
+            return controlClient.getMobileCloudBundle({ limit: 80 });
+          },
+          upload: async (bundle) => {
+            const response = await api.cloudMobilePushSnapshot({
+              sequenceNo: seq,
+              ...bundle,
+              meta: { ...(bundle.meta || {}), sequenceNo: seq },
+            });
+            return {
+              ok: response?.ok === true,
+              error: response?.error ? redactLogText(String(response.error)) : undefined,
+              status: Number(response?.status) || undefined,
+              errorCode: response?.errorCode ? String(response.errorCode) : undefined,
+              updatedAt: response?.updatedAt,
+            };
+          },
         });
-      } catch {
-        // Silent retry on next interval; never disrupts local MT5 execution
-      }
+
+        if (result.reasonCode === "PUBLISHED") cloudPublishSuccessAtRef.current = result.successfulAt;
+        else cloudPublishFailureRef.current = result;
+        if (active) setCloudPublishResult(result);
+        const log = (reasonCode: string) => {
+          if (result.reasonCode !== "PUBLISHED" && !shouldLogCloudSyncResult(result)) return;
+          const payload = {
+            reasonCode,
+            attemptedAt: result.attemptedAt,
+            authenticated: Boolean(cloudState?.authenticated),
+            httpStatus: result.httpStatus ?? null,
+            errorCode: result.errorCode || null,
+            ...(result.missingParts?.length ? { missingParts: result.missingParts } : {}),
+            message: result.message ? redactLogText(result.message) : null,
+          };
+          const logged = api?.cloudMobileSyncLog?.(payload);
+          if (logged && typeof logged.catch === "function") {
+            logged.catch((error: unknown) => console.warn("[cloud-sync] log delivery failed", redactLogText(String(error))));
+          }
+          if (!api?.cloudMobileSyncLog) {
+            const logFn = result.reasonCode === "PUBLISHED" ? console.info : console.warn;
+            logFn("[cloud-sync]", payload);
+          }
+        };
+        if (result.reasonCode === "PUBLISHED") log("UPLOAD_OK");
+        log(result.reasonCode);
+        return result;
+      })().finally(() => {
+        activeCycle = null;
+      });
+      return activeCycle;
     };
 
-    pushSnapshot();
-    const timer = setInterval(pushSnapshot, 15000);
+    cloudPublishCycleRef.current = publishCycle;
+    void publishCycle();
+    const timer = setInterval(() => void publishCycle(), 15000);
     return () => {
       active = false;
+      cloudPublishCycleRef.current = null;
       clearInterval(timer);
     };
   }, [cloudState?.authenticated]);
@@ -1552,6 +1612,25 @@ export const App: React.FC = () => {
                   status={effectiveStatus}
                   cloudEmail={cloudState?.profile?.email || null}
                   cloudConnected={Boolean(cloudState?.authenticated)}
+                  cloudSyncStatus={{
+                    authenticated: Boolean(cloudState?.authenticated),
+                    sessionExpired: cloudPublishResult?.reasonCode === "SKIPPED_SESSION_EXPIRED",
+                    lastAttemptAt: cloudPublishAttemptAt,
+                    lastSuccessAt: cloudPublishSuccessAtRef.current,
+                    lastFailureReasonCode: cloudPublishFailureRef.current?.reasonCode || null,
+                    latestReasonCode: cloudPublishResult?.reasonCode || null,
+                    lastFailureMessage: cloudPublishFailureRef.current
+                      ? [
+                          `HTTP ${cloudPublishFailureRef.current.httpStatus ?? "n/a"}`,
+                          cloudPublishFailureRef.current.errorCode || "no error code",
+                          cloudPublishFailureRef.current.message
+                            ? redactLogText(cloudPublishFailureRef.current.message)
+                            : "No error message",
+                        ].join(" · ")
+                      : null,
+                  }}
+                  cloudSyncBusy={cloudPublishBusy}
+                  onSyncNow={runCloudPublishNow}
                   onOpenDiagnostics={() => setIsDiagnosticsOpen(true)}
                   onOpenInstitutionalEa={() => setIsPairingOpen(true)}
                   onOpenTelegram={() => setIsTelegramOpen(true)}

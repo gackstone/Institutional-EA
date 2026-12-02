@@ -4,6 +4,7 @@ import {
   BookOpen,
   Bot,
   CheckCircle2,
+  Cloud,
   Copy,
   Database,
   Download,
@@ -632,6 +633,17 @@ export const SettingsScreen: React.FC<{
   status?: ControlStatusPayload | null;
   cloudEmail?: string | null;
   cloudConnected?: boolean;
+  cloudSyncStatus?: {
+    authenticated: boolean;
+    sessionExpired: boolean;
+    lastAttemptAt: string | null;
+    lastSuccessAt: string | null;
+    lastFailureReasonCode: string | null;
+    latestReasonCode: string | null;
+    lastFailureMessage: string | null;
+  };
+  cloudSyncBusy?: boolean;
+  onSyncNow?: () => Promise<unknown>;
   onOpenDiagnostics: () => void;
   onOpenInstitutionalEa: () => void;
   onOpenTelegram: () => void;
@@ -642,6 +654,9 @@ export const SettingsScreen: React.FC<{
   status = null,
   cloudEmail = null,
   cloudConnected = false,
+  cloudSyncStatus,
+  cloudSyncBusy = false,
+  onSyncNow,
   onOpenDiagnostics,
   onOpenInstitutionalEa,
   onOpenTelegram,
@@ -776,6 +791,45 @@ export const SettingsScreen: React.FC<{
             )}
           </div>
         </div>
+      </div>
+
+      <div className="iea-card p-5 space-y-3" data-testid="settings-section-cloud-sync">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <h3 className="text-sm font-bold text-iea-textPrimary flex items-center gap-2">
+              <Cloud className="w-4 h-4 text-iea-accent" />
+              <span>Cloud sync</span>
+            </h3>
+            <p className="text-[11px] text-iea-textSecondary mt-1">
+              {cloudSyncStatus?.sessionExpired
+                ? "Cloud session expired — sign in again"
+                : cloudSyncStatus?.authenticated
+                ? "Cloud sign-in active"
+                : "Cloud sign-in required"}
+            </p>
+          </div>
+          {onSyncNow && (
+            <button
+              type="button"
+              onClick={() => void onSyncNow()}
+              disabled={cloudSyncBusy}
+              data-testid="settings-cloud-sync-now"
+              className="px-3 py-2 rounded-lg bg-iea-accent hover:bg-iea-accentHover disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${cloudSyncBusy ? "animate-spin" : ""}`} />
+              <span>{cloudSyncBusy ? "Syncing…" : "Sync now"}</span>
+            </button>
+          )}
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-iea-textSecondary">
+          <div>Last attempt: {cloudSyncStatus?.lastAttemptAt ? new Date(cloudSyncStatus.lastAttemptAt).toLocaleString() : "Not yet attempted"}</div>
+          <div>Last successful publish: {cloudSyncStatus?.lastSuccessAt ? new Date(cloudSyncStatus.lastSuccessAt).toLocaleString() : "None this session"}</div>
+          <div>Last failure: {cloudSyncStatus?.lastFailureReasonCode || "None this session"}</div>
+          <div>Latest result: {cloudSyncStatus?.latestReasonCode || "Waiting for first cycle"}</div>
+        </div>
+        {cloudSyncStatus?.lastFailureMessage && (
+          <p className="text-[11px] text-iea-danger">{cloudSyncStatus.lastFailureMessage}</p>
+        )}
       </div>
 
       {/* Section B: Trading Bot Settings */}

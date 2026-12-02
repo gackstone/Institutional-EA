@@ -114,6 +114,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
   cloudOpenExternalPortal: (routePath) => ipcRenderer.invoke("cloud-open-external-portal", routePath),
   cloudMobilePairing: (action, payload) => ipcRenderer.invoke("cloud-mobile-pairing", action, payload),
   cloudMobilePushSnapshot: (snapshot) => ipcRenderer.invoke("cloud-mobile-push-snapshot", snapshot),
+  cloudMobileSyncLog: (entry) => ipcRenderer.invoke("cloud-mobile-sync-log", entry),
   onCloudStateChanged: (callback) => {
     const handler = (_event, state) => callback(state);
     ipcRenderer.on("cloud-state-changed", handler);

@@ -3350,8 +3350,43 @@ ipcMain.handle("cloud-mobile-push-snapshot", async (_e, snapshot) => {
     const data = await cloudAuthManager.pushMobileSnapshot(snapshot);
     return { ok: true, ...data };
   } catch (err) {
-    return { ok: false, error: err?.message || "Cloud telemetry sync failed." };
+    return {
+      ok: false,
+      error: err?.message || "Cloud telemetry sync failed.",
+      status: Number(err?.status) || undefined,
+      errorCode: err?.code || err?.error_code || undefined,
+    };
   }
+});
+ipcMain.handle("cloud-mobile-sync-log", (_e, entry = {}) => {
+  const allowedCodes = new Set([
+    "PUBLISHED",
+    "UPLOAD_OK",
+    "SKIPPED_NOT_AUTHENTICATED",
+    "SKIPPED_SESSION_EXPIRED",
+    "SKIPPED_BUNDLE_UNAVAILABLE",
+    "SKIPPED_BUNDLE_INCOMPLETE",
+    "UPLOAD_FAILED",
+  ]);
+  const reasonCode = String(entry?.reasonCode || "");
+  if (!allowedCodes.has(reasonCode)) return { ok: false };
+  const safeEntry = {
+    reasonCode,
+    attemptedAt: String(entry?.attemptedAt || "").slice(0, 40),
+    authenticated: Boolean(entry?.authenticated),
+    httpStatus: Number(entry?.httpStatus) > 0 ? Number(entry.httpStatus) : null,
+    errorCode: entry?.errorCode ? redactDiagText(String(entry.errorCode)).slice(0, 80) : null,
+    ...(Array.isArray(entry?.missingParts)
+      ? { missingParts: entry.missingParts.map((part) => String(part).slice(0, 40)).slice(0, 8) }
+      : {}),
+    message: entry?.message ? redactDiagText(String(entry.message)).slice(0, 300) : null,
+  };
+  appendLog(
+    "CLOUD_SYNC",
+    reasonCode === "PUBLISHED" || reasonCode === "UPLOAD_OK" ? "INFO" : "WARNING",
+    JSON.stringify(safeEntry)
+  );
+  return { ok: true };
 });
 
 // Window controls
