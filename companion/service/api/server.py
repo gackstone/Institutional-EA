@@ -136,6 +136,7 @@ class ControlServiceContext:
                 "guardian_mode": mode,
                 "skip_reason_code": code,
                 "skip_reason": explanations.get(code, "Guardian state is unavailable or the reason code is not recognized.") if code else None,
+                "protection_set_at": row.get("last_bot_update_time"),
             })
         return snap
 

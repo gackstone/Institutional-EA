@@ -806,6 +806,46 @@ class OrderManager:
         risk_pct = round((check.monetary_risk / bal) * 100.0, 2) if check.monetary_risk > 0 else float(self.config.risk.max_risk_per_trade_percent)
         risk_pct = min(2.0, risk_pct)
 
+        # Rebuild market-order levels from a fresh quote immediately before any
+        # bridge submission. A moved signal is left for the next scan cycle.
+        try:
+            live_info = self.bridge.get_symbol_info(candidate.symbol)
+        except Exception as exc:
+            logger.warning("LIVE_QUOTE_UNAVAILABLE symbol=%s error=%s; refusing stale order", candidate.symbol, exc)
+            return None
+        if not live_info or live_info.bid <= 0 or live_info.ask <= 0:
+            logger.warning("LIVE_QUOTE_UNAVAILABLE symbol=%s; refusing order", candidate.symbol)
+            return None
+        is_buy = candidate.direction == OrderType.BUY
+        live_entry = float(live_info.ask if is_buy else live_info.bid)
+        old_entry = float(candidate.entry_price)
+        point = max(float(live_info.point or 0.0), 1e-9)
+        tolerance = max(5.0 * point, live_entry * 0.0005)
+        if abs(live_entry - old_entry) > tolerance:
+            logger.warning(
+                "STALE_PLAN_REEVALUATE symbol=%s side=%s planned=%.8f live=%.8f delta=%.8f tolerance=%.8f; order deferred to next scan",
+                candidate.symbol, candidate.direction.value, old_entry, live_entry,
+                abs(live_entry - old_entry), tolerance,
+            )
+            candidate.status = "STALE_REEVALUATE"
+            return None
+        sl_distance = abs(old_entry - float(candidate.stop_loss))
+        tp_distance = abs(float(candidate.take_profit) - old_entry)
+        min_distance = max(int(getattr(live_info, "stops_level", 0) or 0), int(getattr(live_info, "freeze_level", 0) or 0)) * point
+        sl_distance = max(sl_distance, min_distance)
+        tp_distance = max(tp_distance, min_distance)
+        candidate.entry_price = live_entry
+        candidate.stop_loss = live_entry - sl_distance if is_buy else live_entry + sl_distance
+        candidate.take_profit = live_entry + tp_distance if is_buy else live_entry - tp_distance
+        candidate.entry_price = live_info.round_price(candidate.entry_price)
+        candidate.stop_loss = live_info.round_price(candidate.stop_loss)
+        candidate.take_profit = live_info.round_price(candidate.take_profit)
+        if (is_buy and not (candidate.stop_loss < live_entry < candidate.take_profit)) or (
+            not is_buy and not (candidate.take_profit < live_entry < candidate.stop_loss)
+        ):
+            logger.error("INVALID_REBUILT_LEVELS symbol=%s entry=%s sl=%s tp=%s", candidate.symbol, candidate.entry_price, candidate.stop_loss, candidate.take_profit)
+            return None
+
         # Mode: DEMO or REAL Live Execution via MT5 Bridge
         req_id = f"REQ_{candidate.symbol}_{int(datetime.now(timezone.utc).timestamp()*1000)}_{uuid.uuid4().hex[:6].upper()}"
         self.transaction_manager.record_submission(

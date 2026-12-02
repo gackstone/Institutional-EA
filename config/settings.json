@@ -22,17 +22,13 @@
   "AUTO_RESCAN_AFTER_CLOSURE": true,
   "MULTI_SYMBOL_EXECUTION": true,
   "RISK_PROFILE": "ADAPTIVE_SCALPING",
-  "MAX_DAILY_LOSS_ENABLED": false,
   "MAX_DRAWDOWN_PROTECTION_ENABLED": true,
   "symbols": [
     "XAUUSD",
     "BTCUSD"
   ],
   "strict_three_symbol_universe": true,
-  "weekday_gold_mode_enabled": true,
   "inverse_coordination_enabled": false,
-  "weekend_btc_mode_enabled": true,
-  "weekday_btc_fallback_enabled": false,
   "primary_signal_timeframe": "M15",
   "htf_timeframes": [
     "W1",

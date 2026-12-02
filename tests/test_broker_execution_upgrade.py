@@ -173,7 +173,7 @@ class TestBrokerExecutionUpgrade(unittest.TestCase):
 
     def test_prevalidated_order_submits_after_daily_loss_trip(self):
         risk = PortfolioRiskEngine(
-            RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
+            RiskConfig()
         )
         risk.initialize_day(self.account.equity, self.account.balance)
         self.order_manager.portfolio_risk = risk

@@ -156,23 +156,23 @@ test("resolveLabelCollisions prevents label overlap and clipping while preservin
   }
 });
 
-test("maskAccountNumber and computeScheduleAndSession return expected schedule modes", () => {
+test("maskAccountNumber and computeScheduleAndSession defer availability to broker sessions", () => {
   assert.equal(maskAccountNumber(50920001), "****0001");
   assert.equal(maskAccountNumber(0), "****0001");
 
-  // Weekday: Wednesday 14:00 UTC -> WEEKDAY_GOLD_MODE & LDN/NY OVERLAP
+  // Both symbols remain in the scan set; broker sessions control order eligibility.
   const wed = new Date("2026-11-18T14:00:00Z");
   const wedInfo = computeScheduleAndSession(wed);
-  assert.equal(wedInfo.scheduleMode, "WEEKDAY_GOLD_MODE");
-  assert.equal(wedInfo.sessionName, "LDN/NY OVERLAP");
-  assert.deepEqual(wedInfo.activeInstruments, ["XAUUSD", "USDJPY"]);
+  assert.equal(wedInfo.scheduleMode, "BROKER_SESSIONS");
+  assert.equal(wedInfo.sessionName, "BROKER SESSIONS");
+  assert.deepEqual(wedInfo.activeInstruments, ["XAUUSD", "BTCUSD"]);
 
-  // Weekend: Sunday 12:00 UTC -> WEEKEND_BTC_MODE & WEEKEND CRYPTO 24/7
+  // Weekend scanning keeps both instruments eligible for broker checks.
   const sun = new Date("2026-11-22T12:00:00Z");
   const sunInfo = computeScheduleAndSession(sun);
-  assert.equal(sunInfo.scheduleMode, "WEEKEND_BTC_MODE");
-  assert.equal(sunInfo.sessionName, "WEEKEND CRYPTO 24/7");
-  assert.deepEqual(sunInfo.activeInstruments, ["BTCUSD"]);
+  assert.equal(sunInfo.scheduleMode, "BROKER_SESSIONS");
+  assert.equal(sunInfo.sessionName, "BROKER SESSIONS");
+  assert.deepEqual(sunInfo.activeInstruments, ["XAUUSD", "BTCUSD"]);
 });
 
 test("normalizeCanonicalSymbol strips broker suffixes and snapTimestampToCandle snaps to bar boundaries", () => {

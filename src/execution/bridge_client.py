@@ -20,7 +20,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Dict, Any, Optional, List
 
-from src.core.contracts import AccountInfo, Position, OrderType
+from src.core.contracts import AccountInfo, Position, OrderType, SymbolInfo
 
 
 def get_timestamp() -> str:
@@ -64,7 +64,7 @@ class BridgeClient:
         self._session_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
         self._account_ttl_sec: float = 3.0
         self._positions_ttl_sec: float = 2.5
-        self._session_ttl_sec: float = 60.0
+        self._session_ttl_sec: float = 2.0
         self._inflight_events: Dict[str, threading.Event] = {}
         self._inflight_results: Dict[str, Any] = {}
 
@@ -296,6 +296,13 @@ class BridgeClient:
                     "message": sym_reason or f"INSTRUMENT_NOT_ALLOWED: {sym} is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted.",
                 }
 
+        if action_upper in ("TRADE", "ORDER", "PENDING"):
+            session = self.check_symbol_session(str(payload.get("symbol", "")), force_refresh=True)
+            if session.get("status") != "SUCCESS" or session.get("market_open") is not True:
+                reason = str(session.get("reason") or session.get("message") or "Broker session unavailable")
+                self.log("SESSION_CLOSED", f"Refusing {action_upper} for {payload.get('symbol')}: {reason}")
+                return {"status": "ERROR", "retcode": 10018, "message": f"MARKET_CLOSED: {reason}"}
+
         if not (self._connected and self._client_socket):
             if self.ipc_port is not None:
                 action = str(payload.get("action", "")).upper()
@@ -420,7 +427,6 @@ class BridgeClient:
                         initial_balance=float(d.get("initial_balance", d["balance"])),
                         daily_loss_pct=float(d.get("daily_loss_pct", 0.0)),
                         drawdown_pct=float(d.get("drawdown_pct", 0.0)),
-                        remaining_daily_loss=float(d.get("remaining_daily_loss", 0.0)),
                         remaining_drawdown=float(d.get("remaining_drawdown", 0.0)),
                         profit_target_pct=float(d.get("profit_target_pct", 10.0)),
                         trading_days=int(d.get("trading_days", 0)),
@@ -479,7 +485,6 @@ class BridgeClient:
             initial_balance=float(d.get("initial_balance", d["balance"])),
             daily_loss_pct=float(d.get("daily_loss_pct", 0.0)),
             drawdown_pct=float(d.get("drawdown_pct", 0.0)),
-            remaining_daily_loss=float(d.get("remaining_daily_loss", 0.0)),
             remaining_drawdown=float(d.get("remaining_drawdown", 0.0)),
             profit_target_pct=float(d.get("profit_target_pct", 10.0)),
             trading_days=int(d.get("trading_days", 0)),
@@ -527,6 +532,31 @@ class BridgeClient:
             if ev_done is not None:
                 ev_done.set()
         return res
+
+    def get_symbol_info(self, symbol: str) -> Optional[SymbolInfo]:
+        """Read current quote and contract rules from the attached MT5 terminal."""
+        response = self.send_request({"action": "SYMBOL_INFO", "symbol": symbol})
+        if not isinstance(response, dict) or response.get("status") != "SUCCESS":
+            return None
+        try:
+            return SymbolInfo(
+                symbol=str(response.get("symbol") or symbol),
+                digits=int(response["digits"]),
+                point=float(response["point"]),
+                tick_size=float(response["tick_size"]),
+                tick_value=float(response["tick_value"]),
+                contract_size=float(response["contract_size"]),
+                min_lot=float(response["volume_min"]),
+                max_lot=float(response["volume_max"]),
+                lot_step=float(response["volume_step"]),
+                spread=float(response.get("spread", 0.0)),
+                ask=float(response["ask"]),
+                bid=float(response["bid"]),
+                stops_level=int(response.get("stops_level", 0)),
+                freeze_level=int(response.get("freeze_level", 0)),
+            )
+        except (KeyError, TypeError, ValueError):
+            return None
 
     def enable_trading(self) -> Dict[str, Any]:
         """Sends command to authorize trading entries on LIVE/PROP."""
@@ -585,6 +615,7 @@ class BridgeClient:
                             magic=int(item.get("magic", 100101)),
                             comment=item.get("comment", ""),
                             identifier=ident,
+                            open_time=datetime.fromtimestamp(int(item["open_time_utc"]), timezone.utc) if item.get("open_time_utc") else None,
                             break_even_activated=bool(item.get("be_activated", False)),
                             partial_taken=bool(item.get("partial_taken", False)),
                         )

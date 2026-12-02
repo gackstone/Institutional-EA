@@ -146,7 +146,6 @@ export interface CompanionConfig {
   apiUrl: string;
   tradingMode: "CONTINUOUS_SCALPING" | "SWING_HOLD";
   riskPerTradePct: number;
-  maxDailyLossPct: number;
   bridgeHost: string;
   bridgePort: number;
   ipcPort: number;
@@ -226,6 +225,7 @@ export interface ControlPosition {
   guardian_mode?: string | null;
   skip_reason_code?: string | null;
   skip_reason?: string | null;
+  protection_set_at?: string | null;
 }
 
 export interface ControlStatusPayload {
@@ -250,11 +250,7 @@ export interface ControlStatusPayload {
     last_execution_error: string | null;
     portfolio_capacity?: Record<string, any>;
     risk_state?: {
-      daily_loss_limit_enabled?: boolean;
-      daily_loss_limit_percent?: number;
       daily_loss_pct?: number;
-      daily_loss_tripped?: boolean;
-      daily_loss_resets_at_utc?: string;
       [key: string]: unknown;
     };
   };

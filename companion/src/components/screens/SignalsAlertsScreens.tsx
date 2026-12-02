@@ -98,7 +98,6 @@ export const SignalsGridScreen: React.FC<{
 
   const toChartSymbol = (sym: string): ChartSymbol => {
     const u = sym.toUpperCase();
-    if (u.includes("JPY")) return "USDJPY";
     if (u.includes("BTC")) return "BTCUSD";
     return "XAUUSD";
   };
@@ -128,7 +127,6 @@ export const SignalsGridScreen: React.FC<{
           >
             <option value="ALL" className="bg-iea-card">All Symbols</option>
             <option value="XAU" className="bg-iea-card">XAUUSD</option>
-            <option value="JPY" className="bg-iea-card">USDJPY</option>
             <option value="BTC" className="bg-iea-card">BTCUSD</option>
           </select>
 
@@ -283,7 +281,6 @@ const ALERT_TYPE_LABELS: Array<{ key: string; label: string }> = [
   { key: "trade_close", label: "Trade Closed" },
   { key: "be_moved", label: "Break-Even Moved" },
   { key: "sl_tp_hit", label: "SL / TP Hit" },
-  { key: "daily_loss_warn", label: "Daily Loss Warning" },
   { key: "bridge_down", label: "Bridge Down" },
   { key: "heartbeat_lost", label: "Heartbeat Lost" },
   { key: "stale_data", label: "Stale / Closed Market Data" },

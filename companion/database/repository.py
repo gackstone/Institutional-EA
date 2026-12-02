@@ -611,7 +611,6 @@ class CompanionRepository:
                 "trade_close": True,
                 "be_moved": True,
                 "sl_tp_hit": True,
-                "daily_loss_warn": True,
                 "bridge_down": True,
                 "heartbeat_lost": True,
                 "stale_data": True,

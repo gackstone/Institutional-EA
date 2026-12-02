@@ -4,8 +4,7 @@ Exclusively recognizes and permits:
 1. XAUUSD — Gold
 2. BTCUSD — Bitcoin
 
-Rejects all symbols outside this approved universe throughout the entire trading pipeline,
-with universal codebase-level exclusion of USDJPY and all its broker variants.
+Rejects all symbols outside this approved universe throughout the entire trading pipeline.
 Integrates with BrokerSymbolResolver to dynamically detect broker symbol suffix/prefix variations
 (e.g., XAUUSD.m, XAUUSD.c, BTCUSD.m, BTCUSD.c, etc.).
 """
@@ -14,8 +13,10 @@ from __future__ import annotations
 
 import logging
 import time
+import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple, Any
 
 from src.core.broker_resolver import BrokerSymbolResolver, SymbolResolutionResult
@@ -24,12 +25,21 @@ from src.broker_adaptation.symbol_specification import BrokerSymbolSpec
 
 logger = logging.getLogger("SymbolUniverse")
 
+
+def _canonical_broker_mapping() -> Dict[str, str]:
+    """Read the one authoritative canonical-to-broker map from instruments.json."""
+    path = Path(__file__).resolve().parents[2] / "config" / "instruments.json"
+    try:
+        configured = json.loads(path.read_text(encoding="utf-8")).get("broker_symbol_map", {})
+        return {symbol: str(configured[symbol]) for symbol in APPROVED_CANONICAL_SYMBOLS if configured.get(symbol)}
+    except Exception:
+        return {symbol: symbol for symbol in APPROVED_CANONICAL_SYMBOLS}
+
 # Strict, non-negotiable canonical approved trading universe: Gold and Bitcoin ONLY
 APPROVED_CANONICAL_SYMBOLS: Tuple[str, ...] = ("XAUUSD", "BTCUSD")
 
 # Optional data-only reference symbols for SMT correlation (NEVER tradable; orders rejected)
 DATA_ONLY_REFERENCE_SYMBOLS: Tuple[str, ...] = (
-    "USDJPY",
     "XAGUSD",
     "DXY",
     "USDX",
@@ -126,20 +136,13 @@ class ResolvedInstrument:
 class SpecializedSymbolUniverse:
     """
     Authoritative manager for the strict two-symbol trading universe (XAUUSD, BTCUSD).
-    Universally excludes USDJPY across all account types and execution pathways.
     Provides broker symbol resolution, bidirectional mapping, contract specifications, and validation guards.
     """
 
     def __init__(self, broker_resolver: Optional[BrokerSymbolResolver] = None):
         self.resolver = broker_resolver or BrokerSymbolResolver()
-        self._canonical_to_broker: Dict[str, str] = {
-            "XAUUSD": "XAUUSD",
-            "BTCUSD": "BTCUSD",
-        }
-        self._broker_to_canonical: Dict[str, str] = {
-            "XAUUSD": "XAUUSD",
-            "BTCUSD": "BTCUSD",
-        }
+        self._canonical_to_broker: Dict[str, str] = _canonical_broker_mapping()
+        self._broker_to_canonical: Dict[str, str] = {v.upper(): k for k, v in self._canonical_to_broker.items()}
         self._resolved_instruments: Dict[str, ResolvedInstrument] = {}
         self._initialized: bool = False
         self._last_blocked_log_time: Dict[str, float] = {}
@@ -147,8 +150,8 @@ class SpecializedSymbolUniverse:
     def invalidate(self) -> None:
         """Invalidate all resolved symbol mappings on account or server changes."""
         self.resolver.invalidate_cache()
-        self._canonical_to_broker = {c: c for c in APPROVED_CANONICAL_SYMBOLS}
-        self._broker_to_canonical = {c: c for c in APPROVED_CANONICAL_SYMBOLS}
+        self._canonical_to_broker = _canonical_broker_mapping()
+        self._broker_to_canonical = {v.upper(): k for k, v in self._canonical_to_broker.items()}
         self._resolved_instruments.clear()
         self._initialized = False
         logger.info("[SpecializedSymbolUniverse] Symbol universe mappings invalidated.")
@@ -158,27 +161,15 @@ class SpecializedSymbolUniverse:
         """Normalizes symbol to its canonical root name."""
         return BrokerSymbolResolver.normalize_root(symbol)
 
-    def _log_blocked_usdjpy(self) -> None:
-        """Rate-limited logging for blocked USDJPY encounters."""
-        now = time.monotonic()
-        last = self._last_blocked_log_time.get("USDJPY", 0.0)
-        if now - last >= 10.0:
-            self._last_blocked_log_time["USDJPY"] = now
-            logger.warning("INSTRUMENT_BLOCKED: USDJPY | REASON: NOT_IN_ALLOWED_TRADING_UNIVERSE")
-
     def is_approved(self, symbol: str) -> bool:
         """
         Determines whether `symbol` belongs to the approved two-symbol universe (XAUUSD, BTCUSD).
         Checks exact string, alias sets, and normalized root.
-        Universally rejects USDJPY and all broker variants.
         """
         if not symbol:
             return False
         sym_upper = symbol.strip().upper()
         root = self.normalize_root(sym_upper)
-        if root == "USDJPY" or "USDJPY" in sym_upper:
-            self._log_blocked_usdjpy()
-            return False
         if root in APPROVED_CANONICAL_SYMBOLS:
             return True
         for canon, aliases in APPROVED_CANONICAL_ALIASES.items():
@@ -188,7 +179,7 @@ class SpecializedSymbolUniverse:
 
     def is_reference_only(self, symbol: str) -> bool:
         """
-        Returns True if `symbol` is a data-only reference symbol (e.g. USDJPY, XAGUSD, DXY,
+        Returns True if `symbol` is a data-only reference symbol (e.g. XAGUSD, DXY,
         ETHUSD, EURUSD) permitted strictly for SMT market-data correlation and NEVER for trading.
         """
         if not symbol:
@@ -200,15 +191,12 @@ class SpecializedSymbolUniverse:
         """
         Validates symbol against approved universe.
         Returns (True, None) if approved, or (False, rejection_reason) if rejected.
-        Universally rejects USDJPY with required structured error.
+        Rejects all symbols outside the approved universe with a structured error.
         """
         if not symbol:
             return False, "INSTRUMENT_NOT_ALLOWED: Empty symbol name provided."
         sym_upper = symbol.strip().upper()
         root = self.normalize_root(sym_upper)
-        if root == "USDJPY" or "USDJPY" in sym_upper:
-            self._log_blocked_usdjpy()
-            return False, "INSTRUMENT_NOT_ALLOWED: USDJPY is excluded from the trading universe. Only XAUUSD and BTCUSD are permitted."
         if not self.is_approved(symbol):
             reason = (
                 f"INSTRUMENT_NOT_ALLOWED: Instrument '{symbol}' is excluded from the trading universe. "

@@ -277,7 +277,7 @@ class TestModernArchitectureConsolidation(unittest.TestCase):
     # =========================================================================
     def test_05_trade_outcome_accounting_and_loss_streak_entry(self) -> None:
         """Confirmed close accounting remains active without a loss-streak entry veto."""
-        risk_cfg = RiskConfig(max_daily_loss_percent=5.0)
+        risk_cfg = RiskConfig()
         pr = PortfolioRiskEngine(risk_cfg)
         pr.initialize_day(5000.0, 5000.0)
 

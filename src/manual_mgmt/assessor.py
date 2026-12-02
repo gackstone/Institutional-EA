@@ -337,43 +337,22 @@ class ManualPositionAssessor:
 
             # Check for Underwater Condition (open positions only) [2C-v3.5]
             if not is_pending:
-                cur_bid = current_px
-                cur_ask = current_px + spread
+                cur_bid = float(symbol_info.bid) if symbol_info and float(symbol_info.bid) > 0 else current_px
+                cur_ask = float(symbol_info.ask) if symbol_info and float(symbol_info.ask) > 0 else current_px + spread
                 floating_loss_dist = max((open_px - cur_bid) if is_buy else (cur_ask - open_px), 0.0)
                 _, floating_loss_pct = self.calculate_monetary_risk(
                     symbol, volume, floating_loss_dist, symbol_info, balance
                 )
                 market_breached_sl = (cur_bid <= chosen_sl) if is_buy else (cur_ask >= chosen_sl)
 
-                if floating_loss_pct > hard_max_risk_pct or market_breached_sl:
-                    proposed_noise_sl = (cur_bid - noise_floor) if is_buy else (cur_ask + noise_floor)
+                if market_breached_sl:
+                    chosen_sl = (cur_bid - max(noise_floor, min_broker_dist)) if is_buy else (cur_ask + max(noise_floor, min_broker_dist))
                     if symbol_info:
-                        proposed_noise_sl = symbol_info.round_price(proposed_noise_sl)
-                    return AdoptionAssessment(
-                        ticket=ticket,
-                        symbol=symbol,
-                        direction=norm_dir,
-                        classification=PositionClass.MANUAL,
-                        action="ALERT",
-                        recommended_sl=proposed_noise_sl,
-                        reason=(
-                            f"MANUAL_UNDERWATER: Floating loss {floating_loss_pct:.2f}% exceeds {hard_max_risk_pct:.2f}% "
-                            f"or market beyond computed SL ({chosen_sl:.5f}). Instant tight SL suppressed [2C-v3.5]."
-                        ),
-                        skills_used=skills_used + ["underwater_guard"],
-                        risk_pct=floating_loss_pct,
-                        noise_floor=noise_floor,
-                        is_underwater=True,
-                        is_pending=False,
-                        plan={
-                            "floating_loss_pct": floating_loss_pct,
-                            "chosen_sl": chosen_sl,
-                            "proposed_noise_sl": proposed_noise_sl,
-                            "noise_floor": noise_floor,
-                            "volume": volume,
-                            "open_price": open_px,
-                        },
-                    )
+                        chosen_sl = symbol_info.round_price(chosen_sl)
+                    chosen_dist = abs(open_px - chosen_sl)
+                    logger.warning("MANUAL_SL_PASSED ticket=%s symbol=%s applying nearest valid protective level %.8f", ticket, symbol, chosen_sl)
+                if floating_loss_pct > hard_max_risk_pct:
+                    logger.warning("MANUAL_POSITION_RISK_OVERRIDE ticket=%s risk=%.2f%% cap=%.2f%% applying protection without closing", ticket, floating_loss_pct, hard_max_risk_pct)
 
             # Calculate Take Profit with post-spread minimum RR [2C-v3.4]
             rec_tp: Optional[float] = None
@@ -405,7 +384,7 @@ class ManualPositionAssessor:
                             )
 
                 if raw_tp is None:
-                    raw_tp = (open_px + min_rr_dist) if is_buy else (open_px - min_rr_dist)
+                    raw_tp = (max(open_px + min_rr_dist, current_px + min_broker_dist)) if is_buy else (min(open_px - min_rr_dist, current_px - min_broker_dist))
 
                 if symbol_info:
                     raw_tp = symbol_info.round_price(raw_tp)
@@ -473,7 +452,7 @@ class ManualPositionAssessor:
                         skills_used.append("opposing_zone_reduced_rr")
 
             if raw_tp is None:
-                raw_tp = (open_px + min_rr_dist) if is_buy else (open_px - min_rr_dist)
+                raw_tp = (max(open_px + min_rr_dist, current_px + min_broker_dist)) if is_buy else (min(open_px - min_rr_dist, current_px - min_broker_dist))
 
             if symbol_info:
                 raw_tp = symbol_info.round_price(raw_tp)

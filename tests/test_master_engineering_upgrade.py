@@ -80,8 +80,6 @@ class TestMasterEngineeringUpgrade(unittest.TestCase):
         self.config.legacy_filters_enabled = False
         self.config.telegram_bot_token = ""
         self.config.telegram_chat_id = ""
-        self.config.risk.max_daily_loss_enabled = False
-        self.config.risk.max_daily_loss_percent = 0.0
 
         self.strategy_engine = SmcStrategyEngine(
             min_score=50.0,

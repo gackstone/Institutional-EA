@@ -7,28 +7,29 @@
 # [SAFETY] Defaults to false (Opt-in initially). Must be explicitly set to true
 # to authorize automated management of manually executed MT5 positions.
 enabled: true
+auto_manage_manual_trades: true
 
 # Staged Rollout Guardian Mode (Addendum 2E-v3):
 # - OFF: Engine dormant.
 # - ALERT_ONLY: (Default) Read-only. Evaluates positions, calculates plans, alerts. Zero broker writes.
 # - SL_ONLY: Sets only missing SL; leaves TP to user discretion; trails stops.
 # - FULL: Sets missing SL and TP, trails stops, manages execution.
-guardian_mode: "ALERT_ONLY"
+guardian_mode: "FULL"
 
 # Legacy Mode Mapping (backward compatibility):
-mode: "ALERT_ONLY"
+mode: "FULL"
 
 # [SAFETY] Real Account Protection Barrier:
 # Even if mode is SL_ONLY or FULL, the engine will FORCE mode to ALERT_ONLY on any
 # REAL account unless this flag is explicitly set to true.
-allow_real_account_management: true
+allow_real_account_management: false
 
 # Detection & Polling cadence in seconds [ASSUMPTION]
 poll_interval_seconds: 2.0
 
 # Dynamic Grace Window (Addendum 2B-v3):
 # Quiet period in seconds before guardian acts; restarted on user modifications
-manual_grace_seconds: 90.0
+manual_grace_seconds: 0.0
 
 # External EAs to adopt (all other external magics are ALERT_ONLY by default) [Addendum 2A-v3]
 guardian_adopt_magics: []
@@ -90,7 +91,6 @@ auto_exit_enabled: true              # Close manual trade if strategy market str
 adopt_existing_on_startup: true      # Automatically adopt open manual trades upon bot boot
 max_manual_positions: 5              # Max concurrent manual positions under management
 max_risk_per_trade_percent: 2.0      # Maximum permitted risk percentage per manual position
-max_daily_loss_percent: 5.0          # Stop managing/lock out if daily drawdown limit reached
 max_addons_per_position: 1           # [SAFETY] Max 1 continuation scale-in per position (FULL mode only)
 min_addon_rr_in_profit: 1.0          # [SAFETY] Position must be >= +1.0R with SL secured at BE before add-on
 

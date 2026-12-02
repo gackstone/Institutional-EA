@@ -60,8 +60,8 @@ export interface ResolvedPriceLabelItem extends RawPriceLabelItem {
 }
 
 export interface ScheduleCountdownInfo {
-  scheduleMode: "WEEKDAY_GOLD_MODE" | "WEEKEND_BTC_MODE";
-  sessionName: "ASIAN" | "LONDON" | "LDN/NY OVERLAP" | "NEW YORK" | "WEEKEND CRYPTO 24/7";
+  scheduleMode: "BROKER_SESSIONS";
+  sessionName: "BROKER SESSIONS";
   activeInstruments: string[];
   standbyInstruments: string[];
   nextSwitchLabel: string;
@@ -431,51 +431,22 @@ export function maskAccountNumber(accountNumber: number | string | null | undefi
 }
 
 /**
- * Pure schedule mode, trading session, and next switch countdown calculator for a given UTC Date.
- * Weekday schedule: Monday 00:00 UTC -> Friday 22:00 UTC (`WEEKDAY_GOLD_MODE`: XAUUSD, USDJPY active; BTCUSD standby).
- * Weekend schedule: Friday 22:00 UTC -> Monday 00:00 UTC (`WEEKEND_BTC_MODE`: BTCUSD active; XAUUSD, USDJPY market closed).
+ * Provides a neutral schedule summary. Broker sessions determine execution eligibility.
  */
 export function computeScheduleAndSession(now: Date = new Date()): ScheduleCountdownInfo {
-  const utcDay = now.getUTCDay(); // 0 = Sun, 1 = Mon, ..., 5 = Fri, 6 = Sat
   const utcHour = now.getUTCHours();
   const utcMin = now.getUTCMinutes();
   const utcSec = now.getUTCSeconds();
 
-  const isWeekendMode =
-    utcDay === 0 || utcDay === 6 || (utcDay === 5 && utcHour >= 22);
-
-  const scheduleMode = isWeekendMode ? "WEEKEND_BTC_MODE" : "WEEKDAY_GOLD_MODE";
-
-  let sessionName: ScheduleCountdownInfo["sessionName"];
-  if (isWeekendMode) {
-    sessionName = "WEEKEND CRYPTO 24/7";
-  } else if (utcHour >= 13 && utcHour < 16) {
-    sessionName = "LDN/NY OVERLAP";
-  } else if (utcHour >= 7 && utcHour < 13) {
-    sessionName = "LONDON";
-  } else if (utcHour >= 16 && utcHour < 22) {
-    sessionName = "NEW YORK";
-  } else {
-    sessionName = "ASIAN";
-  }
+  const scheduleMode = "BROKER_SESSIONS";
+  const sessionName: ScheduleCountdownInfo["sessionName"] = "BROKER SESSIONS";
 
   // Compute next schedule switch timestamp in UTC
   const nextSwitch = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0));
   let nextSwitchLabel: string;
 
-  if (isWeekendMode) {
-    // Next switch is Monday 00:00 UTC -> WEEKDAY_GOLD_MODE
-    nextSwitchLabel = "WEEKDAY_GOLD_MODE (Mon 00:00 UTC)";
-    const daysUntilMonday = utcDay === 0 ? 1 : utcDay === 6 ? 2 : 3; // Fri >=22 -> +3 days
-    nextSwitch.setUTCDate(nextSwitch.getUTCDate() + daysUntilMonday);
-    nextSwitch.setUTCHours(0, 0, 0, 0);
-  } else {
-    // Next switch is Friday 22:00 UTC -> WEEKEND_BTC_MODE
-    nextSwitchLabel = "WEEKEND_BTC_MODE (Fri 22:00 UTC)";
-    const daysUntilFriday = 5 - utcDay;
-    nextSwitch.setUTCDate(nextSwitch.getUTCDate() + daysUntilFriday);
-    nextSwitch.setUTCHours(22, 0, 0, 0);
-  }
+  nextSwitchLabel = "Broker sessions control market availability";
+  nextSwitch.setTime(now.getTime() + 60_000);
 
   const secondsRemaining = Math.max(0, Math.floor((nextSwitch.getTime() - now.getTime()) / 1000));
   const days = Math.floor(secondsRemaining / 86400);
@@ -495,8 +466,8 @@ export function computeScheduleAndSession(now: Date = new Date()): ScheduleCount
   return {
     scheduleMode,
     sessionName,
-    activeInstruments: isWeekendMode ? ["BTCUSD"] : ["XAUUSD", "USDJPY"],
-    standbyInstruments: isWeekendMode ? ["XAUUSD", "USDJPY"] : ["BTCUSD"],
+    activeInstruments: ["XAUUSD", "BTCUSD"],
+    standbyInstruments: [],
     nextSwitchLabel,
     nextSwitchCountdown,
     secondsRemaining,

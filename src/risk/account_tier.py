@@ -33,8 +33,6 @@ class TierDefinition:
     max_open_positions: int
     max_total_open_risk_pct: float
     max_trades_per_day: int
-    daily_loss_limit_money: float
-    daily_loss_limit_pct: float
     min_reward_to_risk: float
     min_expected_net_to_cost_ratio: float
     max_margin_percent_of_free: float
@@ -86,8 +84,6 @@ class AccountTierManager:
                 max_open_positions=int(t["max_open_positions"]),
                 max_total_open_risk_pct=float(t["max_total_open_risk_pct"]),
                 max_trades_per_day=int(t["max_trades_per_day"]),
-                daily_loss_limit_money=float(t["daily_loss_limit_money"]),
-                daily_loss_limit_pct=float(t["daily_loss_limit_pct"]),
                 min_reward_to_risk=max(2.0, float(t["min_reward_to_risk"])),
                 min_expected_net_to_cost_ratio=float(t["min_expected_net_to_cost_ratio"]),
                 max_margin_percent_of_free=float(t.get("max_margin_percent_of_free", 50.0)),

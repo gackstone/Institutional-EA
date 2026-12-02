@@ -96,7 +96,6 @@ input bool                 InpTradingEnabled        = false;               // Tr
 //--- Input Parameters: Risk Limits & Drawdown Controls
 input group "=== Risk Limits & Drawdown Controls ==="
 input ENUM_DRAWDOWN_TYPE   InpDrawdownType          = DRAWDOWN_TRAILING;   // Drawdown Mode (STATIC/TRAILING/DAILY)
-input double               InpMaxDailyLossPercent   = 4.0;                 // Max Daily Loss % (Hard Limit)
 input double               InpMaxTotalDrawdownPercent= 8.0;                // Max Total Drawdown % (Hard Limit)
 input double               InpSafetyBufferPercent   = 80.0;                // Safety Buffer % (Stop opening trades at 80% of limit)
 input double               InpProfitTargetPercent   = 10.0;                // Profit Target % (Challenge tracking)
@@ -127,8 +126,6 @@ input bool                 InpNoGridAveraging       = false;               // Pr
 input bool                 InpNoHedging             = false;               // Prohibit Simultaneous Buy & Sell (Disabled: retail hedging permitted)
 input bool                 InpRequireSL             = true;                // Require Stop Loss on every order strictly
 input int                  InpMinTradeDurationSec   = 0;                   // Minimum Trade Duration in seconds (0 = Retail scalping unrestricted)
-input bool                 InpNoWeekendHolding      = false;               // Close positions before Friday market close (Disabled for retail)
-input int                  InpWeekendCloseHourFriday= 22;                  // Friday close hour (e.g. 21:00 or 22:00)
 input bool                 InpNewsFilterEnabled     = false;               // News Filter Permanently Disabled (Continuous Scalping)
 input int                  InpNewsBlockMinutesBefore= 0;                   // Minutes to block before news (Disabled)
 input int                  InpNewsBlockMinutesAfter = 0;                   // Minutes to block after news (Disabled)
@@ -1157,8 +1154,8 @@ bool RunStartupChecklistRound(const int round_num, const bool is_full_print, str
    double bal = AccountInfoDouble(ACCOUNT_BALANCE);
    pass[5] = (login > 0 && bal > 0);
    string profile_str = (InpAccountProfile == PROFILE_DEMO ? "DEMO" : (InpAccountProfile == PROFILE_LIVE ? "LIVE" : "PROP"));
-   items[5] = StringFormat("Account profile and risk limits loaded: %s (Login: #%d, Profile: %s, Balance: $%.2f, DailyCap: %.1f%%, TotalDD: %.1f%%)",
-                           pass[5] ? "PASS" : "FAIL", (int)login, profile_str, bal, InpMaxDailyLossPercent, InpMaxTotalDrawdownPercent);
+   items[5] = StringFormat("Account profile and risk limits loaded: %s (Login: #%d, Profile: %s, Balance: $%.2f, TotalDD: %.1f%%)",
+                           pass[5] ? "PASS" : "FAIL", (int)login, profile_str, bal, InpMaxTotalDrawdownPercent);
    if(!pass[5]) all_pass = false;
 
    // 7. Single-Instance Lock Held
@@ -1305,13 +1302,7 @@ void EvaluateClosedBarSetup(const datetime closed_bar_time)
    double test_sl_dist = (mode == MODE_SCALP ? (atr_m5_pts * InpScalpSL_ATRMult * pt) : (atr_h1_pts * InpHoldSL_ATRMult * pt));
    bool spread_pass = ValidateSpreadFilter(_Symbol, closed_price, closed_price - test_sl_dist, mode, spread_msg);
 
-   bool hours_pass = true;
-   if(InpNoWeekendHolding)
-   {
-      MqlDateTime dt;
-      TimeToStruct(TimeCurrent(), dt);
-      if(dt.day_of_week == 5 && dt.hour >= InpWeekendCloseHourFriday) hours_pass = false;
-   }
+   bool hours_pass = true; // Actual broker sessions are checked before each order.
 
    bool risk_pass = (!g_risk_halted && !g_buffer_halted && !g_hard_locked_today);
    double cur_eq = AccountInfoDouble(ACCOUNT_EQUITY);
@@ -1325,12 +1316,6 @@ void EvaluateClosedBarSetup(const datetime closed_bar_time)
                          g_daily_loss, dd_pct));
 
    // Outcome lines: Exactly one outcome line per closed bar evaluation
-   if(!hours_pass)
-   {
-      LogEvent("DECISION", _Symbol, EnumToString(InpSignalTimeframe),
-               StringFormat("TRADE SKIPPED: SESSION_CLOSED | Weekend close active (Friday hour >= %d)", InpWeekendCloseHourFriday));
-      return;
-   }
    if(!risk_pass)
    {
       LogEvent("DECISION", _Symbol, EnumToString(InpSignalTimeframe),
@@ -1720,20 +1705,6 @@ void OnTimer()
    // 1b. Real-Time Prop Firm Equity & Drawdown Tracking
    EvaluateRealTimeRisk();
 
-   // 1c. Friday Market Close Flattening (No Weekend Holding)
-   if(InpNoWeekendHolding)
-   {
-      MqlDateTime dt;
-      TimeToStruct(TimeCurrent(), dt);
-      if(dt.day_of_week == 5 && dt.hour >= InpWeekendCloseHourFriday)
-      {
-         int closed = CloseAllPositions();
-         if(closed > 0)
-         {
-            PrintFormat("[PythonBridgeEA] [WEEKEND] Liquidated %d positions before Friday market close.", closed);
-         }
-      }
-   }
 
    // 2. Watchdog Heartbeat Check
    if(TimeCurrent() - g_last_heartbeat_time > (datetime)InpWatchdogTimeoutSec)
@@ -2167,6 +2138,30 @@ string ProcessCommand(const string json)
                           req_id, (sym != "" ? sym : raw_sym), (is_open ? "true" : "false"), tmode, (int)TimeTradeServer(), sess_reason);
    }
 
+   // Live quote and per-symbol contract constraints used to rebuild order plans.
+   if(action == "SYMBOL_INFO")
+   {
+      string raw_sym = ExtractJsonString(json, "symbol", _Symbol);
+      string sym = ResolveBrokerSymbol(raw_sym);
+      MqlTick tick;
+      if(sym == "" || !SymbolSelect(sym, true) || !SymbolInfoTick(sym, tick))
+         return StringFormat("{\"status\":\"ERROR\",\"request_id\":\"%s\",\"message\":\"SYMBOL_INFO_UNAVAILABLE\"}", req_id);
+      int digits = (int)SymbolInfoInteger(sym, SYMBOL_DIGITS);
+      double point = SymbolInfoDouble(sym, SYMBOL_POINT);
+      double tick_size = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_SIZE);
+      double tick_value = SymbolInfoDouble(sym, SYMBOL_TRADE_TICK_VALUE);
+      double contract_size = SymbolInfoDouble(sym, SYMBOL_TRADE_CONTRACT_SIZE);
+      double volume_min = SymbolInfoDouble(sym, SYMBOL_VOLUME_MIN);
+      double volume_max = SymbolInfoDouble(sym, SYMBOL_VOLUME_MAX);
+      double volume_step = SymbolInfoDouble(sym, SYMBOL_VOLUME_STEP);
+      int stops_level = (int)SymbolInfoInteger(sym, SYMBOL_TRADE_STOPS_LEVEL);
+      int freeze_level = (int)SymbolInfoInteger(sym, SYMBOL_TRADE_FREEZE_LEVEL);
+      return StringFormat("{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"symbol\":\"%s\",\"digits\":%d,\"point\":%.10f,\"tick_size\":%.10f,\"tick_value\":%.10f,\"contract_size\":%.8f,\"volume_min\":%.8f,\"volume_max\":%.8f,\"volume_step\":%.8f,\"stops_level\":%d,\"freeze_level\":%d,\"bid\":%.10f,\"ask\":%.10f,\"spread\":%.10f}",
+                          req_id, sym, digits, point, tick_size, tick_value, contract_size,
+                          volume_min, volume_max, volume_step, stops_level, freeze_level,
+                          tick.bid, tick.ask, tick.ask - tick.bid);
+   }
+
 
    // 1d. SIGNAL (Audio & push notification trigger)
    if(action == "SIGNAL")
@@ -2479,8 +2474,6 @@ string ProcessCommand(const string json)
       else
          dd_pct = daily_loss_pct;
 
-      double max_daily_loss_money = day_ref * (InpMaxDailyLossPercent / 100.0);
-      double rem_daily = MathMax(0.0, max_daily_loss_money - daily_loss_money);
 
       double dd_ref = (InpDrawdownType == DRAWDOWN_STATIC) ? g_initial_balance : g_peak_equity;
       double max_dd_money = dd_ref * (InpMaxTotalDrawdownPercent / 100.0);
@@ -2492,13 +2485,13 @@ string ProcessCommand(const string json)
       double target_prog = (profit_target_money > 0.0) ? MathMax(0.0, (current_profit / profit_target_money) * 100.0) : 0.0;
 
       return StringFormat(
-         "{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"data\":{\"login\":%d,\"server\":\"%s\",\"trade_mode\":\"%s\",\"profile\":\"%s\",\"trading_enabled\":%s,\"balance\":%.2f,\"equity\":%.2f,\"credit\":%.2f,\"profit\":%.2f,\"peak_equity\":%.2f,\"initial_balance\":%.2f,\"daily_loss_pct\":%.2f,\"drawdown_pct\":%.2f,\"remaining_daily_loss\":%.2f,\"remaining_drawdown\":%.2f,\"profit_target_pct\":%.2f,\"trading_days\":%d,\"margin\":%.2f,\"free_margin\":%.2f,\"margin_level\":%.2f,\"currency\":\"%s\",\"leverage\":%d,\"trade_allowed\":%s,\"terminal_connected\":%s,\"broker_utc_offset\":%d,\"server_time\":%d,\"utc_time\":%d,\"margin_mode\":\"%s\",\"risk_per_trade_percent\":%.2f,\"max_daily_loss_percent\":%.2f,\"max_total_drawdown_percent\":%.2f,\"day_start_balance\":%.2f}}",
+         "{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"data\":{\"login\":%d,\"server\":\"%s\",\"trade_mode\":\"%s\",\"profile\":\"%s\",\"trading_enabled\":%s,\"balance\":%.2f,\"equity\":%.2f,\"credit\":%.2f,\"profit\":%.2f,\"peak_equity\":%.2f,\"initial_balance\":%.2f,\"daily_loss_pct\":%.2f,\"drawdown_pct\":%.2f,\"remaining_drawdown\":%.2f,\"profit_target_pct\":%.2f,\"trading_days\":%d,\"margin\":%.2f,\"free_margin\":%.2f,\"margin_level\":%.2f,\"currency\":\"%s\",\"leverage\":%d,\"trade_allowed\":%s,\"terminal_connected\":%s,\"broker_utc_offset\":%d,\"server_time\":%d,\"utc_time\":%d,\"margin_mode\":\"%s\",\"risk_per_trade_percent\":%.2f,\"max_total_drawdown_percent\":%.2f,\"day_start_balance\":%.2f}}",
          req_id, log, srv, mode_str, profile_str, (g_trading_enabled ? "true" : "false"),
          bal, eq, crd, prf, g_peak_equity, g_initial_balance, daily_loss_pct, dd_pct,
-         rem_daily, rem_dd, target_prog, g_trading_days_count,
+         rem_dd, target_prog, g_trading_days_count,
          mg, fm, ml, cur, lev,
          trade_allowed ? "true" : "false", connected ? "true" : "false",
-         g_broker_utc_offset, (int)TimeTradeServer(), (int)TimeGMT(), g_margin_mode_str, InpMaxRiskPercentPerTrade, InpMaxDailyLossPercent, InpMaxTotalDrawdownPercent, day_ref
+         g_broker_utc_offset, (int)TimeTradeServer(), (int)TimeGMT(), g_margin_mode_str, InpMaxRiskPercentPerTrade, InpMaxTotalDrawdownPercent, day_ref
       );
    }
 
@@ -2524,12 +2517,12 @@ string ProcessCommand(const string json)
             int  mode_val = (int)GlobalVariableGet(StringFormat("SMC_MODE_%d", tkt));
             string mode_str = (mode_val == (int)MODE_SCALP) ? "SCALP" : ((mode_val == (int)MODE_HOLD) ? "HOLD" : "AUTO");
 
-            pos_array += StringFormat("{\"ticket\":%I64u,\"identifier\":%I64u,\"symbol\":\"%s\",\"type\":\"%s\",\"volume\":%.2f,\"open_price\":%.5f,\"current_price\":%.5f,\"sl\":%.5f,\"tp\":%.5f,\"profit\":%.2f,\"swap\":%.2f,\"commission\":%.2f,\"magic\":%I64d,\"comment\":\"%s\",\"mode\":\"%s\",\"be_activated\":%s,\"partial_taken\":%s}",
+            pos_array += StringFormat("{\"ticket\":%I64u,\"identifier\":%I64u,\"symbol\":\"%s\",\"type\":\"%s\",\"volume\":%.2f,\"open_price\":%.5f,\"current_price\":%.5f,\"sl\":%.5f,\"tp\":%.5f,\"profit\":%.2f,\"swap\":%.2f,\"commission\":%.2f,\"magic\":%I64d,\"comment\":\"%s\",\"mode\":\"%s\",\"open_time_utc\":%I64d,\"be_activated\":%s,\"partial_taken\":%s}",
                                       tkt, ident, g_pos_info.Symbol(), type_str, g_pos_info.Volume(),
                                       g_pos_info.PriceOpen(), g_pos_info.PriceCurrent(), g_pos_info.StopLoss(),
                                       g_pos_info.TakeProfit(), g_pos_info.Profit(), g_pos_info.Swap(), g_pos_info.Commission(),
                                       g_pos_info.Magic(), g_pos_info.Comment(),
-                                      mode_str, be_done ? "true" : "false", part_done ? "true" : "false");
+                                      mode_str, (long)g_pos_info.Time() - g_broker_utc_offset, be_done ? "true" : "false", part_done ? "true" : "false");
          }
       }
       pos_array += "]";
@@ -2772,6 +2765,24 @@ string ProcessCommand(const string json)
       if(type_str == "BUY") exec_price = SymbolInfoDouble(sym, SYMBOL_ASK);
       else if(type_str == "SELL") exec_price = SymbolInfoDouble(sym, SYMBOL_BID);
       else exec_price = price_in; // Pending orders use their entry price
+
+      if((type_str == "BUY" || type_str == "SELL") && price_in > 0.0 && exec_price > 0.0)
+      {
+         double tolerance = MathMax(5.0 * pt, exec_price * 0.0005);
+         double move = MathAbs(exec_price - price_in);
+         if(move > tolerance)
+         {
+            string stale_msg = StringFormat("STALE_PLAN_REEVALUATE: planned %.8f, live %.8f, delta %.8f > tolerance %.8f", price_in, exec_price, move, tolerance);
+            PrintFormat("[PythonBridgeEA] [STALE_PLAN] %s %s", sym, stale_msg);
+            string stale = StringFormat("{\"status\":\"ERROR\",\"retcode\":10020,\"request_id\":\"%s\",\"symbol\":\"%s\",\"message\":\"%s\"}", req_id, sym, stale_msg);
+            if(req_id != "") CacheRequestResult(req_id, stale);
+            return stale;
+         }
+         double price_shift = exec_price - price_in;
+         if(sl > 0.0) sl += price_shift;
+         if(tp > 0.0) tp += price_shift;
+         price_in = exec_price;
+      }
 
       // Normalize SL and TP to tick size
       if(sl > 0.0) sl = NormalizeDouble(MathRound(sl / tick_size) * tick_size, digits);
@@ -3109,7 +3120,7 @@ string ProcessCommand(const string json)
          LogEvent("TRADE", sym, EnumToString(InpSignalTimeframe), trade_log);
 
          string result_str = StringFormat(
-            "{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"ticket\":%d,\"deal\":%d,\"volume\":%.2f,\"price\":%.5f,\"sl\":%.5f,\"tp\":%.5f,\"retcode\":%d,\"symbol\":\"%s\",\"mode\":\"%s\"}",
+            "{\"status\":\"SUCCESS\",\"request_id\":\"%s\",\"ticket\":%I64u,\"deal\":%I64u,\"volume\":%.2f,\"price\":%.5f,\"sl\":%.5f,\"tp\":%.5f,\"retcode\":%d,\"symbol\":\"%s\",\"mode\":\"%s\"}",
             req_id, order_ticket, deal_ticket, volume, final_open_price, final_sl, final_tp, retcode, sym, mode_tag
          );
          if(req_id != "") CacheRequestResult(req_id, result_str);
@@ -3989,16 +4000,6 @@ bool ValidatePreTrade(const string sym, const double volume, const double sl, co
    }
 
    // 11. Prop Firm Rule: No Weekend Holding
-   if(InpNoWeekendHolding)
-   {
-      MqlDateTime dt;
-      TimeToStruct(TimeCurrent(), dt);
-      if(dt.day_of_week == 5 && dt.hour >= InpWeekendCloseHourFriday)
-      {
-         reason = StringFormat("Prop Rule Violation: Weekend holding prohibited after %02d:00 Friday.", InpWeekendCloseHourFriday);
-         return false;
-      }
-   }
 
    return true;
 }
@@ -4029,10 +4030,10 @@ void UpdateDashboardVisuals()
       dd_pct = daily_loss_pct;
 
    string dash_text = StringFormat(
-      "[%s | %s] Auth: %s | Bal: $%.2f | Eq: $%.2f | Peak: $%.2f | Daily Loss: %.2f%% (Cap %.1f%%) | DD: %.2f%% (Cap %.1f%%) | Target: %.1f%% | Days: %d/%d",
+      "[%s | %s] Auth: %s | Bal: $%.2f | Eq: $%.2f | Peak: $%.2f | Daily Loss: %.2f%% | DD: %.2f%% (Cap %.1f%%) | Target: %.1f%% | Days: %d/%d",
       mode_str, profile_str, (g_trading_enabled ? "ENABLED" : "LOCKED"),
       AccountInfoDouble(ACCOUNT_BALANCE), cur_eq, g_peak_equity,
-      daily_loss_pct, InpMaxDailyLossPercent, dd_pct, InpMaxTotalDrawdownPercent,
+      daily_loss_pct, dd_pct, InpMaxTotalDrawdownPercent,
       InpProfitTargetPercent, g_trading_days_count, InpMinTradingDays
    );
 

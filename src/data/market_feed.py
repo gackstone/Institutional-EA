@@ -18,7 +18,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 DEFAULT_BROKER_SYMBOL_MAP: Dict[str, str] = {
     "XAUUSD": "XAUUSD.m",
-    "USDJPY": "USDJPY.m",
     "BTCUSD": "BTCUSD.m",
 }
 
@@ -177,7 +176,7 @@ def round_volume_for_symbol(
 
 def detect_broker_utc_offset_sec(
     mt5: Any,
-    probe_symbols: Tuple[str, ...] = ("BTCUSD.m", "BTCUSD", "XAUUSD.m", "USDJPY.m"),
+    probe_symbols: Tuple[str, ...] = ("BTCUSD.m", "BTCUSD", "XAUUSD.m"),
     now_utc: Optional[datetime] = None,
 ) -> int:
     """

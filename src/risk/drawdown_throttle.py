@@ -79,10 +79,8 @@ class DrawdownThrottle:
         else:
             total_dd_pct = 0.0
 
-        # Compute utilization of thresholds (in production daily_loss_limit_pct=0 disables daily limit)
-        daily_util = daily_dd_pct / self.daily_loss_limit_pct if self.daily_loss_limit_pct > 0 else 0.0
         total_util = total_dd_pct / self.total_loss_limit_pct if self.total_loss_limit_pct > 0 else 0.0
-        max_util = max(daily_util, total_util)
+        max_util = total_util
 
         # Multiplier determination
         if max_util >= self.buffer_fraction or total_dd_pct >= self.total_loss_limit_pct:
@@ -108,11 +106,7 @@ class DrawdownThrottle:
 
         # CVaR check
         cvar_99 = self.compute_cvar_99(trade_returns_pct or [])
-        remaining_daily_cushion = self.daily_loss_limit_pct - daily_dd_pct
-        cvar_alert = cvar_99 > remaining_daily_cushion and remaining_daily_cushion > 0
-
-        if cvar_alert:
-            msg += f" [WARNING: 99% CVaR ({cvar_99:.2f}%) exceeds remaining daily buffer ({remaining_daily_cushion:.2f}%)]"
+        cvar_alert = False
 
         return ThrottleStatus(
             risk_multiplier=multiplier,

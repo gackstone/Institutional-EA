@@ -585,7 +585,7 @@ class TestContinuousScalpingUpgrade(unittest.TestCase):
     # 19. Daily Loss and Drawdown Protection
     # -------------------------------------------------------------------------
     def test_19_disabled_daily_loss_guard_does_not_block_trades(self) -> None:
-        risk_cfg = RiskConfig(max_daily_loss_percent=3.0, max_daily_loss_enabled=False)
+        risk_cfg = RiskConfig()
         pr = PortfolioRiskEngine(risk_cfg)
         pr.initialize_day(2000.0)
         pr.record_closed_trade(-75.0)  # -3.75% > 3.0% daily loss limit

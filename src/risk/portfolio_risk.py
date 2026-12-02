@@ -55,7 +55,6 @@ class PortfolioRiskEngine:
         self.daily_starting_equity: float = 0.0
         self.daily_starting_balance: float = 0.0
         self.daily_loss_pct: float = 0.0
-        self.daily_loss_tripped: bool = False
         self.daily_realized_loss: float = 0.0
         self.weekly_starting_equity: float = 0.0
         self.weekly_realized_loss: float = 0.0
@@ -110,7 +109,6 @@ class PortfolioRiskEngine:
         new_day = today != self.current_day
         if new_day:
             self.current_day = today
-            self.daily_loss_tripped = False
             self.daily_loss_pct = 0.0
         if new_day or self.daily_starting_equity <= 0:
             self.daily_starting_equity = equity
@@ -172,16 +170,11 @@ class PortfolioRiskEngine:
             self.peak_equity = eq_val
 
         # 1. Daily Loss %
-        # The daily guard uses the UTC day-start equity baseline so realized
-        # losses (reflected in balance/equity) and floating losses both count.
+        # Daily loss remains an informational metric only.
         day_ref = self.daily_starting_equity
         daily_loss_money = max(0.0, day_ref - eq_val)
         daily_loss_pct = (daily_loss_money / day_ref * 100.0) if day_ref > 0 else 0.0
         self.daily_loss_pct = daily_loss_pct
-        daily_limit_enabled = bool(getattr(self.config, "max_daily_loss_enabled", False))
-        daily_limit_pct = float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0)
-        if daily_limit_enabled and daily_limit_pct > 0 and daily_loss_pct >= daily_limit_pct:
-            self.daily_loss_tripped = True
 
         # 2. Total Drawdown %
         if self.profile.drawdown_type == DrawdownType.STATIC:
@@ -197,8 +190,9 @@ class PortfolioRiskEngine:
             dd_money = max(0.0, ref - eq_val)
             dd_pct = (dd_money / ref * 100.0) if ref > 0 else 0.0
 
-        # Check safety buffer and hard limit for institutional prop firm and live profiles.
-        if getattr(self.profile, "profile_name", None) in [AccountProfile.PROP, AccountProfile.LIVE]:
+        # Account drawdown remains a visible metric. Its optional entry policy is
+        # off by default and can only be enabled through the unified risk config.
+        if bool(getattr(self.config, "enforce_drawdown_buffer", False)) and getattr(self.profile, "profile_name", None) in [AccountProfile.PROP, AccountProfile.LIVE]:
             dd_limit = float(getattr(self.profile, "max_total_drawdown_percent", 10.0))
             buffer_ratio = float(getattr(self.profile, "safety_buffer_percent", 80.0)) / 100.0
 
@@ -245,13 +239,6 @@ class PortfolioRiskEngine:
             "daily_starting_balance": self.daily_starting_balance,
             "daily_starting_equity": self.daily_starting_equity,
             "daily_loss_pct": self.daily_loss_pct,
-            "daily_loss_limit_enabled": bool(getattr(self.config, "max_daily_loss_enabled", False))
-            and float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0) > 0,
-            "daily_loss_limit_percent": float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0),
-            "daily_loss_tripped": self.daily_loss_tripped,
-            "daily_loss_resets_at_utc": datetime.combine(
-                self.current_day + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc
-            ).isoformat(),
             "daily_realized_loss": self.daily_realized_loss,
             "session_trades_count": self.session_trades_count,
             "trading_days_count": self.trading_days_count,
@@ -288,7 +275,6 @@ class PortfolioRiskEngine:
 
         if is_same_day:
             self.daily_loss_pct = float(data.get("daily_loss_pct", 0.0) or 0.0)
-            self.daily_loss_tripped = bool(data.get("daily_loss_tripped", False))
             if "daily_realized_loss" in data:
                 self.daily_realized_loss = float(data["daily_realized_loss"])
             if "session_trades_count" in data:
@@ -297,7 +283,6 @@ class PortfolioRiskEngine:
             self.daily_starting_equity = 0.0
             self.daily_starting_balance = 0.0
             self.daily_loss_pct = 0.0
-            self.daily_loss_tripped = False
             self.daily_realized_loss = 0.0
             self.session_trades_count = 0
 
@@ -461,17 +446,6 @@ class PortfolioRiskEngine:
         if self.emergency_pause_active:
             return False, f"Emergency trading pause is ACTIVE: {self.emergency_pause_reason or 'Paused'}"
 
-        if (
-            bool(getattr(self.config, "max_daily_loss_enabled", False))
-            and float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0) > 0
-            and self.daily_loss_tripped
-        ):
-            limit_pct = float(getattr(self.config, "max_daily_loss_percent", 0.0) or 0.0)
-            return False, (
-                f"Daily loss limit reached ({self.daily_loss_pct:.2f}% / {limit_pct:.2f}%); "
-                "new entries are blocked until the next UTC day."
-            )
-
         # 0b. DEMO Account Safety Lock (refuse REAL account when LIVE_TRADING_ENABLED is false)
         acct_mode = str(getattr(account, "trade_mode", "DEMO") or "DEMO").upper()
         if acct_mode == "REAL" and self.app_config is not None:
@@ -489,7 +463,7 @@ class PortfolioRiskEngine:
                 return False, f"Trading is disabled for {self.profile.profile_name.value if hasattr(self.profile.profile_name, 'value') else self.profile.profile_name} profile. Enable via input or /enable."
 
         # 1. Safety Buffer Check
-        if self.buffer_halted:
+        if self.buffer_halted and bool(getattr(self.config, "enforce_drawdown_buffer", False)):
             return False, "Safety buffer reached: Pausing trading to prevent hard drawdown breach."
 
         # 1c. Retail Protective Stop Loss
@@ -500,26 +474,35 @@ class PortfolioRiskEngine:
         # 1d. Retail Mode: Martingale / lot escalation restriction
         if getattr(self.profile.rules, 'no_martingale', False) and self.last_deal_profit < 0.0:
             if self.last_deal_volume > 0.0 and proposed_volume > (self.last_deal_volume * 1.5):
-                return False, (
-                    f'Martingale detected: lot escalation after a loss '
-                    f'(proposed {proposed_volume:.2f} > 1.5x previous lot {self.last_deal_volume:.2f}).'
-                )
+                message = f'Martingale detected: proposed {proposed_volume:.2f} > 1.5x prior {self.last_deal_volume:.2f}.'
+                if bool(getattr(self.config, "enforce_profile_rules", False)):
+                    return False, message
+                import logging
+                logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED %s", message)
 
         # 1e. Retail Mode: Grid / Averaging Down toggle
         if getattr(self.profile.rules, 'no_grid_averaging', False):
             for p in active_positions:
                 if p.symbol == candidate.symbol and p.order_type == candidate.direction:
                     if p.profit < 0.0:
-                        return False, f'Risk Rule: Grid/Averaging down prohibited while position #{p.ticket} is in drawdown (${p.profit:.2f}).'
+                        message = f'Grid/Averaging down detected on position #{p.ticket} (${p.profit:.2f}).'
+                        if bool(getattr(self.config, "enforce_profile_rules", False)):
+                            return False, message
+                        import logging
+                        logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED %s", message)
 
         # 1f. Retail Mode: Hedging toggle (permitted in retail)
         if getattr(self.profile.rules, 'no_hedging', False):
             for p in active_positions:
                 if p.symbol == candidate.symbol and p.order_type != candidate.direction:
-                    return False, f'Risk Rule: Hedging prohibited (opposite position #{p.ticket} active on {p.symbol}).'
+                    message = f'Opposite-side position #{p.ticket} active on {p.symbol}.'
+                    if bool(getattr(self.config, "enforce_profile_rules", False)):
+                        return False, message
+                    import logging
+                    logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED %s", message)
 
         # 1g. Retail Mode: Weekend Holding toggle
-        if getattr(self.profile.rules, 'no_weekend_holding', False):
+        if bool(getattr(self.config, "enforce_session_mode", False)) and getattr(self.profile.rules, 'no_weekend_holding', False):
             now_utc = datetime.now(timezone.utc)
             fri_hr = getattr(self.profile.rules, 'weekend_close_hour_friday', 22)
             if now_utc.weekday() == 4 and now_utc.hour >= fri_hr:
@@ -527,7 +510,11 @@ class PortfolioRiskEngine:
 
         # 1h. Hard Lot Cap
         if proposed_volume > self.profile.rules.max_lot_cap:
-            return False, f"Volume {proposed_volume:.2f} exceeds profile hard lot cap {self.profile.rules.max_lot_cap:.2f}."
+            message = f"Volume {proposed_volume:.2f} exceeds profile soft lot cap {self.profile.rules.max_lot_cap:.2f}."
+            if bool(getattr(self.config, "enforce_capacity", False)):
+                return False, message
+            import logging
+            logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED %s", message)
 
         # 2. Position Capacity (Opportunity-driven: arbitrary 3-min / 7-max limits completely removed)
         # Position count is opportunity-driven, governed by actual margin, account equity, and monetary risk.
@@ -539,9 +526,6 @@ class PortfolioRiskEngine:
             if margin_level < 150.0:
                 return False, f"Margin level critical ({margin_level:.1f}% < 150.0% min requirement)."
 
-        # The configured equity-based daily entry lock is checked before the
-        # structural and margin guards above; existing position management is unaffected.
-
         # 2c-2. Maximum Aggregate Open Risk Guard (using true effective open risk)
         max_agg_risk_pct = float(getattr(self.config, "max_aggregate_risk_percent", getattr(self.config, "max_aggregate_open_risk_percent", 0.50)))
         active_monetary_risk = sum(self._effective_position_risk(p) for p in active_positions)
@@ -549,7 +533,13 @@ class PortfolioRiskEngine:
         if getattr(account, "equity", 0.0) > 0:
             agg_risk_pct = (total_risk_proposed / account.equity) * 100.0
             if agg_risk_pct > max_agg_risk_pct + 1e-6:
-                return False, f"Aggregate open risk ({agg_risk_pct:.2f}%) exceeds maximum limit ({max_agg_risk_pct:.2f}%)."
+                if bool(getattr(self.config, "enforce_aggregate_risk", False)):
+                    return False, f"Aggregate open risk ({agg_risk_pct:.2f}%) exceeds maximum limit ({max_agg_risk_pct:.2f}%)."
+                import logging
+                logging.getLogger("PortfolioRisk").warning(
+                    "WARN_NOT_ENFORCED aggregate_risk actual=%.2f%% limit=%.2f%% proceeding",
+                    agg_risk_pct, max_agg_risk_pct,
+                )
 
         # 2d. Directional Currency Concentration Tracking (Telemetry & Diagnostics)
         currency_exposure: Dict[str, int] = {}
@@ -562,7 +552,10 @@ class PortfolioRiskEngine:
         if getattr(self.app_config, "legacy_filters_enabled", False) and self.weekly_starting_equity > 0:
             weekly_loss_pct = (self.weekly_realized_loss / self.weekly_starting_equity) * 100.0
             if weekly_loss_pct >= self.config.max_weekly_loss_percent:
-                return False, f"Weekly loss limit breached ({weekly_loss_pct:.2f}%)."
+                if bool(getattr(self.config, "enforce_capacity", False)):
+                    return False, f"Weekly loss limit breached ({weekly_loss_pct:.2f}%)."
+                import logging
+                logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED weekly_loss actual=%.2f%% limit=%.2f%% proceeding", weekly_loss_pct, self.config.max_weekly_loss_percent)
 
         # 6. Per-symbol exposure protection (hedging enforcement only when prohibited by rules)
         if getattr(self.profile.rules, 'no_hedging', False):
@@ -573,7 +566,10 @@ class PortfolioRiskEngine:
 
         # 7. Max trades per session (Active only in legacy filter mode)
         if getattr(self.app_config, "legacy_filters_enabled", False) and self.session_trades_count >= self.config.max_trades_per_session:
-            return False, f"Session trade quota reached ({self.session_trades_count}/{self.config.max_trades_per_session})."
+            if bool(getattr(self.config, "enforce_capacity", False)):
+                return False, f"Session trade quota reached ({self.session_trades_count}/{self.config.max_trades_per_session})."
+            import logging
+            logging.getLogger("PortfolioRisk").warning("WARN_NOT_ENFORCED session_quota count=%d limit=%d proceeding", self.session_trades_count, self.config.max_trades_per_session)
 
         return True, None
 

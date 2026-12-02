@@ -12,7 +12,6 @@ from src.risk.portfolio_risk import PortfolioRiskEngine
 class TestPortfolioRiskEngine(unittest.TestCase):
     def setUp(self):
         self.config = RiskConfig(
-            max_daily_loss_percent=2.0,
             max_weekly_loss_percent=4.0,
             max_aggregate_open_risk_percent=1.5,
             max_simultaneous_positions=3,
@@ -34,139 +33,24 @@ class TestPortfolioRiskEngine(unittest.TestCase):
             timestamp=datetime.now(timezone.utc)
         )
 
-    def test_daily_loss_limit_disabled_does_not_block_entry(self):
+    def test_daily_loss_is_metric_only_and_does_not_block_entry(self):
         self.risk_engine.initialize_day(10000.0)
         # Realize $210 loss (> 2% of $10,000)
         self.risk_engine.record_closed_trade(-210.0)
+        self.risk_engine.update_equity(9790.0, 9790.0)
 
-        # This fixture leaves max_daily_loss_enabled at its default (False).
+        self.assertGreater(self.risk_engine.daily_loss_pct, 2.0)
         allowed, reason = self.risk_engine.evaluate_new_order_permission(
             self.candidate, self.account, [], 50.0
         )
         self.assertTrue(allowed)
         self.assertIsNone(reason)
 
-    def test_enabled_daily_equity_loss_blocks_entries_until_utc_rollover(self):
-        cfg = RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
-        engine = PortfolioRiskEngine(cfg)
-        account = AccountInfo(balance=10000.0, equity=10000.0, free_margin=10000.0)
-        engine.initialize_day(account.equity, account.balance)
-
-        # Floating equity loss counts even when balance has not changed.
-        account.equity = 9799.0
-        allowed, reason = engine.evaluate_new_order_permission(
-            self.candidate, account, [], 50.0
-        )
-        self.assertFalse(allowed)
-        self.assertIn("Daily loss limit reached", reason or "")
-        self.assertTrue(engine.daily_loss_tripped)
-        self.assertAlmostEqual(engine.daily_loss_pct, 2.01, places=2)
-
-        saved = engine.to_dict()
-        restored = PortfolioRiskEngine(cfg)
-        restored.load_from_dict(saved)
-        self.assertTrue(restored.daily_loss_tripped)
-        self.assertFalse(restored.evaluate_new_order_permission(
-            self.candidate, account, [], 50.0
-        )[0])
-
-        next_day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=1, microsecond=0)
-        if next_day.date() <= engine.current_day:
-            from datetime import timedelta
-            next_day += timedelta(days=1)
-        restored.initialize_day(9799.0, 9799.0, now_utc=next_day)
-        self.assertFalse(restored.daily_loss_tripped)
-        self.assertEqual(restored.daily_starting_equity, 9799.0)
-
-    def test_daily_loss_limit_is_inclusive_at_threshold(self):
-        cfg = RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
-        engine = PortfolioRiskEngine(cfg)
-        engine.initialize_day(10000.0, 10000.0)
-        account = AccountInfo(balance=9800.0, equity=9800.0, free_margin=9800.0)
-
-        allowed, reason = engine.evaluate_new_order_permission(
-            self.candidate, account, [], 50.0
-        )
-
-        self.assertFalse(allowed)
-        self.assertIn("2.00% / 2.00%", reason or "")
-        self.assertTrue(engine.daily_loss_tripped)
-
-    def test_daily_loss_below_threshold_allows_entry(self):
-        cfg = RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=2.0)
-        engine = PortfolioRiskEngine(cfg)
-        engine.initialize_day(10000.0, 10000.0)
-        account = AccountInfo(balance=9801.0, equity=9801.0, free_margin=9801.0)
-
-        allowed, reason = engine.evaluate_new_order_permission(
-            self.candidate, account, [], 50.0
-        )
-
-        self.assertTrue(allowed, reason)
-        self.assertFalse(engine.daily_loss_tripped)
-        self.assertAlmostEqual(engine.daily_loss_pct, 1.99, places=2)
-
-    def test_daily_loss_guard_disabled_by_flag_or_zero_threshold(self):
-        for cfg in (
-            RiskConfig(max_daily_loss_enabled=False, max_daily_loss_percent=2.0),
-            RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=0.0),
-        ):
-            with self.subTest(config=cfg):
-                engine = PortfolioRiskEngine(cfg)
-                engine.initialize_day(10000.0, 10000.0)
-                account = AccountInfo(balance=9700.0, equity=9700.0, free_margin=9700.0)
-                allowed, reason = engine.evaluate_new_order_permission(
-                    self.candidate, account, [], 50.0
-                )
-                self.assertTrue(allowed, reason)
-                self.assertFalse(engine.daily_loss_tripped)
-
-    def test_daily_guard_uses_utc_rollover_and_manual_reset_does_not_clear_it(self):
-        from datetime import timedelta
-
-        cfg = RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=1.0)
-        engine = PortfolioRiskEngine(cfg)
-        utc_day = datetime(2026, 11, 30, 23, 30, tzinfo=timezone.utc)
-        local_next_day = datetime(2026, 12, 1, 1, 30, tzinfo=timezone(timedelta(hours=2)))
-        engine.initialize_day(10000.0, 10000.0, now_utc=utc_day)
-        engine.initialize_day(9900.0, 9900.0, now_utc=local_next_day)
-
-        self.assertEqual(engine.current_day.isoformat(), "2026-11-30")
-        self.assertEqual(engine.daily_starting_equity, 10000.0)
-
-        engine.daily_loss_tripped = True
-        engine.reset_state(9900.0)
-        self.assertTrue(engine.daily_loss_tripped)
-
-        engine.initialize_day(9900.0, 9900.0, now_utc=datetime(2026, 12, 1, 0, 0, tzinfo=timezone.utc))
-        self.assertFalse(engine.daily_loss_tripped)
-        self.assertEqual(engine.daily_starting_equity, 9900.0)
-
-    def test_loading_prior_utc_day_discards_old_baseline_and_daily_latch(self):
-        cfg = RiskConfig(max_daily_loss_enabled=True, max_daily_loss_percent=1.0)
-        engine = PortfolioRiskEngine(cfg)
-        engine.load_from_dict({
-            "current_day": "2026-11-29",
-            "daily_starting_equity": 10000.0,
-            "daily_starting_balance": 10000.0,
-            "daily_loss_tripped": True,
-            "daily_loss_pct": 3.0,
-        })
-        account = AccountInfo(balance=9900.0, equity=9900.0, free_margin=9900.0)
-
-        allowed, reason = engine.evaluate_new_order_permission(
-            self.candidate, account, [], 50.0
-        )
-
-        self.assertTrue(allowed, reason)
-        self.assertFalse(engine.daily_loss_tripped)
-        self.assertEqual(engine.daily_starting_equity, 9900.0)
-
     def test_max_simultaneous_positions(self):
         active = [
             Position(ticket=1, symbol="EURUSD", order_type=OrderType.BUY, volume=0.1, open_price=1.08, current_price=1.08, stop_loss=1.075, take_profit=1.09, profit=10.0),
             Position(ticket=2, symbol="GBPUSD", order_type=OrderType.BUY, volume=0.1, open_price=1.28, current_price=1.28, stop_loss=1.275, take_profit=1.29, profit=10.0),
-            Position(ticket=3, symbol="USDJPY", order_type=OrderType.SELL, volume=0.1, open_price=150.0, current_price=150.0, stop_loss=150.5, take_profit=149.0, profit=10.0),
+            Position(ticket=3, symbol="BTCUSD", order_type=OrderType.SELL, volume=0.1, open_price=60000.0, current_price=60000.0, stop_loss=60500.0, take_profit=59000.0, profit=10.0),
         ]
         # Opportunity-driven: 4th position is permitted
         allowed, reason = self.risk_engine.evaluate_new_order_permission(

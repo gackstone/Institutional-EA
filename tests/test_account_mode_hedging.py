@@ -17,7 +17,6 @@ class TestAccountModeHedging(unittest.TestCase):
         self.risk_config = RiskConfig(
             max_simultaneous_positions=5,
             max_aggregate_open_risk_percent=6.0,
-            max_daily_loss_percent=4.0
         )
         self.risk_engine = PortfolioRiskEngine(self.risk_config)
         self.risk_engine.profile.max_open_positions = 5

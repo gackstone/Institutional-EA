@@ -99,9 +99,6 @@ class AdaptiveMonetaryThresholds:
     max_aggregate_risk_pct: float
     max_portfolio_monetary_risk_native: float
     
-    # Daily loss bounds
-    daily_loss_limit_pct: float
-    daily_loss_limit_native: float
 
 
 class AccountNormalizationEngine:
@@ -278,7 +275,6 @@ class AccountNormalizationEngine:
         configured_risk_pct: float = 0.25,
         reference_target_usd: float = 20.0,
         max_aggregate_risk_pct: float = 0.50,
-        daily_loss_pct: float = 1.0,
     ) -> AdaptiveMonetaryThresholds:
         """
         Derives account-proportionate monetary thresholds from normalized equity.
@@ -319,7 +315,6 @@ class AccountNormalizationEngine:
 
         # Portfolio aggregate risk budget
         max_portfolio_risk_native = round(snapshot.native_equity * (max_aggregate_risk_pct / 100.0), 2)
-        daily_loss_native = round(snapshot.native_equity * (daily_loss_pct / 100.0), 2)
 
         return AdaptiveMonetaryThresholds(
             reference_equity=ref_equity,
@@ -333,6 +328,4 @@ class AccountNormalizationEngine:
             max_permitted_risk_native=max_risk_native,
             max_aggregate_risk_pct=max_aggregate_risk_pct,
             max_portfolio_monetary_risk_native=max_portfolio_risk_native,
-            daily_loss_limit_pct=daily_loss_pct,
-            daily_loss_limit_native=daily_loss_native,
         )
