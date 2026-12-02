@@ -15,7 +15,7 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.institutionalea.monitor",
-      "buildNumber": "1.3.9",
+      "buildNumber": "1.3.10",
       "infoPlist": {
         "NSFaceIDUsageDescription": "Use FaceID to unlock your read-only monitoring dashboard.",
         "NSCameraUsageDescription": "Use the camera to scan your Windows Companion pairing QR code."
