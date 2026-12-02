@@ -45,7 +45,7 @@ export interface PlanRecord {
   name: string;
   price: number;
   currency: "USD" | "USDT";
-  billing_interval: "monthly";
+  billing_interval: "monthly" | "annual";
   duration_days: number;
   description: string;
   is_active: boolean;
@@ -168,6 +168,19 @@ export const INSTITUTIONAL_EA_PRO_PLAN: PlanRecord = {
   is_active: true,
 } as const;
 
+export const INSTITUTIONAL_EA_ANNUAL_PLAN: PlanRecord = {
+  id: "institutional-ea-pro-annual",
+  slug: "institutional-ea-pro-annual",
+  name: "Institutional EA Pro Annual",
+  price: 300,
+  currency: "USD",
+  billing_interval: "annual",
+  duration_days: 365,
+  description:
+    "Full Institutional EA Pro access for 365 days with Windows Companion, MT5 integration, cloud synchronization, analytics, configuration management, and updates.",
+  is_active: true,
+} as const;
+
 export const PRO_PLAN_BENEFITS: readonly string[] = [
   "Access to the Institutional EA Windows Companion Application",
   "Secure cloud user account with encrypted desktop session",
@@ -203,7 +216,7 @@ export const BINANCE_USDT_TRC20_CONFIG = {
   ],
   instructions: [
     "Open Binance (or your TRC20-compatible wallet) and select Withdraw USDT.",
-    "Select network: TRON (TRC20) — verify fees so that at least 50 USDT arrives.",
+    "Select network: TRON (TRC20) and make sure the exact invoice amount arrives after network fees.",
     "Scan the official Binance QR code or copy the TRC20 deposit address below.",
     "Complete the transfer and copy your TRON Transaction ID (TXID / hash).",
     "Submit the TXID, exact amount sent, and payment date in the verification form below.",

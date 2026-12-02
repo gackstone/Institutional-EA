@@ -25,6 +25,10 @@ function getQueryParam(search: string, key: string): string {
   }
 }
 
+function safeCheckoutTarget(target: string): string {
+  return target.startsWith("/") && !target.startsWith("//") ? target : "/account/subscription";
+}
+
 function isAllowedDesktopCallback(urlStr: string): boolean {
   try {
     const u = new URL(urlStr);
@@ -126,7 +130,7 @@ export const SignInPage: React.FC = () => {
       }
 
       await refreshAccount();
-      navigate(nextUrl && nextUrl.startsWith("/") ? nextUrl : "/account");
+      navigate(nextUrl ? safeCheckoutTarget(nextUrl) : "/account");
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Sign in failed.";
       if (msg.toLowerCase().includes("email not confirmed")) {
@@ -275,12 +279,14 @@ export const SignUpPage: React.FC = () => {
 
     setSubmitting(true);
     try {
-      const res = await supabaseAuth.signUp({ email, password, fullName });
+      const res = await supabaseAuth.signUp({ email, password, fullName, next: nextUrl ? safeCheckoutTarget(nextUrl) : undefined });
       if (res.session && !res.needsEmailVerification) {
         setSessionDirect(res.session, true);
-        navigate(nextUrl && nextUrl.startsWith("/") ? nextUrl : "/account/subscription");
+        navigate(safeCheckoutTarget(nextUrl));
       } else {
-        navigate(`/auth/verify-email?email=${encodeURIComponent(email.trim().toLowerCase())}`);
+        const verifyParams = new URLSearchParams({ email: email.trim().toLowerCase() });
+        if (nextUrl) verifyParams.set("next", safeCheckoutTarget(nextUrl));
+        navigate(`/auth/verify-email?${verifyParams.toString()}`);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Registration failed.");
@@ -493,6 +499,7 @@ export const ForgotPasswordPage: React.FC = () => {
 export const VerifyEmailPage: React.FC = () => {
   const { search } = useRouter();
   const initialEmail = getQueryParam(search, "email");
+  const nextUrl = getQueryParam(search, "next");
   const [email, setEmail] = useState(initialEmail);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -507,7 +514,7 @@ export const VerifyEmailPage: React.FC = () => {
     }
     setSending(true);
     try {
-      await supabaseAuth.resendVerificationEmail(email);
+      await supabaseAuth.resendVerificationEmail(email, nextUrl ? safeCheckoutTarget(nextUrl) : undefined);
       setStatusMsg("Verification email resent. Check your inbox and spam folder.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to resend verification email.");
@@ -558,7 +565,7 @@ export const VerifyEmailPage: React.FC = () => {
         </div>
 
         <Link
-          to="/auth/sign-in"
+          to={nextUrl ? `/auth/sign-in?next=${encodeURIComponent(safeCheckoutTarget(nextUrl))}` : "/auth/sign-in"}
           className="inline-block pt-2 text-xs font-semibold text-[#3B82F6] hover:underline"
         >
           Proceed to Sign In
@@ -596,7 +603,8 @@ export const AuthCallbackPage: React.FC = () => {
           );
           await refreshAccount();
           setMessage("Email verified and signed in. Redirecting to your account...");
-          setTimeout(() => navigate("/account/subscription"), 1000);
+          const nextUrl = getQueryParam(window.location.search, "next");
+          setTimeout(() => navigate(safeCheckoutTarget(nextUrl)), 1000);
         } else {
           setMessage("Verification complete. You may now sign in with your email and password.");
         }

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   BINANCE_USDT_TRC20_CONFIG,
   ENTITLEMENT_CACHE_POLICY,
+  INSTITUTIONAL_EA_ANNUAL_PLAN,
   INSTITUTIONAL_EA_PRO_PLAN,
   evaluateSubscriptionEntitlement,
   validateEmail,
@@ -20,6 +21,11 @@ test("Centralized Binance USDT TRC20 config matches exact required wallet and pl
   assert.equal(INSTITUTIONAL_EA_PRO_PLAN.name, "Institutional EA Pro");
   assert.equal(INSTITUTIONAL_EA_PRO_PLAN.price, 50);
   assert.equal(INSTITUTIONAL_EA_PRO_PLAN.billing_interval, "monthly");
+  assert.equal(INSTITUTIONAL_EA_PRO_PLAN.duration_days, 30);
+  assert.equal(INSTITUTIONAL_EA_ANNUAL_PLAN.price, 300);
+  assert.equal(INSTITUTIONAL_EA_ANNUAL_PLAN.currency, "USD");
+  assert.equal(INSTITUTIONAL_EA_ANNUAL_PLAN.billing_interval, "annual");
+  assert.equal(INSTITUTIONAL_EA_ANNUAL_PLAN.duration_days, 365);
 });
 
 test("evaluateSubscriptionEntitlement enforces UTC expiry and 72h offline grace policy", () => {

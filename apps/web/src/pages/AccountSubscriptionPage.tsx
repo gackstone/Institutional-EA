@@ -13,15 +13,16 @@ import {
 } from "lucide-react";
 import {
   BINANCE_USDT_TRC20_CONFIG,
+  INSTITUTIONAL_EA_ANNUAL_PLAN,
   INSTITUTIONAL_EA_PRO_PLAN,
   formatPaymentStatusLabel,
   formatSubscriptionStatusLabel,
   validatePaymentSubmission,
   type SubscriptionStatus,
 } from "@institutional-ea/cloud-contract";
-import { Link } from "../lib/router";
+import { Link, useRouter } from "../lib/router";
 import { useAuth } from "../context/AuthContext";
-import { supabaseDb } from "../lib/supabaseClient";
+import { SupabaseClientError, supabaseDb } from "../lib/supabaseClient";
 
 function statusTone(status: SubscriptionStatus): string {
   switch (status) {
@@ -47,6 +48,7 @@ function formatUtc(iso: string | null | undefined): string {
 }
 
 export const AccountSubscriptionPage: React.FC = () => {
+  const { search, navigate } = useRouter();
   const {
     session,
     profile,
@@ -57,7 +59,17 @@ export const AccountSubscriptionPage: React.FC = () => {
     devices,
     loading,
     refreshAccount,
+    setSessionDirect,
   } = useAuth();
+
+  const selectedPlanSlug = new URLSearchParams(search).get("plan") === INSTITUTIONAL_EA_ANNUAL_PLAN.slug
+    ? INSTITUTIONAL_EA_ANNUAL_PLAN.slug
+    : INSTITUTIONAL_EA_PRO_PLAN.slug;
+  const selectedPlan = selectedPlanSlug === INSTITUTIONAL_EA_ANNUAL_PLAN.slug
+    ? INSTITUTIONAL_EA_ANNUAL_PLAN
+    : INSTITUTIONAL_EA_PRO_PLAN;
+  const checkoutPath = `/account/subscription?plan=${encodeURIComponent(selectedPlanSlug)}&payment_method=usdt-trc20`;
+  const signInPath = `/auth/sign-in?next=${encodeURIComponent(checkoutPath)}`;
 
   const [copiedAddress, setCopiedAddress] = useState(false);
   const [copiedAmount, setCopiedAmount] = useState(false);
@@ -97,13 +109,13 @@ export const AccountSubscriptionPage: React.FC = () => {
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
-              to="/auth/sign-in?next=/account/subscription"
+              to={signInPath}
               className="rounded-lg bg-[#3B82F6] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2563EB]"
             >
               Sign In
             </Link>
             <Link
-              to="/auth/sign-up?next=/account/subscription"
+              to={`/auth/sign-up?next=${encodeURIComponent(checkoutPath)}`}
               className="rounded-lg border border-white/15 bg-[#0D0E11] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#16181D]"
             >
               Create Account
@@ -122,6 +134,16 @@ export const AccountSubscriptionPage: React.FC = () => {
     } catch {
       setSubmitError("Clipboard access is unavailable. Select and copy the value manually.");
     }
+  };
+
+  const redirectExpiredSession = (err: unknown): boolean => {
+    const unauthorized = err instanceof SupabaseClientError
+      ? err.status === 401
+      : err instanceof Error && /invalid or expired authentication token|jwt expired|unauthorized/i.test(err.message);
+    if (!unauthorized) return false;
+    setSessionDirect(null);
+    navigate(signInPath);
+    return true;
   };
 
   const handlePaymentSubmit = async (e: React.FormEvent) => {
@@ -177,6 +199,7 @@ export const AccountSubscriptionPage: React.FC = () => {
       );
       await refreshAccount();
     } catch (err) {
+      if (redirectExpiredSession(err)) return;
       const msg = err instanceof Error ? err.message : "Payment submission failed.";
       if (msg.toLowerCase().includes("duplicate") || msg.toLowerCase().includes("uq_payments_tx_ref")) {
         setSubmitError("Duplicate Transaction ID: this TXID has already been recorded.");
@@ -192,9 +215,10 @@ export const AccountSubscriptionPage: React.FC = () => {
     setSubmitError(null);
     setCreatingInvoice(true);
     try {
-      await supabaseDb.createPaymentInvoice(session.access_token);
+      await supabaseDb.createPaymentInvoice(session.access_token, selectedPlanSlug);
       await refreshAccount();
     } catch (err) {
+      if (redirectExpiredSession(err)) return;
       setSubmitError(err instanceof Error ? err.message : "Could not create a payment invoice.");
     } finally {
       setCreatingInvoice(false);
@@ -236,10 +260,10 @@ export const AccountSubscriptionPage: React.FC = () => {
         <div className="rounded-xl border border-white/[0.08] bg-[#111216] p-5">
           <div className="text-xs text-[#6B7280]">Current Plan</div>
           <div className="mt-1.5 text-base font-bold text-white">
-            {subscription?.plan?.name || INSTITUTIONAL_EA_PRO_PLAN.name}
+            {subscription?.plan?.name || selectedPlan.name}
           </div>
           <div className="mt-1 font-mono text-xs text-[#9CA3AF]">
-            ${subscription?.amount ?? INSTITUTIONAL_EA_PRO_PLAN.price} USD / month
+            ${subscription?.amount ?? selectedPlan.price} USD / {subscription?.plan?.billing_interval === "annual" || (!subscription && selectedPlan.billing_interval === "annual") ? "year" : "month"}
           </div>
         </div>
 
@@ -289,7 +313,7 @@ export const AccountSubscriptionPage: React.FC = () => {
                   Binance USDT (TRC20) Payment
                 </h2>
                 <p className="text-xs text-[#9CA3AF]">
-                  {INSTITUTIONAL_EA_PRO_PLAN.name} · {currentInvoice ? `${currentInvoice.expected_amount} USDT` : `$${INSTITUTIONAL_EA_PRO_PLAN.price} USD`} / {currentInvoice?.duration_days ?? INSTITUTIONAL_EA_PRO_PLAN.duration_days} days
+                  {currentInvoice?.duration_days === 365 ? INSTITUTIONAL_EA_ANNUAL_PLAN.name : currentInvoice ? INSTITUTIONAL_EA_PRO_PLAN.name : selectedPlan.name} · {currentInvoice ? `${currentInvoice.expected_amount} USDT` : `$${selectedPlan.price} USD`} / {currentInvoice?.duration_days ?? selectedPlan.duration_days} days
                 </p>
               </div>
             </div>

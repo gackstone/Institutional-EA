@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ArrowRight, CheckCircle2, Clock, CreditCard, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import {
   BINANCE_USDT_TRC20_CONFIG,
+  INSTITUTIONAL_EA_ANNUAL_PLAN,
   INSTITUTIONAL_EA_PRO_PLAN,
   PRO_PLAN_BENEFITS,
 } from "@institutional-ea/cloud-contract";
@@ -10,15 +11,17 @@ import { useAuth } from "../context/AuthContext";
 
 const LIFECYCLE_STEPS = [
   { label: "1. Create Account", desc: "Register and verify your email address." },
-  { label: "2. Send 50 USDT (TRC20)", desc: "Transfer via Binance TRON (TRC20) using the verified deposit address." },
+  { label: "2. Create Invoice", desc: "Choose monthly or annual and receive an invoice for the exact amount." },
   { label: "3. Submit TXID", desc: "Submit your 64-character transaction hash for administrator review." },
-  { label: "4. Admin Verification", desc: "An authorized administrator verifies the deposit and activates 30 days UTC." },
+  { label: "4. Admin Verification", desc: "An authorized administrator verifies the deposit and activates the purchased term." },
 ];
 
 export const PricingPage: React.FC = () => {
   const { session } = useAuth();
   const [selectedMethod, setSelectedMethod] = useState("usdt-trc20");
-  const subscribeTarget = session ? "/account/subscription" : "/auth/sign-up?next=/account/subscription";
+  const [selectedPlan, setSelectedPlan] = useState(INSTITUTIONAL_EA_PRO_PLAN);
+  const checkoutPath = `/account/subscription?plan=${encodeURIComponent(selectedPlan.slug)}&payment_method=${encodeURIComponent(selectedMethod)}`;
+  const subscribeTarget = session ? checkoutPath : `/auth/sign-up?next=${encodeURIComponent(checkoutPath)}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -37,24 +40,37 @@ export const PricingPage: React.FC = () => {
 
       {/* Main Plan Card */}
       <div className="mx-auto mt-12 max-w-3xl rounded-2xl border border-blue-500/30 bg-[#111216] p-8 shadow-2xl sm:p-10">
+        <fieldset>
+          <legend className="text-xs font-semibold uppercase tracking-wider text-[#9CA3AF]">Choose your subscription</legend>
+          <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            {[INSTITUTIONAL_EA_PRO_PLAN, INSTITUTIONAL_EA_ANNUAL_PLAN].map((plan) => (
+              <label key={plan.slug} className={`cursor-pointer rounded-xl border p-4 transition ${selectedPlan.slug === plan.slug ? "border-blue-400 bg-blue-500/10 ring-1 ring-blue-400/30" : "border-white/10 bg-[#0D0E11]"}`}>
+                <input className="sr-only" type="radio" name="subscription-plan" value={plan.slug} checked={selectedPlan.slug === plan.slug} onChange={() => setSelectedPlan(plan)} />
+                <span className="block text-sm font-semibold text-white">{plan.billing_interval === "annual" ? "Annual package" : "Monthly package"}</span>
+                <span className="mt-1 block font-mono text-2xl font-bold text-white">${plan.price} USD</span>
+                <span className="mt-1 block text-xs text-[#9CA3AF]">{plan.duration_days} days of access{plan.billing_interval === "annual" ? " · Save $300 compared with 12 monthly payments" : ""}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div className="flex flex-col justify-between gap-6 border-b border-white/[0.08] pb-8 sm:flex-row sm:items-end">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-300">
-              Monthly Subscription
+              {selectedPlan.billing_interval === "annual" ? "Annual Subscription" : "Monthly Subscription"}
             </span>
             <h2 className="mt-3 text-2xl font-bold text-white">
-              {INSTITUTIONAL_EA_PRO_PLAN.name}
+              {selectedPlan.name}
             </h2>
             <p className="mt-2 max-w-md text-sm text-[#9CA3AF]">
-              {INSTITUTIONAL_EA_PRO_PLAN.description}
+              {selectedPlan.description}
             </p>
           </div>
           <div className="sm:text-right">
             <div className="flex items-baseline gap-1 sm:justify-end">
-              <span className="font-mono text-5xl font-extrabold text-white">
-                ${INSTITUTIONAL_EA_PRO_PLAN.price}
+                <span className="font-mono text-5xl font-extrabold text-white">
+                ${selectedPlan.price}
               </span>
-              <span className="text-sm font-medium text-[#9CA3AF]">USD / month</span>
+              <span className="text-sm font-medium text-[#9CA3AF]">USD / {selectedPlan.billing_interval === "annual" ? "year" : "month"}</span>
             </div>
           </div>
         </div>

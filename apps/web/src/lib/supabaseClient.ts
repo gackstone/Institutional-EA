@@ -144,6 +144,7 @@ export const supabaseAuth = {
     email: string;
     password: string;
     fullName: string;
+    next?: string;
   }): Promise<{ session: SupabaseSession | null; needsEmailVerification: boolean }> {
     assertConfigured();
     const res = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
@@ -153,7 +154,7 @@ export const supabaseAuth = {
         email: params.email.trim().toLowerCase(),
         password: params.password,
         data: { full_name: params.fullName.trim() },
-        email_redirect_to: `${PUBLIC_SITE_URL}/auth/callback`,
+        email_redirect_to: `${PUBLIC_SITE_URL}/auth/callback${params.next ? `?next=${encodeURIComponent(params.next)}` : ""}`,
       }),
     });
 
@@ -254,7 +255,7 @@ export const supabaseAuth = {
     if (!res.ok) throw await parseErrorResponse(res);
   },
 
-  async resendVerificationEmail(email: string): Promise<void> {
+  async resendVerificationEmail(email: string, next?: string): Promise<void> {
     assertConfigured();
     const res = await fetch(`${SUPABASE_URL}/auth/v1/resend`, {
       method: "POST",
@@ -262,7 +263,7 @@ export const supabaseAuth = {
       body: JSON.stringify({
         type: "signup",
         email: email.trim().toLowerCase(),
-        options: { emailRedirectTo: `${PUBLIC_SITE_URL}/auth/callback` },
+        options: { emailRedirectTo: `${PUBLIC_SITE_URL}/auth/callback${next ? `?next=${encodeURIComponent(next)}` : ""}` },
       }),
     });
     if (!res.ok) throw await parseErrorResponse(res);
@@ -380,8 +381,10 @@ export const supabaseDb = {
     return result.invoice;
   },
 
-  async createPaymentInvoice(accessToken: string): Promise<PaymentInvoiceRecord> {
-    const result = await supabaseFunctions.invoke<{ invoice: PaymentInvoiceRecord }>("create-payment-invoice", accessToken, {});
+  async createPaymentInvoice(accessToken: string, planSlug = "institutional-ea-pro-monthly"): Promise<PaymentInvoiceRecord> {
+    const result = await supabaseFunctions.invoke<{ invoice: PaymentInvoiceRecord }>("create-payment-invoice", accessToken, {
+      plan_slug: planSlug,
+    });
     return result.invoice;
   },
 
