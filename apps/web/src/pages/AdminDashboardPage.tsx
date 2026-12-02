@@ -43,6 +43,7 @@ export const AdminDashboardPage: React.FC = () => {
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [verificationNotes, setVerificationNotes] = useState<Record<string, string>>({});
   const [manuallyVerified, setManuallyVerified] = useState<Record<string, boolean>>({});
+  const [verificationChecks, setVerificationChecks] = useState<Record<string, Record<string, boolean>>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadAdminData = useCallback(async () => {
@@ -106,8 +107,20 @@ export const AdminDashboardPage: React.FC = () => {
       setError("Please enter a clear rejection reason (at least 12 characters) before rejecting.");
       return;
     }
+    const checks = verificationChecks[paymentId] || {};
+    const checkLabels = [
+      "Transaction exists on TRONSCAN",
+      "Transaction succeeded and is confirmed",
+      "Transaction is on the TRON network",
+      "Token contract is official USDT TRC20",
+      "Recipient matches the invoice wallet",
+      "Received amount matches the invoice exactly",
+      "TXID has not been used for another payment",
+      "TXID, amount, and invoice reference match this account",
+    ];
+    const allChecksComplete = checkLabels.every((_, index) => checks[String(index)] === true);
     const notes = (verificationNotes[paymentId] || reason).trim();
-    if (decision === "approve" && (!manuallyVerified[paymentId] || notes.length < 12)) {
+    if (decision === "approve" && (!allChecksComplete || !manuallyVerified[paymentId] || notes.length < 12)) {
       setError("Confirm each TRONSCAN check and add at least 12 characters of verification notes before approval.");
       return;
     }
@@ -118,8 +131,8 @@ export const AdminDashboardPage: React.FC = () => {
         payment_id: paymentId,
         decision,
         rejection_reason: decision === "reject" ? reason : undefined,
-        verification_notes: notes,
-        manually_verified: manuallyVerified[paymentId] === true,
+        verification_notes: decision === "approve" ? `${checkLabels.map((label) => `✓ ${label}`).join("; ")} — ${notes}` : notes,
+        manually_verified: decision === "approve" && allChecksComplete && manuallyVerified[paymentId] === true,
       });
       setActionFeedback(`Payment ${paymentId.slice(0, 8)} updated (${decision}).`);
       await loadAdminData();
@@ -276,7 +289,12 @@ export const AdminDashboardPage: React.FC = () => {
                       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-white/[0.06] pt-3">
                         <>
                           <textarea value={verificationNotes[p.id] || ""} onChange={(e) => setVerificationNotes((prev) => ({ ...prev, [p.id]: e.target.value }))} placeholder="Internal verification notes (required to approve)" className="min-h-16 min-w-full rounded-lg border border-white/10 bg-[#111216] px-3 py-2 text-xs text-white" />
-                          <label className="flex w-full items-start gap-2 text-[11px] text-[#D1D5DB]"><input type="checkbox" checked={manuallyVerified[p.id] === true} onChange={(e) => setManuallyVerified((prev) => ({ ...prev, [p.id]: e.target.checked }))} /><span>I verified success/confirmation, USDT TRC20 contract, recipient wallet, exact amount, TRON network, and that this TXID has not been used before.</span></label>
+                          <div className="grid w-full gap-2 rounded-lg border border-white/[0.06] bg-[#111216] p-3 text-[11px] text-[#D1D5DB]">
+                            {["Transaction exists on TRONSCAN", "Transaction succeeded and is confirmed", "Transaction is on the TRON network", "Token contract is official USDT TRC20", "Recipient matches the invoice wallet", "Received amount matches the invoice exactly", "TXID has not been used for another payment", "TXID, amount, and invoice reference match this account"].map((label, index) => (
+                              <label key={label} className="flex items-start gap-2"><input type="checkbox" checked={verificationChecks[p.id]?.[String(index)] === true} onChange={(e) => setVerificationChecks((prev) => ({ ...prev, [p.id]: { ...prev[p.id], [String(index)]: e.target.checked } }))} /><span>{label}</span></label>
+                            ))}
+                          </div>
+                          <label className="flex w-full items-start gap-2 text-[11px] text-[#D1D5DB]"><input type="checkbox" checked={manuallyVerified[p.id] === true} onChange={(e) => setManuallyVerified((prev) => ({ ...prev, [p.id]: e.target.checked }))} /><span>I completed the on-chain review against the invoice displayed above. Approval activates this account.</span></label>
                         </>
                         {p.status !== "under_review" && (
                           <button

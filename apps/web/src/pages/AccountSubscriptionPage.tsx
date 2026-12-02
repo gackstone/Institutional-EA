@@ -60,6 +60,7 @@ export const AccountSubscriptionPage: React.FC = () => {
   } = useAuth();
 
   const [copiedAddress, setCopiedAddress] = useState(false);
+  const [copiedAmount, setCopiedAmount] = useState(false);
   const [amountSent, setAmountSent] = useState<string>(String(BINANCE_USDT_TRC20_CONFIG.amountUsdt));
   const [txid, setTxid] = useState("");
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 16));
@@ -70,6 +71,7 @@ export const AccountSubscriptionPage: React.FC = () => {
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [creatingInvoice, setCreatingInvoice] = useState(false);
   const activeInvoice = invoices.find((item) => item.status === "PENDING_PAYMENT" && Date.parse(item.expires_at) > Date.now());
+  const currentInvoice = activeInvoice ?? invoices.find((item) => item.status === "SUBMITTED" || item.status === "UNDER_REVIEW") ?? null;
   const [invoiceSeconds, setInvoiceSeconds] = useState(0);
 
   useEffect(() => {
@@ -79,6 +81,10 @@ export const AccountSubscriptionPage: React.FC = () => {
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, [activeInvoice?.id, activeInvoice?.expires_at]);
+
+  useEffect(() => {
+    if (activeInvoice) setAmountSent(String(activeInvoice.expected_amount));
+  }, [activeInvoice?.id, activeInvoice?.expected_amount]);
 
   if (!session) {
     return (
@@ -108,11 +114,14 @@ export const AccountSubscriptionPage: React.FC = () => {
     );
   }
 
-  const handleCopyAddress = () => {
-    navigator.clipboard?.writeText(BINANCE_USDT_TRC20_CONFIG.depositAddress).then(() => {
-      setCopiedAddress(true);
-      setTimeout(() => setCopiedAddress(false), 2000);
-    });
+  const handleCopy = async (value: string, setCopied: (copied: boolean) => void) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setSubmitError("Clipboard access is unavailable. Select and copy the value manually.");
+    }
   };
 
   const handlePaymentSubmit = async (e: React.FormEvent) => {
@@ -128,6 +137,10 @@ export const AccountSubscriptionPage: React.FC = () => {
       setSubmitError("Create a payment invoice before submitting a transaction.");
       return;
     }
+    if (numericAmount !== Number(activeInvoice.expected_amount)) {
+      setSubmitError(`Amount sent must match the invoice total of ${activeInvoice.expected_amount} USDT.`);
+      return;
+    }
     const check = validatePaymentSubmission({
       amountSent: numericAmount,
       transactionReference: trimmedTxid,
@@ -139,11 +152,9 @@ export const AccountSubscriptionPage: React.FC = () => {
       return;
     }
 
-    // Client-side duplicate TXID pre-check (also enforced by PostgreSQL unique partial index)
+    // Client-side duplicate TXID pre-check (also enforced by PostgreSQL unique indexes)
     const duplicateLocal = payments.some(
-      (p) =>
-        p.transaction_reference.trim().toLowerCase() === trimmedTxid.toLowerCase() &&
-        p.status !== "rejected"
+      (p) => p.transaction_reference.trim().toLowerCase() === trimmedTxid.toLowerCase()
     );
     if (duplicateLocal) {
       setSubmitError("This Transaction ID (TXID) has already been submitted.");
@@ -278,7 +289,7 @@ export const AccountSubscriptionPage: React.FC = () => {
                   Binance USDT (TRC20) Payment
                 </h2>
                 <p className="text-xs text-[#9CA3AF]">
-                  {INSTITUTIONAL_EA_PRO_PLAN.name} · {BINANCE_USDT_TRC20_CONFIG.amountUsdt} USDT / month
+                  {INSTITUTIONAL_EA_PRO_PLAN.name} · {currentInvoice ? `${currentInvoice.expected_amount} USDT` : `$${INSTITUTIONAL_EA_PRO_PLAN.price} USD`} / {currentInvoice?.duration_days ?? INSTITUTIONAL_EA_PRO_PLAN.duration_days} days
                 </p>
               </div>
             </div>
@@ -287,23 +298,37 @@ export const AccountSubscriptionPage: React.FC = () => {
             </span>
           </div>
 
-          {/* Supplied Official Binance QR Code Image */}
+          {currentInvoice ? (
+          <>
+          {/* Preserve the supplied Binance QR asset; show it only with a live invoice. */}
           <div className="mt-5 flex flex-col items-center rounded-xl border border-white/10 bg-[#0D0E11] p-4">
-            <img
-              src={BINANCE_USDT_TRC20_CONFIG.qrImagePath}
-              alt="Official Binance USDT TRON (TRC20) Deposit QR Code"
-              className="w-full max-w-[260px] rounded-xl border border-white/10 bg-white object-contain shadow-lg"
-            />
+            <img src={BINANCE_USDT_TRC20_CONFIG.qrImagePath} alt="Binance USDT deposit QR code for the invoice wallet" className="w-full max-w-[260px] rounded-xl border border-white/10 bg-white object-contain shadow-lg" />
             <div className="mt-3 text-center text-[11px] text-[#9CA3AF]">
-              Verify QR address matches:{" "}
-              <span className="font-mono text-white">
-                {BINANCE_USDT_TRC20_CONFIG.depositAddress}
-              </span>
+              Invoice wallet: <span className="font-mono text-white">{currentInvoice.receiving_address}</span>
             </div>
+            <div className="mt-1 text-center text-[10px] text-[#6B7280]">Verify the QR destination matches the invoice wallet before sending.</div>
           </div>
 
-          {/* Deposit Metadata & Copy Address */}
+          {/* Trusted invoice details and copy actions */}
           <div className="mt-5 space-y-3 text-xs">
+            <div className="rounded-lg border border-white/[0.07] bg-[#0D0E11] p-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div><div className="text-[#6B7280]">Invoice reference</div><div className="mt-0.5 break-all font-mono font-semibold text-white">{currentInvoice.invoice_reference}</div></div>
+                <div><div className="text-[#6B7280]">Account email</div><div className="mt-0.5 break-all font-semibold text-white">{currentInvoice.customer_email}</div></div>
+                <div><div className="text-[#6B7280]">Amount payable</div><div className="mt-0.5 font-mono font-semibold text-white">{currentInvoice.expected_amount} USDT</div></div>
+                <div><div className="text-[#6B7280]">Network</div><div className="mt-0.5 font-semibold text-amber-300">{currentInvoice.network}</div></div>
+                <div><div className="text-[#6B7280]">Subscription duration</div><div className="mt-0.5 font-semibold text-white">{currentInvoice.duration_days} days</div></div>
+                <div><div className="text-[#6B7280]">Invoice expiry (UTC)</div><div className="mt-0.5 font-mono font-semibold text-white">{formatUtc(currentInvoice.expires_at)}</div></div>
+              </div>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button type="button" onClick={() => handleCopy(currentInvoice.receiving_address, setCopiedAddress)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25">
+                  {copiedAddress ? <><Check className="h-3.5 w-3.5 text-emerald-400" />Copied wallet</> : <><Copy className="h-3.5 w-3.5" />Copy wallet address</>}
+                </button>
+                <button type="button" onClick={() => handleCopy(String(currentInvoice.expected_amount), setCopiedAmount)} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25">
+                  {copiedAmount ? <><Check className="h-3.5 w-3.5 text-emerald-400" />Copied amount</> : <><Copy className="h-3.5 w-3.5" />Copy amount</>}
+                </button>
+              </div>
+            </div>
             <div className="grid grid-cols-3 gap-2 rounded-lg border border-white/[0.07] bg-[#0D0E11] p-3">
               <div>
                 <div className="text-[#6B7280]">Provider</div>
@@ -314,43 +339,28 @@ export const AccountSubscriptionPage: React.FC = () => {
               <div>
                 <div className="text-[#6B7280]">Amount Payable</div>
                 <div className="mt-0.5 font-mono font-semibold text-emerald-400">
-                  {BINANCE_USDT_TRC20_CONFIG.amountUsdt} {BINANCE_USDT_TRC20_CONFIG.asset}
+                  {currentInvoice.expected_amount} {BINANCE_USDT_TRC20_CONFIG.asset}
                 </div>
               </div>
               <div>
                 <div className="text-[#6B7280]">Required Network</div>
                 <div className="mt-0.5 font-semibold text-amber-300">
-                  {BINANCE_USDT_TRC20_CONFIG.network}
+                  {currentInvoice.network}
                 </div>
               </div>
             </div>
 
             <div className="rounded-lg border border-white/10 bg-[#0D0E11] p-3.5">
               <div className="text-[11px] font-medium text-[#9CA3AF]">TRC20 Deposit Address</div>
-              <div className="mt-1.5 flex items-center justify-between gap-2">
-                <code className="break-all font-mono text-xs font-semibold text-white">
-                  {BINANCE_USDT_TRC20_CONFIG.depositAddress}
-                </code>
-                <button
-                  type="button"
-                  onClick={handleCopyAddress}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25"
-                >
-                  {copiedAddress ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-400" />
-                      Copied
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copy Address
-                    </>
-                  )}
-                </button>
-              </div>
+              <code className="mt-1.5 block break-all font-mono text-xs font-semibold text-white">{currentInvoice.receiving_address}</code>
             </div>
           </div>
+          </>
+          ) : (
+            <div className="mt-5 rounded-xl border border-blue-500/25 bg-blue-500/[0.07] p-5 text-sm text-blue-100">
+              Create a secure invoice to display its reference, expiry, amount, wallet address, and the supplied Binance QR code. Do not send funds before the invoice is created.
+            </div>
+          )}
 
           {/* Warnings */}
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4">
@@ -373,9 +383,13 @@ export const AccountSubscriptionPage: React.FC = () => {
             <p className="mt-1 text-xs text-[#9CA3AF]">
               Send USDT only after creating an authenticated invoice. Submitted transactions require administrator verification.
             </p>
-            {activeInvoice ? (
+            {currentInvoice?.status === "PENDING_PAYMENT" && activeInvoice ? (
               <div className="mt-3 rounded-lg border border-blue-500/25 bg-blue-500/[0.07] p-3 text-xs text-blue-100">
                 Invoice <strong className="font-mono">{activeInvoice.invoice_reference}</strong> · {activeInvoice.expected_amount} USDT · expires in {Math.floor(invoiceSeconds / 60)}:{String(invoiceSeconds % 60).padStart(2, "0")}
+              </div>
+            ) : currentInvoice ? (
+              <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/[0.07] p-3 text-xs text-amber-100">
+                Invoice <strong className="font-mono">{currentInvoice.invoice_reference}</strong> is {currentInvoice.status === "SUBMITTED" ? "pending administrator review" : "under administrator review"}. You do not need to submit it again.
               </div>
             ) : (
               <button type="button" onClick={handleCreateInvoice} disabled={creatingInvoice} className="mt-3 rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60">
@@ -462,7 +476,7 @@ export const AccountSubscriptionPage: React.FC = () => {
                 I confirm that I sent <strong>USDT</strong> via the{" "}
                 <strong>{BINANCE_USDT_TRC20_CONFIG.network}</strong> network to{" "}
                 <code className="font-mono text-white">
-                  {BINANCE_USDT_TRC20_CONFIG.depositAddress}
+                  {activeInvoice?.receiving_address || "the wallet shown on your active invoice"}
                 </code>
                 .
               </span>

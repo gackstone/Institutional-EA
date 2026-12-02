@@ -1,5 +1,5 @@
-import React from "react";
-import { ArrowRight, CheckCircle2, Clock, ShieldCheck, Wallet } from "lucide-react";
+import React, { useState } from "react";
+import { ArrowRight, CheckCircle2, Clock, CreditCard, ShieldCheck, Smartphone, Wallet } from "lucide-react";
 import {
   BINANCE_USDT_TRC20_CONFIG,
   INSTITUTIONAL_EA_PRO_PLAN,
@@ -11,12 +11,13 @@ import { useAuth } from "../context/AuthContext";
 const LIFECYCLE_STEPS = [
   { label: "1. Create Account", desc: "Register and verify your email address." },
   { label: "2. Send 50 USDT (TRC20)", desc: "Transfer via Binance TRON (TRC20) using the verified deposit address." },
-  { label: "3. Submit TXID", desc: "Submit your transaction reference and optional receipt for review." },
+  { label: "3. Submit TXID", desc: "Submit your 64-character transaction hash for administrator review." },
   { label: "4. Admin Verification", desc: "An authorized administrator verifies the deposit and activates 30 days UTC." },
 ];
 
 export const PricingPage: React.FC = () => {
   const { session } = useAuth();
+  const [selectedMethod, setSelectedMethod] = useState("usdt-trc20");
   const subscribeTarget = session ? "/account/subscription" : "/auth/sign-up?next=/account/subscription";
 
   return (
@@ -55,10 +56,6 @@ export const PricingPage: React.FC = () => {
               </span>
               <span className="text-sm font-medium text-[#9CA3AF]">USD / month</span>
             </div>
-            <div className="mt-1.5 font-mono text-xs text-emerald-400">
-              Payable via {BINANCE_USDT_TRC20_CONFIG.provider} · {BINANCE_USDT_TRC20_CONFIG.amountUsdt}{" "}
-              {BINANCE_USDT_TRC20_CONFIG.asset} ({BINANCE_USDT_TRC20_CONFIG.network})
-            </div>
           </div>
         </div>
 
@@ -76,12 +73,35 @@ export const PricingPage: React.FC = () => {
           </ul>
         </div>
 
+        <fieldset className="mt-8 border-t border-white/[0.08] pt-6">
+          <legend className="px-1 text-sm font-semibold text-white">Choose a payment method</legend>
+          <div className="mt-4 grid gap-3 lg:grid-cols-3">
+            <label className="relative grid min-h-28 grid-cols-[36px_1fr] items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-[#0D0E11] p-4 opacity-70">
+              <Smartphone className="h-7 w-7 text-emerald-400" aria-hidden="true" />
+              <span><span className="block text-sm font-semibold text-white">Mobile Money (M-Pesa / Airtel)</span><span className="mt-1 block text-xs text-[#9CA3AF]">Instant prompt on your mobile device.</span></span>
+              <span className="absolute -right-9 top-3 rotate-45 bg-[#2563EB] px-10 py-1 text-[9px] font-extrabold tracking-wider text-white">COMING SOON</span>
+              <input className="sr-only" type="radio" name="payment-method" value="mobile-money" disabled aria-label="Mobile Money, coming soon" />
+            </label>
+            <label className="relative grid min-h-28 grid-cols-[36px_1fr] items-center gap-3 overflow-hidden rounded-xl border border-white/10 bg-[#0D0E11] p-4 opacity-70">
+              <CreditCard className="h-7 w-7 text-blue-400" aria-hidden="true" />
+              <span><span className="block text-sm font-semibold text-white">Credit or Debit Card</span><span className="mt-1 block text-xs text-[#9CA3AF]">Visa, Mastercard, Verve via 3D Secure.</span></span>
+              <span className="absolute -right-9 top-3 rotate-45 bg-[#2563EB] px-10 py-1 text-[9px] font-extrabold tracking-wider text-white">COMING SOON</span>
+              <input className="sr-only" type="radio" name="payment-method" value="card" disabled aria-label="Credit or debit card, coming soon" />
+            </label>
+            <label className={`grid min-h-28 grid-cols-[36px_1fr] items-center gap-3 rounded-xl border p-4 transition ${selectedMethod === "usdt-trc20" ? "border-blue-400 bg-blue-500/10 ring-1 ring-blue-400/30" : "border-white/10 bg-[#0D0E11]"}`}>
+              <Wallet className="h-7 w-7 text-amber-400" aria-hidden="true" />
+              <span><span className="block text-sm font-semibold text-white">Binance USDT (TRC20)</span><span className="mt-1 block text-xs text-[#9CA3AF]">Direct blockchain wallet transfer.</span><span className="mt-2 inline-block rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">AVAILABLE · {BINANCE_USDT_TRC20_CONFIG.amountUsdt} USDT</span></span>
+              <input className="sr-only" type="radio" name="payment-method" value="usdt-trc20" checked={selectedMethod === "usdt-trc20"} onChange={() => setSelectedMethod("usdt-trc20")} aria-label="Binance USDT on TRON TRC20, available" />
+            </label>
+          </div>
+        </fieldset>
+
         <div className="mt-8 flex flex-col gap-3 border-t border-white/[0.08] pt-8 sm:flex-row sm:items-center sm:justify-between">
           <Link
             to={subscribeTarget}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]"
           >
-            {session ? "Subscribe / Manage Billing" : "Get Started & Subscribe"}
+            {session ? "Continue with Binance USDT" : "Create Account & Continue"}
             <ArrowRight className="h-4 w-4" />
           </Link>
           <div className="flex items-center gap-2 text-xs text-[#9CA3AF]">

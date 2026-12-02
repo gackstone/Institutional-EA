@@ -99,12 +99,15 @@ export interface PaymentInvoiceRecord {
   id: string;
   invoice_reference: string;
   user_id: string;
+  customer_email: string;
   plan_id: string;
   subscription_id: string | null;
   expected_amount: number;
+  duration_days: number;
   currency: "USDT";
   network: "TRON (TRC20)";
   receiving_address: string;
+  token_contract: string;
   transaction_hash: string | null;
   reported_amount: number | null;
   payment_date: string | null;
@@ -187,6 +190,7 @@ export const BINANCE_USDT_TRC20_CONFIG = {
   asset: "USDT",
   network: "TRON (TRC20)",
   networkShort: "TRX · Tron (TRC20)",
+  tokenContract: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t",
   amountUsdt: 50,
   amountUsd: 50,
   depositAddress: "TPP26iUrsJmstHVGh38rHYBipo6drZvj9D",
