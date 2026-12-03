@@ -15,7 +15,7 @@ import {
 } from "@institutional-ea/cloud-contract";
 import { Link, useRouter } from "../lib/router";
 import { useAuth } from "../context/AuthContext";
-import { supabaseAuth } from "../lib/supabaseClient";
+import { getSupabaseConfigurationIssue, supabaseAuth } from "../lib/supabaseClient";
 
 function getQueryParam(search: string, key: string): string {
   try {
@@ -72,9 +72,7 @@ const AuthShell: React.FC<{
               <div>
                 <div className="font-semibold">Supabase Environment Required</div>
                 <p className="mt-1 text-amber-200/80">
-                  Configure <code className="font-mono">VITE_SUPABASE_URL</code> and{" "}
-                  <code className="font-mono">VITE_SUPABASE_ANON_KEY</code> to enable live cloud
-                  authentication.
+                  {getSupabaseConfigurationIssue() || "Check the Vercel production environment configuration."}
                 </p>
               </div>
             </div>

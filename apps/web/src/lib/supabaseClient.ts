@@ -33,29 +33,57 @@ export interface SupabaseSession {
 }
 
 const SESSION_STORAGE_KEY = "iea_web_supabase_session_v1";
+const viteEnv = (import.meta as unknown as {
+  env?: {
+    VITE_SUPABASE_URL?: string;
+    VITE_SUPABASE_ANON_KEY?: string;
+    VITE_PUBLIC_SITE_URL?: string;
+  };
+}).env;
 
-function getEnvVar(key: string): string {
-  try {
-    const meta = (import.meta as unknown as { env?: Record<string, string> })?.env;
-    return (meta?.[key] || "").trim();
-  } catch {
-    return "";
-  }
-}
-
-export const SUPABASE_URL = getEnvVar("VITE_SUPABASE_URL").replace(/\/+$/, "");
-export const SUPABASE_ANON_KEY = getEnvVar("VITE_SUPABASE_ANON_KEY");
+export const SUPABASE_URL = (viteEnv?.VITE_SUPABASE_URL || "").trim().replace(/\/+$/, "");
+export const SUPABASE_ANON_KEY = (viteEnv?.VITE_SUPABASE_ANON_KEY || "").trim();
 export const PUBLIC_SITE_URL =
-  getEnvVar("VITE_PUBLIC_SITE_URL").replace(/\/+$/, "") ||
+  (viteEnv?.VITE_PUBLIC_SITE_URL || "").trim().replace(/\/+$/, "") ||
   (typeof window !== "undefined" ? window.location.origin : "http://localhost:5173");
 
+export function getSupabaseConfigurationIssue(): string | null {
+  if (!SUPABASE_URL) return "Missing required variable: VITE_SUPABASE_URL.";
+  if (!SUPABASE_ANON_KEY) return "Missing required variable: VITE_SUPABASE_ANON_KEY.";
+  if (!viteEnv?.VITE_PUBLIC_SITE_URL?.trim()) return "Missing required variable: VITE_PUBLIC_SITE_URL.";
+
+  try {
+    const parsedUrl = new URL(SUPABASE_URL);
+    if (parsedUrl.protocol !== "https:" || parsedUrl.hostname !== "itnxilvehaeokxvauujk.supabase.co") {
+      return "VITE_SUPABASE_URL must point to the Institutional EA production Supabase project.";
+    }
+  } catch {
+    return "VITE_SUPABASE_URL must be a valid HTTPS Supabase project URL.";
+  }
+
+  try {
+    const parsedSiteUrl = new URL(PUBLIC_SITE_URL);
+    if (parsedSiteUrl.protocol !== "https:" && parsedSiteUrl.hostname !== "localhost" && parsedSiteUrl.hostname !== "127.0.0.1") {
+      return "VITE_PUBLIC_SITE_URL must use HTTPS outside local development.";
+    }
+  } catch {
+    return "VITE_PUBLIC_SITE_URL must be a valid absolute URL.";
+  }
+
+  if (SUPABASE_ANON_KEY.startsWith("sb_secret_") || SUPABASE_ANON_KEY.includes("service_role")) {
+    return "VITE_SUPABASE_ANON_KEY must not contain a service-role or secret key.";
+  }
+  const isPublishableKey = SUPABASE_ANON_KEY.startsWith("sb_publishable_");
+  const isLegacyAnonKey = SUPABASE_ANON_KEY.startsWith("eyJ") && !SUPABASE_ANON_KEY.includes("your-");
+  if (!isPublishableKey && !isLegacyAnonKey) {
+    return "VITE_SUPABASE_ANON_KEY must contain a Supabase publishable or legacy anon key.";
+  }
+
+  return null;
+}
+
 export function isSupabaseConfigured(): boolean {
-  return (
-    Boolean(SUPABASE_URL) &&
-    Boolean(SUPABASE_ANON_KEY) &&
-    !SUPABASE_URL.includes("your-project-ref") &&
-    !SUPABASE_ANON_KEY.includes("your-supabase-anon-key")
-  );
+  return getSupabaseConfigurationIssue() === null;
 }
 
 export class SupabaseClientError extends Error {
@@ -118,7 +146,7 @@ async function parseErrorResponse(res: Response): Promise<SupabaseClientError> {
 function assertConfigured(): void {
   if (!isSupabaseConfigured()) {
     throw new SupabaseClientError(
-      "Supabase backend is not configured yet. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your environment.",
+      getSupabaseConfigurationIssue() || "Supabase configuration is invalid.",
       503,
       "SUPABASE_NOT_CONFIGURED"
     );

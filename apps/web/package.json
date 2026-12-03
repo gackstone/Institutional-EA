@@ -6,7 +6,7 @@
   "description": "Institutional EA â€” Official Download & Landing Page (Vercel-ready)",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc && vite build --configLoader runner",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit"
   },
