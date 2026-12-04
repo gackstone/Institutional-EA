@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en" class="dark" data-theme="dark">
+  <head>
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('arcadefx_theme') || localStorage.getItem('alpha_coach_theme');
+          if (!t && document.cookie) {
+            var m = document.cookie.match(/(?:^|;\s*)(?:arcadefx_theme|alpha_coach_theme)=(light|dark|system)/);
+            if (m) t = m[1];
+          }
+          if (t === 'system' || (!t && window.matchMedia)) {
+            var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+            t = prefersDark ? 'dark' : 'light';
+          }
+          if (t !== 'light' && t !== 'dark') {
+            t = 'dark';
+          }
+          if (t === 'light') {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.setAttribute('data-theme', 'light');
+            document.documentElement.style.colorScheme = 'light';
+          } else {
+            document.documentElement.classList.add('dark');
+            document.documentElement.setAttribute('data-theme', 'dark');
+            document.documentElement.style.colorScheme = 'dark';
+          }
+        } catch (e) {}
+      })();
+    </script>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/assets/arcadefx-logo.svg" />
+    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F1F5F4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#080A0B" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Arcade Fx" />
+    <meta name="description" content="Arcade Fx is a professional forex and financial market analysis system with interactive charting, strategy backtesting, macro calendar, and automated MT5 trade journaling." />
+    <!-- Open Graph Metadata -->
+    <meta property="og:site_name" content="Arcade Fx" />
+    <meta property="og:title" content="Arcade Fx — Professional Forex Intelligence & Trading OS" />
+    <meta property="og:description" content="Arcade Fx transforms MT5 trading history into structured journaling, quantitative performance analytics, interactive charting, and data-grounded trading insights." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="/arcade-fx-og.png" />
+    <!-- Twitter Metadata -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Arcade Fx — Professional Forex Intelligence & Trading OS" />
+    <meta name="twitter:description" content="Arcade Fx transforms MT5 trading history into structured journaling, quantitative performance analytics, interactive charting, and data-grounded trading insights." />
+    <meta name="twitter:image" content="/arcade-fx-og.png" />
+    <title>Arcade Fx — MT5 Bot Management & Forex Intelligence OS</title>
+  </head>
+  <body class="bg-background text-foreground min-h-screen font-sans antialiased selection:bg-primary selection:text-white">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

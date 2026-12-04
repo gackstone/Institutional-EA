@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 520" fill="none">
+  <defs>
+    <linearGradient id="fullGoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7D89C"/>
+      <stop offset="50%" stop-color="#D5AB5A"/>
+      <stop offset="100%" stop-color="#B28532"/>
+    </linearGradient>
+    <linearGradient id="fullSwooshGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B28532"/>
+      <stop offset="50%" stop-color="#E2B766"/>
+      <stop offset="100%" stop-color="#FCE1A8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Centered Shield Icon (scaled down to fit 700x520 canvas) -->
+  <g transform="translate(190, 20) scale(1)">
+    <!-- Outer Shield Facets (3D Bevel) -->
+    <!-- Top-Left Bevel -->
+    <path d="M 160 16 L 20 84 L 48 112 L 160 56 Z" fill="#4B515A"/>
+    <!-- Top-Right Bevel -->
+    <path d="M 160 16 L 300 84 L 272 112 L 160 56 Z" fill="#262A30"/>
+    <!-- Left-Side Bevel -->
+    <path d="M 20 84 L 20 240 L 48 228 L 48 112 Z" fill="#3E434B"/>
+    <!-- Right-Side Bevel -->
+    <path d="M 300 84 L 300 240 L 272 228 L 272 112 Z" fill="#32363E"/>
+    <!-- Bottom-Left Bevel -->
+    <path d="M 20 240 L 160 396 L 160 356 L 48 228 Z" fill="#2D3239"/>
+    <!-- Bottom-Right Bevel -->
+    <path d="M 300 240 L 160 396 L 160 356 L 272 228 Z" fill="#1A1E24"/>
+
+    <!-- Inner Shield Face (Two-Tone Split) -->
+    <!-- Left Inner Face -->
+    <path d="M 160 56 L 48 112 L 48 228 L 160 356 Z" fill="#24282F"/>
+    <!-- Right Inner Face -->
+    <path d="M 160 56 L 272 112 L 272 228 L 160 356 Z" fill="#16191E"/>
+
+    <!-- Candlesticks -->
+    <!-- Candle 1 (Left) -->
+    <line x1="108" y1="174" x2="108" y2="224" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+    <polygon points="93,224 123,224 123,242 93,270" fill="url(#fullGoldGrad)"/>
+    <line x1="108" y1="256" x2="108" y2="304" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+    <!-- Candle 2 (Middle) -->
+    <line x1="160" y1="142" x2="160" y2="186" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+    <polygon points="145,186 175,186 175,234 145,262" fill="url(#fullGoldGrad)"/>
+    <line x1="160" y1="248" x2="160" y2="294" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+    <!-- Candle 3 (Right) -->
+    <line x1="212" y1="106" x2="212" y2="148" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+    <polygon points="197,148 227,148 227,196 197,224" fill="url(#fullGoldGrad)"/>
+    <line x1="212" y1="210" x2="212" y2="254" stroke="url(#fullGoldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+    <!-- Golden Swoosh Curve -->
+    <path d="M 160 356 Q 226 344 266 214 Q 228 312 160 342 Z" fill="url(#fullSwooshGrad)"/>
+  </g>
+
+  <!-- Wordmark "META COACH" (Stylized Geometric Caps) -->
+  <g transform="translate(42, 440)" fill="currentColor" class="text-slate-900 dark:text-white">
+    <!-- M -->
+    <path d="M 0 0 L 11 0 L 11 26 L 24 38 L 29.5 38 L 42.5 26 L 42.5 0 L 53.5 0 L 53.5 44 L 43.5 44 L 43.5 16 L 31.5 28 L 22 28 L 10 16 L 10 44 L 0 44 Z" />
+    
+    <!-- E -->
+    <path d="M 75 0 L 115 0 L 115 9 L 86 9 L 86 18 L 111 18 L 111 26 L 86 26 L 86 35 L 116 35 L 116 44 L 75 44 Z" />
+
+    <!-- T -->
+    <path d="M 134 0 L 178 0 L 178 9 L 161 9 L 161 44 L 151 44 L 151 9 L 134 9 Z" />
+
+    <!-- A (Lambda/Chevron) -->
+    <path d="M 213 0 L 223 0 L 248 44 L 237 44 L 218 10 L 199 44 L 188 44 Z" />
+
+    <!-- C -->
+    <path d="M 292 4 C 298 4 303 6 307 9 L 302 16 C 299 13 296 12 291 12 C 283 12 278 17 278 26 C 278 35 283 40 291 40 C 296 40 299 39 302 36 L 307 43 C 303 46 298 48 292 48 C 278 48 268 38 268 26 C 268 14 278 4 292 4 Z" transform="translate(42, -4)" />
+
+    <!-- O -->
+    <path d="M 390 0 C 404 0 414 10 414 22 C 414 34 404 44 390 44 C 376 44 366 34 366 22 C 366 10 376 0 390 0 Z M 390 9 C 382 9 376 15 376 22 C 376 29 382 35 390 35 C 398 35 404 29 404 22 C 404 15 398 9 390 9 Z" />
+
+    <!-- A (Lambda/Chevron) -->
+    <path d="M 451 0 L 461 0 L 486 44 L 475 44 L 456 10 L 437 44 L 426 44 Z" />
+
+    <!-- C -->
+    <path d="M 292 4 C 298 4 303 6 307 9 L 302 16 C 299 13 296 12 291 12 C 283 12 278 17 278 26 C 278 35 283 40 291 40 C 296 40 299 39 302 36 L 307 43 C 303 46 298 48 292 48 C 278 48 268 38 268 26 C 268 14 278 4 292 4 Z" transform="translate(242, -4)" />
+
+    <!-- H -->
+    <path d="M 568 0 L 579 0 L 579 17.5 L 602 17.5 L 602 0 L 613 0 L 613 44 L 602 44 L 602 26.5 L 579 26.5 L 579 44 L 568 44 Z" />
+  </g>
+</svg>

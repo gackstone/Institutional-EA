@@ -1,0 +1,16 @@
+﻿
+# Git metadata - never deploy
+.git
+.git/**
+
+# Windows Companion installers - hosted separately
+downloads/
+
+# Desktop application installers
+bridge/dist/AlphaCoach-MT5-Companion-Setup.exe
+bridge/dist/ArcadeFX-MT5-Bridge-Setup.exe
+bridge/dist/AlphaCoach-MT5-Companion.exe
+bridge/dist/ArcadeFX-MT5-Bridge.exe
+
+# Compiled desktop bridge build artifacts
+bridge/build/

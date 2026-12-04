@@ -1,0 +1,800 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root,
+[data-theme="light"] {
+  /* ========================================================================= */
+  /* ARCADE FX — YARDLY AUTOMOTIVE ADAPTIVE LIGHT THEME TOKENS                */
+  /* Canvas (#F1F5F4) + Crisp White Cards + Cobalt Blue (#0057B8) Accent       */
+  /* ========================================================================= */
+  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* Desktop Docked Sidebar Dimensions */
+  --sidebar-w-expanded: 256px;
+  --sidebar-w-collapsed: 72px;
+
+  /* Centralized Yardly Design Tokens */
+  --color-background: #F1F5F4;
+  --color-background-secondary: #FFFFFF;
+  --color-surface: #FFFFFF;
+  --color-surface-secondary: #F5F7F7;
+  --color-surface-tertiary: #DFE7E5;
+
+  --color-primary: #0057B8;
+  --color-primary-hover: #004694;
+  --color-primary-active: #003875;
+  --color-primary-soft: #E8F1FF;
+
+  --color-text-primary: #102A2A;
+  --color-text-secondary: #526579;
+  --color-text-muted: #6C7E8F;
+
+  --color-border: #DFE7E5;
+  --color-border-strong: #CBD6D4;
+  --color-border-subtle: #EBF1F0;
+
+  --color-success: #10B981;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-info: #0057B8;
+
+  /* Core Application Shell & Surfaces */
+  --app-background: #F1F5F4;
+  --chart-background: #FFFFFF;
+  --background: #F1F5F4;
+  --bg-page: #F1F5F4;
+  --bg-canvas: #F1F5F4;
+
+  --card: #FFFFFF;
+  --card-foreground: #102A2A;
+  --bg-card: #FFFFFF;
+  --card-inner: #F5F7F7;
+
+  --surface: #FFFFFF;
+  --bg-surface: #FFFFFF;
+  --surface-primary: #FFFFFF;
+  --surface-secondary: #F5F7F7;
+  --surface-tertiary: #DFE7E5;
+  --surface-subtle: #F1F5F4;
+  --surface-elevated: #FFFFFF;
+  --surface-hover: #F5F7F7;
+
+  --popover: #FFFFFF;
+  --popover-foreground: #102A2A;
+  --input: #FFFFFF;
+
+  /* Typography Hierarchy — Yardly Automotive High Contrast */
+  --foreground: #102A2A;
+  --text-primary: #102A2A;
+  --text-heading: #102A2A;
+  --text-body: #102A2A;
+  --text-secondary: #526579;
+  --text-muted: #6C7E8F;
+  --text-subtle: #8C9DAE;
+  --text-label: #526579;
+  --text-input: #102A2A;
+  --text-placeholder: #8C9DAE;
+  --text-nav: #102A2A;
+  --text-table: #102A2A;
+  --text-disabled: #CBD6D4;
+  --text-link: #0057B8;
+  --muted: #F5F7F7;
+  --muted-foreground: #6C7E8F;
+
+  /* Borders & Dividers */
+  --border-color: #DFE7E5;
+  --border: #DFE7E5;
+  --border-card: #DFE7E5;
+  --border-strong: #CBD6D4;
+  --border-subtle: #EBF1F0;
+  --divider: #DFE7E5;
+  --chart-grid: #EBF1F0;
+
+  /* Primary Accent (Yardly Royal Cobalt Blue) */
+  --primary: #0057B8;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #004694;
+  --primary-active: #003875;
+  --primary-soft: #E8F1FF;
+  --accent: #0057B8;
+  --accent-foreground: #FFFFFF;
+  --accent-primary: #0057B8;
+  --accent-hover: #004694;
+  --accent-tint: #E8F1FF;
+  --accent-subtle: #E8F1FF;
+  --accent-border: rgba(0, 87, 184, 0.25);
+  --accent-glow: rgba(0, 87, 184, 0.18);
+  --accent-contrast: #FFFFFF;
+  --border-focus: #0057B8;
+  --ring: rgba(0, 87, 184, 0.3);
+
+  /* Financial & Status Semantics (Protected Invariants) */
+  --candle-bullish: #10B981;
+  --candle-bearish: #EF4444;
+  --profit: #10B981;
+  --trade-profit: #10B981;
+  --success: #10B981;
+  --success-foreground: #FFFFFF;
+  --success-soft: rgba(16, 185, 129, 0.12);
+  --chip-green-bg: rgba(16, 185, 129, 0.12);
+  --chip-green-text: #059669;
+
+  --loss: #EF4444;
+  --trade-loss: #EF4444;
+  --danger: #EF4444;
+  --destructive: #EF4444;
+  --danger-soft: rgba(239, 68, 68, 0.12);
+  --destructive-foreground: #FFFFFF;
+
+  --live-badge-bg: rgba(0, 87, 184, 0.1);
+  --live-badge-text: #0057B8;
+  --badge-red: #EF4444;
+
+  --warning: #F59E0B;
+  --warning-soft: rgba(245, 158, 11, 0.12);
+  --info: #0057B8;
+  --info-soft: #E8F1FF;
+
+  /* Restrained Yardly Shadows & Glass Elevation */
+  --shadow-card: 0 1px 3px 0 rgba(16, 42, 42, 0.04), 0 1px 2px -1px rgba(16, 42, 42, 0.03);
+  --shadow-pop: 0 10px 25px -5px rgba(16, 42, 42, 0.08), 0 8px 10px -6px rgba(16, 42, 42, 0.04);
+  --card-shadow: 0 1px 3px 0 rgba(16, 42, 42, 0.04), 0 8px 24px -4px rgba(16, 42, 42, 0.04);
+  --card-shadow-hover: 0 4px 6px -1px rgba(16, 42, 42, 0.06), 0 12px 28px -4px rgba(0, 87, 184, 0.08);
+  --frame-shadow: 0 12px 28px rgba(16, 42, 42, 0.06);
+
+  /* Radii */
+  --radius: 0.5rem;
+  --radius-card: 1rem;
+  --radius-frame: 1.5rem;
+  --radius-pill: 9999px;
+  --radius-sm: 0.25rem;
+
+  /* Component Aliases */
+  --dash-dark-card: #FFFFFF;
+  --dash-dark-pill: #0057B8;
+
+  /* Auth Surface Tokens */
+  --auth-card-bg: #FFFFFF;
+  --auth-heading: #102A2A;
+  --auth-input-bg: #F5F7F7;
+  --auth-input-text: #102A2A;
+  --auth-input-placeholder: #8C9DAE;
+  --auth-btn-primary: #0057B8;
+  --auth-btn-hover: #004694;
+  --auth-btn-text: #FFFFFF;
+  --auth-checkbox: #0057B8;
+  --auth-link: #0057B8;
+  --auth-link-hover: #004694;
+
+  /* Sidebar Tokens — Clean Yardly Navigation */
+  --sidebar-bg: #FFFFFF;
+  --sidebar-border: #DFE7E5;
+  --sidebar-shadow: 0 2px 8px rgba(16, 42, 42, 0.04);
+  --sidebar-divider: #DFE7E5;
+  --sidebar-icon: #526579;
+  --sidebar-icon-hover: #102A2A;
+  --sidebar-item-hover-bg: #F5F7F7;
+  --sidebar-text: #102A2A;
+  --sidebar-active-bg: #E8F1FF;
+  --sidebar-active-icon: #0057B8;
+  --sidebar-logo-ring: #DFE7E5;
+  --sidebar-danger-bg: rgba(239, 68, 68, 0.08);
+  --sidebar-danger-icon: #EF4444;
+
+  --sidebar-hover-bg: #F5F7F7;
+  --sidebar-active-indicator: #0057B8;
+  --sidebar-text-muted: #6C7E8F;
+  --sidebar-icon-active: #0057B8;
+  --sidebar-badge: #0057B8;
+  --sidebar-grad-top: #FFFFFF;
+  --sidebar-grad-mid: #FFFFFF;
+  --sidebar-grad-bot: #FFFFFF;
+  --sidebar-glass-fill: rgba(255, 255, 255, 0.96);
+  --sidebar-glass-border: #DFE7E5;
+}
+
+.dark,
+[data-theme="dark"] {
+  /* ========================================================================= */
+  /* ARCADE FX — YARDLY AUTOMOTIVE ADAPTIVE DARK THEME TOKENS                 */
+  /* Asphalt Obsidian (#080A0B) + Dark Cards (#101112) + Electric Blue (#3284FF)*/
+  /* ========================================================================= */
+  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  /* Desktop Docked Sidebar Dimensions */
+  --sidebar-w-expanded: 256px;
+  --sidebar-w-collapsed: 72px;
+
+  /* Centralized Yardly Design Tokens */
+  --color-background: #080A0B;
+  --color-background-secondary: #101214;
+  --color-surface: #101112;
+  --color-surface-secondary: #15191C;
+  --color-surface-tertiary: #1D2327;
+
+  --color-primary: #3284FF;
+  --color-primary-hover: #4F96FF;
+  --color-primary-active: #2672E0;
+  --color-primary-soft: #172B45;
+
+  --color-text-primary: #F5F7FA;
+  --color-text-secondary: #A6B2BD;
+  --color-text-muted: #768491;
+
+  --color-border: #202629;
+  --color-border-strong: #2D353A;
+  --color-border-subtle: #15191C;
+
+  --color-success: #34D399;
+  --color-warning: #FBBF24;
+  --color-danger: #F87171;
+  --color-info: #3284FF;
+
+  /* Core Application Shell & Surfaces */
+  --app-background: #080A0B;
+  --chart-background: #080A0B;
+  --background: #080A0B;
+  --bg-page: #080A0B;
+  --bg-canvas: #080A0B;
+
+  --card: #101112;
+  --card-foreground: #F5F7FA;
+  --bg-card: #101112;
+  --card-inner: #15191C;
+
+  --surface: #101112;
+  --bg-surface: #101112;
+  --surface-primary: #080A0B;
+  --surface-secondary: #15191C;
+  --surface-tertiary: #1D2327;
+  --surface-subtle: #0D1012;
+  --surface-elevated: #131618;
+  --surface-hover: #181D21;
+
+  --popover: #101112;
+  --popover-foreground: #F5F7FA;
+  --input: #101214;
+
+  /* Typography Hierarchy — Yardly Metallic Dark Contrast */
+  --foreground: #F5F7FA;
+  --text-primary: #F5F7FA;
+  --text-heading: #F5F7FA;
+  --text-body: #F5F7FA;
+  --text-secondary: #A6B2BD;
+  --text-muted: #768491;
+  --text-subtle: #5B6670;
+  --text-label: #A6B2BD;
+  --text-input: #F5F7FA;
+  --text-placeholder: #5B6670;
+  --text-nav: #F5F7FA;
+  --text-table: #F5F7FA;
+  --text-disabled: #313A40;
+  --text-link: #3284FF;
+  --muted: #15191C;
+  --muted-foreground: #A6B2BD;
+
+  /* Borders & Dividers */
+  --border-color: #202629;
+  --border: #202629;
+  --border-card: #202629;
+  --border-strong: #2D353A;
+  --border-subtle: #15191C;
+  --divider: #202629;
+  --chart-grid: #15191C;
+
+  /* Primary Accent (Yardly Vibrant Electric Blue) */
+  --primary: #3284FF;
+  --primary-foreground: #FFFFFF;
+  --primary-hover: #4F96FF;
+  --primary-active: #2672E0;
+  --primary-soft: #172B45;
+  --accent: #3284FF;
+  --accent-foreground: #FFFFFF;
+  --accent-primary: #3284FF;
+  --accent-hover: #4F96FF;
+  --accent-tint: #172B45;
+  --accent-subtle: #172B45;
+  --accent-border: rgba(50, 132, 255, 0.35);
+  --accent-glow: rgba(50, 132, 255, 0.25);
+  --accent-contrast: #FFFFFF;
+  --border-focus: #3284FF;
+  --ring: rgba(50, 132, 255, 0.35);
+
+  /* Financial & Status Semantics */
+  --candle-bullish: #34D399;
+  --candle-bearish: #F87171;
+  --profit: #34D399;
+  --trade-profit: #34D399;
+  --success: #34D399;
+  --success-foreground: #FFFFFF;
+  --success-soft: rgba(52, 211, 153, 0.15);
+  --chip-green-bg: rgba(52, 211, 153, 0.15);
+  --chip-green-text: #34D399;
+
+  --loss: #F87171;
+  --trade-loss: #F87171;
+  --danger: #F87171;
+  --destructive: #F87171;
+  --danger-soft: rgba(248, 113, 113, 0.15);
+  --destructive-foreground: #FFFFFF;
+
+  --live-badge-bg: rgba(50, 132, 255, 0.15);
+  --live-badge-text: #3284FF;
+  --badge-red: #F87171;
+
+  --warning: #FBBF24;
+  --warning-soft: rgba(251, 191, 36, 0.15);
+  --info: #3284FF;
+  --info-soft: #172B45;
+
+  /* Shadows & Elevation */
+  --shadow-card: 0 1px 3px 0 rgba(0, 0, 0, 0.4);
+  --shadow-pop: 0 14px 38px 0 rgba(0, 0, 0, 0.7);
+  --card-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.4), 0 8px 24px -4px rgba(0, 0, 0, 0.5);
+  --card-shadow-hover: 0 4px 12px 0 rgba(0, 0, 0, 0.6), 0 16px 32px -6px rgba(50, 132, 255, 0.15);
+  --frame-shadow: 0 16px 32px rgba(0, 0, 0, 0.7);
+
+  /* Component Aliases */
+  --dash-dark-card: #15191C;
+  --dash-dark-pill: #3284FF;
+
+  /* Auth Surface Tokens in Dark Mode */
+  --auth-card-bg: #101112;
+  --auth-heading: #F5F7FA;
+  --auth-input-bg: #15191C;
+  --auth-input-text: #F5F7FA;
+  --auth-input-placeholder: #768491;
+  --auth-btn-primary: #3284FF;
+  --auth-btn-hover: #4F96FF;
+  --auth-btn-text: #FFFFFF;
+  --auth-checkbox: #3284FF;
+  --auth-link: #3284FF;
+  --auth-link-hover: #4F96FF;
+
+  /* Sidebar Tokens — Coordinated Dark Charcoal Surface */
+  --sidebar-bg: #101112;
+  --sidebar-border: #202629;
+  --sidebar-shadow: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --sidebar-divider: #202629;
+  --sidebar-icon: #A6B2BD;
+  --sidebar-icon-hover: #F5F7FA;
+  --sidebar-item-hover-bg: #15191C;
+  --sidebar-text: #F5F7FA;
+  --sidebar-active-bg: #172B45;
+  --sidebar-active-icon: #3284FF;
+  --sidebar-logo-ring: #202629;
+  --sidebar-danger-bg: rgba(248, 113, 113, 0.14);
+  --sidebar-danger-icon: #F87171;
+
+  --sidebar-hover-bg: #15191C;
+  --sidebar-active-indicator: #3284FF;
+  --sidebar-text-muted: #768491;
+  --sidebar-icon-active: #3284FF;
+  --sidebar-badge: #3284FF;
+  --sidebar-grad-top: #15191C;
+  --sidebar-grad-mid: #101112;
+  --sidebar-grad-bot: #080A0B;
+  --sidebar-glass-fill: rgba(16, 17, 18, 0.96);
+  --sidebar-glass-border: #202629;
+}
+
+@layer base {
+  * {
+    @apply border-border transition-colors duration-150;
+  }
+
+  body {
+    background-color: var(--app-background);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+    letter-spacing: -0.015em;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: var(--text-heading);
+    letter-spacing: -0.025em;
+    font-weight: 700;
+  }
+
+  p {
+    color: inherit;
+  }
+
+  label {
+    color: var(--text-label);
+  }
+
+  input,
+  select,
+  textarea {
+    color: var(--text-input);
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--text-placeholder);
+    opacity: 1;
+  }
+
+  th {
+    color: var(--text-secondary);
+  }
+
+  td {
+    color: var(--text-table);
+  }
+
+  code, pre, .font-mono, .tabular-nums {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+.placeholder-content-muted::placeholder {
+  color: var(--text-placeholder) !important;
+  opacity: 1 !important;
+}
+
+/* ========================================================================= */
+/* BUTTON UTILITIES                                                          */
+/* ========================================================================= */
+.btn-primary,
+.hostinger-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--primary);
+  color: #ffffff !important;
+  font-weight: 700;
+  font-size: 0.8125rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid transparent;
+  box-shadow: var(--shadow-card);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-primary:hover,
+.hostinger-btn-primary:hover {
+  background-color: var(--primary-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px var(--accent-glow);
+}
+
+.btn-primary:active,
+.hostinger-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.btn-secondary,
+.hostinger-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: var(--surface-secondary);
+  color: var(--text-primary) !important;
+  font-weight: 600;
+  font-size: 0.8125rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-secondary:hover,
+.hostinger-btn-secondary:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary) !important;
+  transform: translateY(-1px);
+}
+
+.btn-secondary:active,
+.hostinger-btn-secondary:active {
+  transform: scale(0.98);
+}
+
+.btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: transparent;
+  color: var(--text-primary);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  cursor: pointer;
+  user-select: none;
+}
+
+.btn-outline:hover {
+  background-color: var(--surface-secondary);
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+}
+
+.btn-outline:active {
+  transform: scale(0.98);
+}
+
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background-color: transparent;
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.75rem;
+  transition: all 0.15s ease;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  background-color: var(--surface-secondary);
+  color: var(--text-primary);
+}
+
+/* ========================================================================= */
+/* CARD & SURFACE UTILITIES                                                  */
+/* ========================================================================= */
+/* Standardized Global Framer Card Styling */
+.framer-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .framer-card:hover {
+    border-color: var(--primary);
+  }
+}
+
+.card-hover-interactive {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card-hover-interactive:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary);
+    box-shadow: var(--card-shadow-hover);
+  }
+}
+
+/* Sidebar Surface — TradingView Neutral White in Light Mode & Pure Charcoal-Black in Dark Mode */
+.sidebar-glass-capsule {
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-border);
+  box-shadow: var(--sidebar-shadow);
+  border-radius: 28px;
+  transition: background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
+}
+
+.dark .sidebar-glass-capsule {
+  background: var(--sidebar-bg);
+  border: 1px solid var(--sidebar-border);
+  box-shadow: var(--sidebar-shadow);
+}
+
+/* ========================================================================= */
+/* YARDLY GLASSMORPHISM & TRANSLUCENT SURFACES                               */
+/* ========================================================================= */
+.yardly-glass {
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+}
+
+.dark .yardly-glass {
+  background: rgba(16, 17, 18, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--border);
+}
+
+.yardly-card {
+  background-color: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  box-shadow: var(--shadow-card);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .yardly-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--border-strong);
+    box-shadow: var(--card-shadow-hover);
+  }
+}
+
+/* ========================================================================= */
+/* YARDLY ENTRANCE & MOTION ANIMATIONS                                       */
+/* ========================================================================= */
+@keyframes yardly-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes yardly-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes yardly-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-yardly-fade {
+  animation: yardly-fade-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-yardly-slide-up {
+  animation: yardly-slide-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.animate-yardly-scale {
+  animation: yardly-scale-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Reduced Motion Overrides */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .card-hover-interactive:hover,
+  .btn-primary:hover,
+  .btn-secondary:hover {
+    transform: none !important;
+  }
+}
+
+/* Custom Scrollbar for Carousel & Lists */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* ========================================================================= */
+/* 4K CINEMATIC HERO MOTION & COLOR ENHANCEMENT                              */
+/* ========================================================================= */
+@keyframes cinematic-drift {
+  0% {
+    transform: scale(1.008) translate3d(0, 0, 0);
+  }
+  50% {
+    transform: scale(1.025) translate3d(-0.4%, -0.25%, 0);
+  }
+  100% {
+    transform: scale(1.008) translate3d(0, 0, 0);
+  }
+}
+
+.hero-cinematic-video {
+  animation: cinematic-drift 24s ease-in-out infinite alternate;
+  will-change: transform, filter;
+  backface-visibility: hidden;
+  transform: translate3d(0, 0, 0);
+  filter: contrast(1.04) brightness(1.01) saturate(1.07);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-cinematic-video {
+    animation: none !important;
+  }
+}
+
+/* ========================================================================= */
+/* DESKTOP DOCKED SIDEBAR — HOVER-TO-EXPAND OVERLAY (240ms cubic-bezier)     */
+/* Gated for desktop (>=1024px) with (hover: hover) and (pointer: fine)      */
+/* ========================================================================= */
+@media (min-width: 1024px) {
+  /* Layout spacer permanently preserves collapsed 72px rail — NEVER pushes content on hover */
+  .sidebar-desktop-spacer {
+    width: var(--sidebar-w-collapsed) !important;
+    transition: none !important;
+  }
+
+  .sidebar-desktop-docked {
+    width: var(--sidebar-w-collapsed);
+    box-shadow: none;
+    transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .sidebar-desktop-docked.is-transitioning {
+    will-change: width;
+  }
+
+  .sidebar-desktop-docked.is-expanded {
+    width: var(--sidebar-w-expanded);
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+  }
+
+  .dark .sidebar-desktop-docked.is-expanded {
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Labels fade in smoothly with 60ms delay; fade out immediately on collapse */
+  .sidebar-desktop-docked .sidebar-label,
+  .sidebar-desktop-docked .sidebar-badge {
+    opacity: 0;
+    transition: opacity 120ms ease 0ms;
+    pointer-events: none;
+  }
+
+  .sidebar-desktop-docked.is-expanded .sidebar-label,
+  .sidebar-desktop-docked.is-expanded .sidebar-badge {
+    opacity: 1;
+    transition: opacity 160ms ease 60ms;
+    pointer-events: auto;
+  }
+}
+
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  /* Fine pointer hover transitions */
+  .sidebar-desktop-docked {
+    transition: width 240ms cubic-bezier(0.4, 0, 0.2, 1), box-shadow 240ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar-desktop-docked {
+    transition: none !important;
+    will-change: auto !important;
+  }
+  .sidebar-desktop-docked .sidebar-label,
+  .sidebar-desktop-docked .sidebar-badge {
+    transition: none !important;
+  }
+}

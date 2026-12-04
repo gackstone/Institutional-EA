@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 400" fill="none">
+  <defs>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F7D89C"/>
+      <stop offset="50%" stop-color="#D5AB5A"/>
+      <stop offset="100%" stop-color="#B28532"/>
+    </linearGradient>
+    <linearGradient id="swooshGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#B28532"/>
+      <stop offset="50%" stop-color="#E2B766"/>
+      <stop offset="100%" stop-color="#FCE1A8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Shield Facets (3D Bevel) -->
+  <!-- Top-Left Bevel -->
+  <path d="M 160 16 L 20 84 L 48 112 L 160 56 Z" fill="#4B515A"/>
+  <!-- Top-Right Bevel -->
+  <path d="M 160 16 L 300 84 L 272 112 L 160 56 Z" fill="#262A30"/>
+  <!-- Left-Side Bevel -->
+  <path d="M 20 84 L 20 240 L 48 228 L 48 112 Z" fill="#3E434B"/>
+  <!-- Right-Side Bevel -->
+  <path d="M 300 84 L 300 240 L 272 228 L 272 112 Z" fill="#32363E"/>
+  <!-- Bottom-Left Bevel -->
+  <path d="M 20 240 L 160 396 L 160 356 L 48 228 Z" fill="#2D3239"/>
+  <!-- Bottom-Right Bevel -->
+  <path d="M 300 240 L 160 396 L 160 356 L 272 228 Z" fill="#1A1E24"/>
+
+  <!-- Inner Shield Face (Two-Tone Split) -->
+  <!-- Left Inner Face -->
+  <path d="M 160 56 L 48 112 L 48 228 L 160 356 Z" fill="#24282F"/>
+  <!-- Right Inner Face -->
+  <path d="M 160 56 L 272 112 L 272 228 L 160 356 Z" fill="#16191E"/>
+
+  <!-- Candlesticks (Institutional Bullish Uptrend) -->
+  <!-- Candle 1 (Left) -->
+  <line x1="108" y1="174" x2="108" y2="224" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+  <polygon points="93,224 123,224 123,242 93,270" fill="url(#goldGrad)"/>
+  <line x1="108" y1="256" x2="108" y2="304" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+  <!-- Candle 2 (Middle) -->
+  <line x1="160" y1="142" x2="160" y2="186" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+  <polygon points="145,186 175,186 175,234 145,262" fill="url(#goldGrad)"/>
+  <line x1="160" y1="248" x2="160" y2="294" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+  <!-- Candle 3 (Right) -->
+  <line x1="212" y1="106" x2="212" y2="148" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+  <polygon points="197,148 227,148 227,196 197,224" fill="url(#goldGrad)"/>
+  <line x1="212" y1="210" x2="212" y2="254" stroke="url(#goldGrad)" stroke-width="4.5" stroke-linecap="square"/>
+
+  <!-- Golden Swoosh Curve -->
+  <path d="M 160 356 Q 226 344 266 214 Q 228 312 160 342 Z" fill="url(#swooshGrad)"/>
+</svg>
