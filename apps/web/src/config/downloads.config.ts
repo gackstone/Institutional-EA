@@ -17,12 +17,11 @@ export interface DownloadPlatformConfig {
 
 export const RELEASE_REPO = "gackstone/Institutional-EA";
 export const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${RELEASE_REPO}/releases/latest`;
-export const LATEST_RELEASE_BASE_URL = `https://github.com/${RELEASE_REPO}/releases/latest/download`;
 export const DEFAULT_APP_VERSION = "1.3.6";
 
 /**
- * Edit links, TestFlight URL, or version defaults in this single file
- * without touching any UI component.
+ * Browser download URLs intentionally remain empty. Binary access is issued
+ * only by the authenticated server-side protected download endpoint.
  */
 export const DOWNLOAD_PLATFORMS: Record<PlatformId, DownloadPlatformConfig> = {
   windows: {
@@ -32,7 +31,7 @@ export const DOWNLOAD_PLATFORMS: Record<PlatformId, DownloadPlatformConfig> = {
     shortLabel: "Windows (.exe)",
     ctaLabel: "Download for Windows",
     assetName: "InstitutionalEA-Setup.exe",
-    downloadUrl: `${LATEST_RELEASE_BASE_URL}/InstitutionalEA-Setup.exe`,
+    downloadUrl: "",
     systemRequirements: "Windows 10 / 11 (64-bit)",
     fallbackSize: "~85 MB",
     architecture: "x64 NSIS Installer",
@@ -45,7 +44,7 @@ export const DOWNLOAD_PLATFORMS: Record<PlatformId, DownloadPlatformConfig> = {
     shortLabel: "macOS (.dmg)",
     ctaLabel: "Download for macOS",
     assetName: "InstitutionalEA.dmg",
-    downloadUrl: `${LATEST_RELEASE_BASE_URL}/InstitutionalEA.dmg`,
+    downloadUrl: "",
     systemRequirements: "macOS 11 Big Sur or later",
     fallbackSize: "~110 MB",
     architecture: "Universal (Apple Silicon + Intel)",
@@ -58,7 +57,7 @@ export const DOWNLOAD_PLATFORMS: Record<PlatformId, DownloadPlatformConfig> = {
     shortLabel: "Android (.apk)",
     ctaLabel: "Download for Android",
     assetName: "InstitutionalEA.apk",
-    downloadUrl: `${LATEST_RELEASE_BASE_URL}/InstitutionalEA.apk`,
+    downloadUrl: "",
     systemRequirements: "Android 7.0+ (API 24)",
     fallbackSize: "78.4 MB",
     architecture: "Universal APK (Read-Only)",

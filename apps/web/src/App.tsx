@@ -15,6 +15,7 @@ import {
 } from "./pages/AuthPages";
 import { AccountSubscriptionPage } from "./pages/AccountSubscriptionPage";
 import { AdminDashboardPage } from "./pages/AdminDashboardPage";
+import { DownloadsPage } from "./pages/DownloadsPage";
 import {
   ContactPage,
   DocsPage,
@@ -32,6 +33,8 @@ const AppRoutes: React.FC = () => {
       return <LandingPage />;
     case "/pricing":
       return <PricingPage />;
+    case "/downloads":
+      return <DownloadsPage />;
     case "/docs":
       return <DocsPage />;
     case "/auth":

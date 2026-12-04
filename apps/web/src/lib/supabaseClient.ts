@@ -564,9 +564,29 @@ export const supabaseFunctions = {
     );
   },
 
-  async getProtectedInstallerUrl(accessToken: string): Promise<string> {
-    const result = await this.invoke<{ url: string }>("protected-installer-download", accessToken, {});
+  async getProtectedDownloadCatalog(accessToken: string) {
+    return this.invoke<{ platforms: Array<{
+      id: "windows" | "android" | "macos" | "ios";
+      name: string;
+      supportedOs: string;
+      architecture: string;
+      cta: string;
+      version: string | null;
+      releaseNotes: string | null;
+      available: boolean;
+      availability: "available" | "coming_soon" | "temporarily_unavailable";
+      sizeBytes: number | null;
+      releaseDate: string | null;
+    }> }>("protected-installer-download", accessToken, { action: "catalog" });
+  },
+
+  async getProtectedDownloadUrl(accessToken: string, platform: "windows" | "android" | "macos" | "ios"): Promise<string> {
+    const result = await this.invoke<{ url: string }>("protected-installer-download", accessToken, { action: "download", platform });
     return result.url;
+  },
+
+  async getProtectedInstallerUrl(accessToken: string): Promise<string> {
+    return this.getProtectedDownloadUrl(accessToken, "windows");
   },
 
   adminManageSubscription(

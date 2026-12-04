@@ -5,7 +5,7 @@ import {
   INSTITUTIONAL_EA_PRO_PLAN,
   PRO_PLAN_BENEFITS,
 } from "@institutional-ea/cloud-contract";
-import { Link } from "../lib/router";
+import { Link, useRouter } from "../lib/router";
 import { useAuth } from "../context/AuthContext";
 
 const LIFECYCLE_STEPS = [
@@ -17,9 +17,12 @@ const LIFECYCLE_STEPS = [
 
 export const PricingPage: React.FC = () => {
   const { session } = useAuth();
+  const { search } = useRouter();
   const [selectedMethod, setSelectedMethod] = useState("usdt-trc20");
   const [selectedPlan, setSelectedPlan] = useState(INSTITUTIONAL_EA_PRO_PLAN);
-  const checkoutPath = `/account/subscription?plan=${encodeURIComponent(selectedPlan.slug)}&payment_method=${encodeURIComponent(selectedMethod)}`;
+  const params = new URLSearchParams(search);
+  const returnToDownloads = params.get("next") === "/downloads";
+  const checkoutPath = `/account/subscription?plan=${encodeURIComponent(selectedPlan.slug)}&payment_method=${encodeURIComponent(selectedMethod)}${returnToDownloads ? "&next=%2Fdownloads" : ""}`;
   const subscribeTarget = session ? checkoutPath : `/auth/sign-up?next=${encodeURIComponent(checkoutPath)}`;
 
   return (
@@ -34,6 +37,11 @@ export const PricingPage: React.FC = () => {
         <p className="mt-4 text-sm leading-relaxed text-[#9CA3AF] sm:text-base">
           Both plans include the Windows companion, MT5 connection tools, and cloud account access.
         </p>
+        {params.get("required") === "download" && (
+          <div className="mt-5 rounded-xl border border-blue-500/25 bg-blue-500/10 p-4 text-left text-sm text-blue-100" role="status">
+            An active subscription is required to access application downloads. After your payment is reviewed and access is activated, you’ll return to the Downloads Centre.
+          </div>
+        )}
       </div>
 
       {/* Main Plan Card */}

@@ -98,6 +98,13 @@ export const AccountSubscriptionPage: React.FC = () => {
     if (activeInvoice) setAmountSent(String(activeInvoice.expected_amount));
   }, [activeInvoice?.id, activeInvoice?.expected_amount]);
 
+  useEffect(() => {
+    const returnToDownloads = new URLSearchParams(search).get("next") === "/downloads";
+    if (returnToDownloads && session && !loading && entitlement.isActive) {
+      navigate("/downloads");
+    }
+  }, [search, session, loading, entitlement.isActive, navigate]);
+
   if (!session) {
     return (
       <div className="mx-auto max-w-xl px-4 py-20 text-center">

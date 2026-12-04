@@ -36,8 +36,7 @@ interface ReleaseInfo {
 
 const ANDROID_APK_AVAILABLE = false;
 const ANDROID_APK_SHA256 = "";
-const ANDROID_APK_DOWNLOAD_URL =
-  "https://github.com/gackstone/Institutional-EA/releases/latest/download/InstitutionalEA-Monitor.apk";
+const ANDROID_APK_DOWNLOAD_URL = "";
 
 const PLATFORM_CAPABILITIES = [
   {
