@@ -32,7 +32,7 @@ import {
   Info
 } from 'lucide-react';
 import { Logo } from '../components/common/Logo';
-import { BinanceUsdtCheckoutModal } from '../components/payments/BinanceUsdtCheckoutModal';
+import { SubscriptionPricing } from '../components/payments/SubscriptionPricing';
 
 const SOFTWARE_APPLICATION_SCHEMA = {
   '@context': 'https://schema.org',
@@ -53,12 +53,6 @@ const SOFTWARE_APPLICATION_SCHEMA = {
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
   const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
-  const [showCryptoModal, setShowCryptoModal] = useState<boolean>(false);
-  const [selectedPlan, setSelectedPlan] = useState<{ code: string; name: string; price: number }>({
-    code: 'pro',
-    name: 'Pro Trader',
-    price: 29
-  });
 
   const coreFeatures = [
     {
@@ -314,148 +308,20 @@ export const LandingPage: React.FC = () => {
         {/* 3. TRANSPARENT TRADING PLATFORM PRICING                                   */}
         {/* ========================================================================= */}
         <section id="pricing" className="py-16 md:py-24 bg-surface-secondary/40 border-y border-border scroll-mt-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
             <div className="text-center max-w-3xl mx-auto space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>Transparent Trading Platform Pricing</span>
+                <span>Choose Your Bot Package</span>
               </div>
               <h2 className="text-2xl sm:text-4xl font-extrabold text-content-primary tracking-tight">
-                Simple Pricing That Scales With Your Trading
+                Straightforward subscription packages
               </h2>
               <p className="text-sm sm:text-base text-content-secondary">
-                Align platform costs directly with your active MetaTrader 5 accounts and journaling operations.
+                Choose monthly or annual access and pay securely with USDT on the TRON network.
               </p>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
-              {/* 1. Free Starter */}
-              <div className="w-full p-6 sm:p-8 rounded-2xl bg-surface border border-border hover:border-primary/40 hover:-translate-y-1 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-8">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 text-primary flex items-center justify-center font-bold text-sm">
-                      <Zap className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-bold text-content-muted uppercase tracking-wider">Demo &amp; Practice</span>
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-extrabold text-content-primary tracking-tight">Free Starter</h3>
-                    <p className="text-xs sm:text-sm text-content-secondary leading-relaxed mt-1 min-h-[40px]">
-                      For discretionary and demo traders exploring automated MT5 performance analytics.
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-border">
-                    <div className="text-4xl sm:text-5xl font-extrabold text-content-primary tracking-tight font-mono">$0</div>
-                    <div className="text-xs font-bold text-content-muted mt-1.5">free forever · 1 active MT5 terminal</div>
-                  </div>
-                  <ul className="space-y-2.5 pt-2 text-xs text-content-secondary font-semibold">
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>1 Local MT5 Terminal Bridge</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Automated Trade Journaling</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Core PnL &amp; Win Rate Metrics</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Zero-Password Local Security</span></li>
-                  </ul>
-                </div>
-                <Link
-                  to="/register"
-                  className="w-full py-3.5 px-5 rounded-xl bg-surface border border-border hover:border-primary/50 hover:bg-surface-secondary hover:-translate-y-0.5 active:scale-[0.98] text-content-primary text-xs sm:text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2"
-                >
-                  <span>Start free trial</span>
-                  <ArrowRight className="w-4 h-4 text-primary" />
-                </Link>
-              </div>
-
-              {/* 2. Pro Trader (Featured Plan) */}
-              <div className="w-full p-6 sm:p-8 rounded-2xl bg-surface border-2 border-primary shadow-xs hover:-translate-y-1 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-8 relative">
-                <div className="absolute -top-3 left-1/2 -translate-x-1/2">
-                  <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-primary text-white text-[10px] font-extrabold uppercase tracking-wider shadow-xs">
-                    Most Popular
-                  </span>
-                </div>
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-primary text-white flex items-center justify-center font-bold text-sm">
-                      <TrendingUp className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-bold text-primary uppercase tracking-wider">Live &amp; Prop Firm</span>
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-extrabold text-content-primary tracking-tight">Pro Trader</h3>
-                    <p className="text-xs sm:text-sm text-content-secondary leading-relaxed mt-1 min-h-[40px]">
-                      For active live and funded traders requiring multi-account sync and risk guardrails.
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-border">
-                    <div className="text-4xl sm:text-5xl font-extrabold text-content-primary tracking-tight font-mono">$29</div>
-                    <div className="text-xs font-bold text-content-muted mt-1.5">per month · billed monthly</div>
-                  </div>
-                  <ul className="space-y-2.5 pt-2 text-xs text-content-secondary font-semibold">
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span className="text-content-primary font-bold">Unlimited MT5 Accounts &amp; Terminals</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Real-Time Risk Guardian Alerts</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Bot Assistant Execution Breakdown</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Market Intelligence Structure Detection</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Full Historical Export (CSV/JSON)</span></li>
-                  </ul>
-                </div>
-                <div className="space-y-2">
-                  <Link
-                    to="/register"
-                    className="w-full py-3 px-4 rounded-xl bg-primary hover:bg-primary-hover hover:-translate-y-0.5 active:scale-[0.98] text-white text-xs sm:text-sm font-bold transition-all duration-200 shadow-xs flex items-center justify-center gap-2"
-                  >
-                    <span>Start Pro trial</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </Link>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlan({ code: 'pro', name: 'Pro Trader', price: 29 });
-                      setShowCryptoModal(true);
-                    }}
-                    className="w-full py-2.5 px-3 rounded-xl bg-surface-secondary border border-border hover:border-[#F3BA2F] hover:bg-surface-hover text-content-primary text-xs font-bold transition-all flex items-center justify-center gap-2"
-                  >
-                    <div className="h-4 w-auto flex items-center bg-[#F3BA2F] px-1 rounded-sm">
-                      <img src="/assets/payments/binance-pay-logo.png" alt="Binance Pay" className="h-3 w-auto object-contain" />
-                    </div>
-                    <span>Pay with Binance – USDT (TRC20)</span>
-                  </button>
-                </div>
-              </div>
-
-              {/* 3. Institutional / Enterprise */}
-              <div className="w-full p-6 sm:p-8 rounded-2xl bg-surface border border-border hover:border-primary/40 hover:-translate-y-1 hover:shadow-md transition-all duration-200 flex flex-col justify-between space-y-8">
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="w-10 h-10 rounded-xl bg-surface border border-border text-primary flex items-center justify-center font-bold text-sm">
-                      <Shield className="w-5 h-5" />
-                    </div>
-                    <span className="text-xs font-bold text-content-muted uppercase tracking-wider">Trading Desks</span>
-                  </div>
-                  <div>
-                    <h3 className="text-xl font-extrabold text-content-primary tracking-tight">Institutional</h3>
-                    <p className="text-xs sm:text-sm text-content-secondary leading-relaxed mt-1 min-h-[40px]">
-                      For prop desk managers, multi-trader teams, and institutional fleet deployments.
-                    </p>
-                  </div>
-                  <div className="pt-2 border-t border-border">
-                    <div className="text-4xl sm:text-5xl font-extrabold text-content-primary tracking-tight font-mono">Custom</div>
-                    <div className="text-xs font-bold text-content-muted mt-1.5">volume deployment · SLA included</div>
-                  </div>
-                  <ul className="space-y-2.5 pt-2 text-xs text-content-secondary font-semibold">
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Dedicated Cloud Bridge Relays</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Multi-Trader Permission Controls</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Webhook &amp; REST API Direct Feed</span></li>
-                    <li className="flex items-center gap-2"><Check className="w-3.5 h-3.5 text-profit shrink-0" /><span>Dedicated 24/7 Priority Support</span></li>
-                  </ul>
-                </div>
-                <Link
-                  to="/register"
-                  className="w-full py-3.5 px-5 rounded-xl bg-surface border border-border hover:border-primary/50 hover:bg-surface-secondary hover:-translate-y-0.5 active:scale-[0.98] text-content-primary text-xs sm:text-sm font-bold transition-all duration-200 flex items-center justify-center gap-2"
-                >
-                  <span>Contact Enterprise</span>
-                  <ArrowRight className="w-4 h-4 text-primary" />
-                </Link>
-              </div>
-            </div>
+            <SubscriptionPricing />
           </div>
         </section>
 
@@ -541,16 +407,6 @@ export const LandingPage: React.FC = () => {
           </div>
         </section>
       </main>
-
-      {/* Binance USDT (TRC20) Dedicated Checkout Modal */}
-      <BinanceUsdtCheckoutModal
-        isOpen={showCryptoModal}
-        onClose={() => setShowCryptoModal(false)}
-        planCode={selectedPlan.code}
-        planName={selectedPlan.name}
-        priceUsd={selectedPlan.price}
-        interval="month"
-      />
 
       <PublicFooter />
     </div>

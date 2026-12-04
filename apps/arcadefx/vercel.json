@@ -4,6 +4,10 @@
   "installCommand": "npm ci --include=dev && (cd backend && npm ci) && (cd frontend && npm ci --include=dev)",
   "ignoreCommand": "node -e \"process.exit(process.env.VERCEL_GIT_COMMIT_REF && process.env.VERCEL_GIT_COMMIT_REF.startsWith('dependabot/') ? 0 : 1)\"",
   "outputDirectory": "frontend/dist",
+  "redirects": [
+    { "source": "/downloads", "destination": "/", "permanent": false },
+    { "source": "/pricing", "destination": "/register", "permanent": false }
+  ],
   "rewrites": [
     {
       "source": "/health",

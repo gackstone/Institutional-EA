@@ -36,6 +36,7 @@ import { ChartsPage } from './pages/ChartsPage';
 import { OrderBookPage } from './pages/OrderBookPage';
 import { MacroCalendarPage } from './pages/MacroCalendarPage';
 import { CurrencyStrengthPage } from './pages/CurrencyStrengthPage';
+import { SubscriptionPricing } from './components/payments/SubscriptionPricing';
 import { SecTrackerPage } from './pages/SecTrackerPage';
 import { Logo } from './components/common/Logo';
 
@@ -88,6 +89,8 @@ export const App: React.FC = () => {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
+        <Route path="/downloads" element={<Navigate to="/" replace />} />
+        <Route path="/pricing" element={<Navigate to="/register" replace />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -131,6 +134,7 @@ export const App: React.FC = () => {
           <Route path="/bridge" element={<BridgeAccountsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/subscription" element={<div className="mx-auto w-full max-w-4xl space-y-6 py-6"><div className="space-y-2"><p className="text-xs font-bold uppercase tracking-widest text-primary">Subscriptions</p><h1 className="text-2xl font-extrabold text-content-primary">Bot Packages</h1><p className="text-sm text-content-secondary">Choose a package and manage your subscription access.</p></div><SubscriptionPricing /></div>} />
 
           {/* Legacy Clean Redirects (Prevent Broken Bookmarks) */}
           <Route path="/disclosures" element={<Navigate to="/sec-tracker" replace />} />

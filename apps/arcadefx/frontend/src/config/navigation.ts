@@ -11,6 +11,7 @@ import {
   Trophy,
   Cpu,
   Settings,
+  CreditCard,
   ShieldCheck,
   Zap,
   Layers
@@ -63,6 +64,7 @@ export const MARKET_INTEL_GROUP: NavGroupConfig = {
 };
 
 export const BOTTOM_NAV_ITEMS: NavItemConfig[] = [
+  { id: 'subscription', name: 'Bot Packages', to: '/subscription', icon: CreditCard },
   { id: 'rewards', name: 'Our Community', to: '/rewards', icon: Trophy },
   { id: 'settings', name: 'Settings', to: '/settings', icon: Settings, badge: '!' },
   { id: 'admin', name: 'Admin Terminal', to: '/admin', icon: ShieldCheck, adminOnly: true }

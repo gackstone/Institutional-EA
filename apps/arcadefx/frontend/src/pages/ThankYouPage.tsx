@@ -1,11 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
 import { PublicNavbar } from '../components/public/PublicNavbar';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { CheckCircle2, Mail, Radio, ArrowRight, RefreshCw, LayoutDashboard, ShieldCheck } from 'lucide-react';
 
 export const ThankYouPage: React.FC = () => {
+  const [searchParams] = useSearchParams();
+  const requestedRedirect = searchParams.get('redirect');
+  const nextPath = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/dashboard';
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
@@ -92,11 +95,11 @@ export const ThankYouPage: React.FC = () => {
         {/* Primary Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-4">
           <Link
-            to="/dashboard"
+            to={nextPath}
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-lg shadow-sky-500/25 transition active:scale-95"
           >
             <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
-            <span>Go to Trading Dashboard</span>
+            <span>{nextPath === '/dashboard' ? 'Go to Trading Dashboard' : 'Continue to Bot Packages'}</span>
           </Link>
           <Link
             to="/pair"

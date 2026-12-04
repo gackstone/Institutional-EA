@@ -50,6 +50,7 @@ export const PublicNavbar: React.FC = () => {
 
           {/* Desktop Centered Navigation Links */}
           <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
+            <a href="/#pricing" className="px-3 py-1.5 rounded-lg text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition-colors">Pricing</a>
             <a
               href="/#features"
               className="px-3 py-1.5 rounded-lg text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition-colors"

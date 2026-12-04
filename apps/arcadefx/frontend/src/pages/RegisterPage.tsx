@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Lock, Mail, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { trackEvent } from '../services/analytics';
@@ -8,6 +8,9 @@ import { AuthLayout } from '../components/auth/AuthLayout';
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedRedirect = searchParams.get('redirect');
+  const redirectUrl = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/dashboard';
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -42,9 +45,9 @@ export const RegisterPage: React.FC = () => {
       trackEvent('register');
 
       if (res.requiresEmailConfirmation) {
-        navigate('/welcome?emailPending=true');
+        navigate(`/welcome?emailPending=true&redirect=${encodeURIComponent(redirectUrl)}`);
       } else {
-        navigate('/welcome');
+        navigate(redirectUrl === '/dashboard' ? '/welcome' : redirectUrl);
       }
     } catch (err: any) {
       setError(err.message || 'Registration failed.');

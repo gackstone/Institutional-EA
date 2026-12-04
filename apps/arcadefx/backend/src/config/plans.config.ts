@@ -52,8 +52,8 @@ export const SUBSCRIPTION_PLANS: PlanConfig[] = [
     code: 'pro',
     name: 'Pro',
     description: 'Advanced multi-account trading with Telegram notifications and deep telemetry.',
-    priceMonthlyCents: 9900, // $99.00 / month
-    priceAnnualCents: 95000, // $950.00 / year ($79.16/mo)
+    priceMonthlyCents: 5000, // $50.00 / month
+    priceAnnualCents: 30000, // $300.00 / year
     currency: 'USD',
     maxInstances: 3,
     maxAccounts: 3,
