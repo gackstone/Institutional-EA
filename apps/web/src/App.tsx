@@ -7,6 +7,7 @@ import { PricingPage } from "./pages/PricingPage";
 import {
   AuthCallbackPage,
   ForgotPasswordPage,
+  ResetPasswordPage,
   SignInPage,
   SignUpPage,
   VerifyEmailPage,
@@ -39,6 +40,8 @@ const AppRoutes: React.FC = () => {
       return <SignUpPage />;
     case "/auth/forgot-password":
       return <ForgotPasswordPage />;
+    case "/auth/reset-password":
+      return <ResetPasswordPage />;
     case "/auth/verify-email":
       return <VerifyEmailPage />;
     case "/auth/callback":

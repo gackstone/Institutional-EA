@@ -48,9 +48,13 @@ export const PUBLIC_SITE_URL =
   (typeof window !== "undefined" ? window.location.origin : "http://localhost:5173");
 
 export function getSupabaseConfigurationIssue(): string | null {
-  if (!SUPABASE_URL) return "Missing required variable: VITE_SUPABASE_URL.";
-  if (!SUPABASE_ANON_KEY) return "Missing required variable: VITE_SUPABASE_ANON_KEY.";
-  if (!viteEnv?.VITE_PUBLIC_SITE_URL?.trim()) return "Missing required variable: VITE_PUBLIC_SITE_URL.";
+  const missing = [
+    !SUPABASE_URL && "VITE_SUPABASE_URL",
+    !SUPABASE_ANON_KEY && "VITE_SUPABASE_ANON_KEY",
+  ].filter(Boolean);
+  if (missing.length) {
+    return `Missing required Vite environment variable${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}.`;
+  }
 
   try {
     const parsedUrl = new URL(SUPABASE_URL);
@@ -279,6 +283,16 @@ export const supabaseAuth = {
         email: email.trim().toLowerCase(),
         redirect_to: `${PUBLIC_SITE_URL}/auth/callback?type=recovery`,
       }),
+    });
+    if (!res.ok) throw await parseErrorResponse(res);
+  },
+
+  async updatePassword(accessToken: string, password: string): Promise<void> {
+    assertConfigured();
+    const res = await fetch(`${SUPABASE_URL}/auth/v1/user`, {
+      method: "PUT",
+      headers: baseHeaders(accessToken),
+      body: JSON.stringify({ password }),
     });
     if (!res.ok) throw await parseErrorResponse(res);
   },

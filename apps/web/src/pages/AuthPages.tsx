@@ -573,6 +573,53 @@ export const VerifyEmailPage: React.FC = () => {
   );
 };
 
+export const ResetPasswordPage: React.FC = () => {
+  const { navigate } = useRouter();
+  const { session } = useAuth();
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleSubmit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    const checked = validateStrongPassword(password);
+    if (!checked.valid) return setError(checked.errors[0]);
+    if (password !== confirmPassword) return setError("Passwords do not match.");
+    if (!session) return setError("This recovery link is invalid or expired. Request a new password reset link.");
+
+    setSubmitting(true);
+    try {
+      await supabaseAuth.updatePassword(session.access_token, password);
+      navigate("/account");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update your password.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <AuthShell title="Choose a New Password" subtitle="Use a strong password to secure your account.">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</div>}
+        <label className="block text-xs font-medium text-[#D1D5DB]">
+          New Password
+          <input type="password" required autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0D0E11] px-3 py-2.5 text-sm text-white" />
+        </label>
+        <label className="block text-xs font-medium text-[#D1D5DB]">
+          Confirm New Password
+          <input type="password" required autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0D0E11] px-3 py-2.5 text-sm text-white" />
+        </label>
+        <button type="submit" disabled={submitting} className="w-full rounded-lg bg-[#3B82F6] py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          {submitting ? "Updating Password..." : "Update Password"}
+        </button>
+      </form>
+    </AuthShell>
+  );
+};
+
 export const AuthCallbackPage: React.FC = () => {
   const { navigate } = useRouter();
   const { setSessionDirect, refreshAccount } = useAuth();
@@ -585,6 +632,7 @@ export const AuthCallbackPage: React.FC = () => {
         const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
         const accessToken = hashParams.get("access_token");
         const refreshToken = hashParams.get("refresh_token");
+        const authType = hashParams.get("type") || getQueryParam(window.location.search, "type");
         const expiresIn = Number(hashParams.get("expires_in") || 3600);
 
         if (accessToken && refreshToken) {
@@ -599,6 +647,10 @@ export const AuthCallbackPage: React.FC = () => {
             },
             true
           );
+          if (authType === "recovery") {
+            navigate("/auth/reset-password");
+            return;
+          }
           await refreshAccount();
           setMessage("Email verified and signed in. Redirecting to your account...");
           const nextUrl = getQueryParam(window.location.search, "next");

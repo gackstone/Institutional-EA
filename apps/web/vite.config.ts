@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 const configDir = path.dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
+  // Resolve Vite's env files next to this app, even when Vercel invokes the
+  // workspace build from the monorepo root.
+  envDir: configDir,
   plugins: [react()],
   resolve: {
     alias: {
