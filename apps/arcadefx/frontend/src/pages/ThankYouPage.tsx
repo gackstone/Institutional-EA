@@ -8,7 +8,7 @@ import { CheckCircle2, Mail, Radio, ArrowRight, RefreshCw, LayoutDashboard, Shie
 export const ThankYouPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const requestedRedirect = searchParams.get('redirect');
-  const nextPath = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/dashboard';
+  const nextPath = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/#pricing';
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
@@ -99,7 +99,7 @@ export const ThankYouPage: React.FC = () => {
             className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-lg shadow-sky-500/25 transition active:scale-95"
           >
             <LayoutDashboard className="w-4 h-4" aria-hidden="true" />
-            <span>{nextPath === '/dashboard' ? 'Go to Trading Dashboard' : 'Continue to Bot Packages'}</span>
+            <span>{nextPath === '/#pricing' ? 'View Pricing & Packages' : 'Continue to Bot Packages'}</span>
           </Link>
           <Link
             to="/pair"

@@ -12,13 +12,13 @@ export const AuthHeroPanel: React.FC<AuthHeroPanelProps> = ({
 }) => {
   return (
     <div
-      className={`relative w-full h-full flex flex-col items-center justify-center overflow-hidden text-white select-none p-8 sm:p-12 lg:p-16 ${className}`}
+      className={`relative w-full h-full flex flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary/5 via-background to-surface-secondary text-content-primary select-none p-8 sm:p-12 lg:p-16 ${className}`}
     >
       {/* Subtle Desktop Hero Video Background (Opacity 0.06 applied internally to video only) */}
       <HeroVideo
-        device="desktop"
+        device="auto"
         opacity={0.06}
-        cinematicOverlay={true}
+        cinematicOverlay={false}
       />
 
       {/* Foreground Content Stack */}
@@ -35,28 +35,28 @@ export const AuthHeroPanel: React.FC<AuthHeroPanelProps> = ({
 
         {/* Hero Title & Subtitle */}
         <div className="space-y-3 px-2 sm:px-4">
-          <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-white tracking-tight font-sans leading-tight">
+          <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-content-heading tracking-tight font-heading leading-tight">
             Forex Intelligence &amp; MT5 Journal
           </h2>
-          <p className="text-xs sm:text-sm text-slate-300 dark:text-[#8FA0C4] leading-relaxed max-w-md mx-auto font-normal">
+          <p className="text-xs sm:text-sm text-content-secondary leading-relaxed max-w-md mx-auto font-normal">
             Empirical discipline metrics, automated trade logs, and quantitative execution review built for modern traders.
           </p>
         </div>
 
         {/* Security & Feature Badges */}
         <div className="pt-2 flex flex-wrap justify-center gap-2 sm:gap-2.5 text-[11px] sm:text-xs font-semibold">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/20 text-blue-300 border border-primary/30 backdrop-blur-xs select-none">
-            <LockKeyhole className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 backdrop-blur-xs select-none">
+            <LockKeyhole className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>Zero Passwords Stored</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/20 text-blue-300 border border-primary/30 backdrop-blur-xs select-none">
-            <Zap className="w-3.5 h-3.5 text-blue-400" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 backdrop-blur-xs select-none">
+            <Zap className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
             <span>Sub-Millisecond MT5 Sync</span>
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30 backdrop-blur-xs select-none">
-            <ShieldCheck className="w-3.5 h-3.5 text-rose-400" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success/10 text-success border border-success/25 backdrop-blur-xs select-none">
+            <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
             <span>Local Bridge Security</span>
           </div>
         </div>

@@ -13,7 +13,7 @@ export const LoginPage: React.FC = () => {
   const resolveRedirectUrl = (): string => {
     const rawRedirect = searchParams.get('redirect');
     if (!rawRedirect || !rawRedirect.startsWith('/') || rawRedirect.startsWith('//')) {
-      return '/dashboard';
+      return '/#pricing';
     }
 
     let target = rawRedirect;

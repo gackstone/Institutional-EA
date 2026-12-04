@@ -1,40 +1,48 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, CreditCard, Smartphone, Wallet } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { SUBSCRIPTION_PLANS } from '../../config/plansConfig';
-import { BinanceUsdtCheckoutModal } from './BinanceUsdtCheckoutModal';
+import { resolveSubscriptionSelection } from '../../utils/subscriptionSelection';
+import { CloudSubscriptionCheckout } from './CloudSubscriptionCheckout';
+import { INSTITUTIONAL_EA_PRO_PLAN, INSTITUTIONAL_EA_ANNUAL_PLAN } from '@institutional-ea/cloud-contract';
 
 export const SubscriptionPricing: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [interval, setInterval] = useState<'month' | 'year'>(params.get('interval') === 'year' ? 'year' : 'month');
-  const [checkoutOpen, setCheckoutOpen] = useState(false);
-  const proPlan = SUBSCRIPTION_PLANS.find((plan) => plan.code === 'pro');
-  const monthlyPrice = (proPlan?.priceMonthlyCents ?? 5000) / 100;
-  const annualPrice = (proPlan?.priceAnnualCents ?? 30000) / 100;
-  const price = interval === 'month' ? monthlyPrice : annualPrice;
+  const selectionResult = resolveSubscriptionSelection(params);
+  const [interval, setInterval] = useState<'month' | 'year'>(selectionResult.selection?.interval ?? 'month');
+  const [checkoutOpen, setCheckoutOpen] = useState(Boolean(user && params.has('plan') && params.has('payment_method')));
+  const monthlyPrice = INSTITUTIONAL_EA_PRO_PLAN.price;
+  const annualPrice = INSTITUTIONAL_EA_ANNUAL_PLAN.price;
+  const planSlug = interval === 'year' ? 'institutional-ea-pro-annual' : 'institutional-ea-pro-monthly';
 
   const checkout = () => {
+    if (selectionResult.error) return;
     if (!user) {
-      navigate(`/register?redirect=${encodeURIComponent(`/subscription?interval=${interval}`)}`);
+      const target = `/subscription?plan=${planSlug}&payment_method=usdt-trc20`;
+      navigate(`/register?plan=${planSlug}&payment_method=usdt-trc20&redirect=${encodeURIComponent(target)}`);
       return;
     }
     setCheckoutOpen(true);
   };
 
+  useEffect(() => {
+    if (user && params.has('plan') && params.has('payment_method')) setCheckoutOpen(true);
+  }, [user, params]);
+
   return (
     <>
       <div className="mx-auto w-full max-w-xl rounded-2xl border border-border bg-surface p-5 sm:p-7 shadow-sm">
         <div className="mb-3 text-[10px] font-extrabold uppercase tracking-[0.16em] text-content-muted">Choose your package</div>
+        {selectionResult.error && <div role="alert" className="mb-3 rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-semibold text-danger">{selectionResult.error}</div>}
         <div className="space-y-2">
           <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${interval === 'month' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
             <input aria-label="Monthly package" type="radio" name="subscription-interval" checked={interval === 'month'} onChange={() => setInterval('month')} className="mt-1 accent-blue-600" />
             <span className="flex-1">
               <span className="block text-[10px] font-extrabold uppercase tracking-widest text-primary">Monthly package</span>
               <span className="mt-1 block text-lg font-extrabold text-content-primary">${monthlyPrice} <span className="text-xs">USD</span></span>
-              <span className="block text-xs text-content-secondary">30 days of access</span>
+              <span className="block text-xs text-content-secondary">{INSTITUTIONAL_EA_PRO_PLAN.duration_days} days of access</span>
             </span>
           </label>
           <label className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3.5 transition ${interval === 'year' ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40'}`}>
@@ -42,7 +50,7 @@ export const SubscriptionPricing: React.FC = () => {
             <span className="flex-1">
               <span className="block text-[10px] font-extrabold uppercase tracking-widest text-primary">Annual package</span>
               <span className="mt-1 block text-lg font-extrabold text-content-primary">${annualPrice} <span className="text-xs">USD</span></span>
-              <span className="block text-xs text-content-secondary">365 days of access · Save ${monthlyPrice * 12 - annualPrice} compared with 12 monthly payments</span>
+              <span className="block text-xs text-content-secondary">{INSTITUTIONAL_EA_ANNUAL_PLAN.duration_days} days of access · Save ${monthlyPrice * 12 - annualPrice} compared with 12 monthly payments</span>
             </span>
           </label>
         </div>
@@ -66,11 +74,11 @@ export const SubscriptionPricing: React.FC = () => {
             <Check className="h-4 w-4 text-primary" />
           </label>
         </div>
-        <button type="button" onClick={checkout} className="mt-4 w-full rounded-lg bg-blue-700 px-4 py-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2">
+        <button type="button" onClick={checkout} disabled={Boolean(selectionResult.error)} className="mt-4 w-full rounded-lg bg-primary px-4 py-3 text-xs font-extrabold text-primary-foreground shadow-sm transition hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50">
           Proceed to Secure Checkout <span aria-hidden="true">→</span>
         </button>
       </div>
-      <BinanceUsdtCheckoutModal isOpen={checkoutOpen} onClose={() => setCheckoutOpen(false)} planCode="pro" planName="Bot Package" priceUsd={price} interval={interval} />
+      {checkoutOpen && <CloudSubscriptionCheckout planSlug={planSlug} />}
     </>
   );
 };

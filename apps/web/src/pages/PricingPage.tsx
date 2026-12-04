@@ -5,8 +5,7 @@ import {
   INSTITUTIONAL_EA_PRO_PLAN,
   PRO_PLAN_BENEFITS,
 } from "@institutional-ea/cloud-contract";
-import { Link, useRouter } from "../lib/router";
-import { useAuth } from "../context/AuthContext";
+import { useRouter } from "../lib/router";
 
 const LIFECYCLE_STEPS = [
   { label: "1. Create an account", desc: "Register and confirm your email." },
@@ -16,14 +15,17 @@ const LIFECYCLE_STEPS = [
 ];
 
 export const PricingPage: React.FC = () => {
-  const { session } = useAuth();
   const { search } = useRouter();
   const [selectedMethod, setSelectedMethod] = useState("usdt-trc20");
   const [selectedPlan, setSelectedPlan] = useState(INSTITUTIONAL_EA_PRO_PLAN);
   const params = new URLSearchParams(search);
   const returnToDownloads = params.get("next") === "/downloads";
-  const checkoutPath = `/account/subscription?plan=${encodeURIComponent(selectedPlan.slug)}&payment_method=${encodeURIComponent(selectedMethod)}${returnToDownloads ? "&next=%2Fdownloads" : ""}`;
-  const subscribeTarget = session ? checkoutPath : `/auth/sign-up?next=${encodeURIComponent(checkoutPath)}`;
+  const registrationParams = new URLSearchParams({
+    plan: selectedPlan.slug,
+    payment_method: selectedMethod,
+    redirect: `/subscription?plan=${selectedPlan.slug}&payment_method=${selectedMethod}${returnToDownloads ? "&next=%2Fdownloads" : ""}`,
+  });
+  const subscribeTarget = `https://portal.arcadefx.live/register?${registrationParams.toString()}`;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -119,13 +121,13 @@ export const PricingPage: React.FC = () => {
         </fieldset>
 
         <div className="mt-8 flex flex-col gap-3 border-t border-white/[0.08] pt-8 sm:flex-row sm:items-center sm:justify-between">
-          <Link
-            to={subscribeTarget}
+          <a
+            href={subscribeTarget}
             className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]"
           >
-            {session ? "Continue to payment" : "Create account"}
+            Create account
             <ArrowRight className="h-4 w-4" />
-          </Link>
+          </a>
           <div className="flex items-center gap-2 text-xs text-[#9CA3AF]">
             <ShieldCheck className="h-4 w-4 text-emerald-400" />
             Payment is reviewed before access starts

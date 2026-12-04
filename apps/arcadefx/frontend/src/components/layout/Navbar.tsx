@@ -274,7 +274,7 @@ export const Navbar: React.FC<NavbarProps> = ({
               />
             </div>
 
-            {/* 5. Accessible Yardly Theme Selector with Light / Dark / System options */}
+            {/* Accessible ArcadeFX theme selector with Light / Dark / System options */}
             <div className="relative" ref={themeMenuRef}>
               <button
                 type="button"

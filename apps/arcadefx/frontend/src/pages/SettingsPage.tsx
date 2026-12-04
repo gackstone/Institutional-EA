@@ -1328,7 +1328,7 @@ export const SettingsPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Visual Appearance & Theme (Yardly Automotive Adaptive System) */}
+                {/* Visual Appearance & Theme (ArcadeFX Adaptive System) */}
                 <div className="pt-4 border-t border-border-subtle space-y-3">
                   <div className="font-semibold text-xs text-content-primary uppercase tracking-wider">Platform Theme</div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl">
@@ -1346,7 +1346,7 @@ export const SettingsPage: React.FC = () => {
                       </div>
                       <div>
                         <div className="font-bold text-xs">Light Mode</div>
-                        <div className="text-[10px] text-content-muted">Yardly Clean Day (#F1F5F4)</div>
+                        <div className="text-[10px] text-content-muted">ArcadeFX Light (#F3F7FF)</div>
                       </div>
                       {mode === 'light' && <Check className="w-4 h-4 text-primary ml-auto" />}
                     </button>
@@ -1365,7 +1365,7 @@ export const SettingsPage: React.FC = () => {
                       </div>
                       <div>
                         <div className="font-bold text-xs">Dark Mode</div>
-                        <div className="text-[10px] text-content-muted">Yardly Obsidian (#080A0B)</div>
+                        <div className="text-[10px] text-content-muted">ArcadeFX Dark (#080A0B)</div>
                       </div>
                       {mode === 'dark' && <Check className="w-4 h-4 text-primary ml-auto" />}
                     </button>

@@ -23,7 +23,7 @@ function getSystemTheme(): Theme {
 }
 
 function readSavedThemeMode(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   try {
     const saved = window.localStorage.getItem(THEME_STORAGE_KEY) || window.localStorage.getItem(LEGACY_STORAGE_KEY);
     if (saved === 'light' || saved === 'dark' || saved === 'system') return saved;
@@ -40,7 +40,7 @@ function readSavedThemeMode(): ThemeMode {
   } catch {
     // Ignore
   }
-  return 'dark';
+  return 'light';
 }
 
 function applyThemeToDocument(theme: Theme): void {

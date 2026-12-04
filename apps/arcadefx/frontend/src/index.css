@@ -5,110 +5,110 @@
 :root,
 [data-theme="light"] {
   /* ========================================================================= */
-  /* ARCADE FX — YARDLY AUTOMOTIVE ADAPTIVE LIGHT THEME TOKENS                */
-  /* Canvas (#F1F5F4) + Crisp White Cards + Cobalt Blue (#0057B8) Accent       */
+  /* ARCADEFx — CLEAN LIGHT PORTAL TOKENS                                     */
+  /* Cool blue-tinted canvas, crisp white surfaces, and confident blue actions */
   /* ========================================================================= */
-  --font-sans: "Inter", "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-sans: "Plus Jakarta Sans", Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SFMono-Regular", "Cascadia Mono", Menlo, Consolas, monospace;
 
   /* Desktop Docked Sidebar Dimensions */
   --sidebar-w-expanded: 256px;
   --sidebar-w-collapsed: 72px;
 
-  /* Centralized Yardly Design Tokens */
-  --color-background: #F1F5F4;
+  /* Centralized ArcadeFX Design Tokens */
+  --color-background: #F3F7FF;
   --color-background-secondary: #FFFFFF;
   --color-surface: #FFFFFF;
-  --color-surface-secondary: #F5F7F7;
-  --color-surface-tertiary: #DFE7E5;
+  --color-surface-secondary: #F1F5FC;
+  --color-surface-tertiary: #E1EAF7;
 
-  --color-primary: #0057B8;
-  --color-primary-hover: #004694;
-  --color-primary-active: #003875;
-  --color-primary-soft: #E8F1FF;
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-primary-active: #1E40AF;
+  --color-primary-soft: #EAF1FF;
 
-  --color-text-primary: #102A2A;
-  --color-text-secondary: #526579;
-  --color-text-muted: #6C7E8F;
+  --color-text-primary: #111827;
+  --color-text-secondary: #526176;
+  --color-text-muted: #718096;
 
-  --color-border: #DFE7E5;
-  --color-border-strong: #CBD6D4;
-  --color-border-subtle: #EBF1F0;
+  --color-border: #DFE7F2;
+  --color-border-strong: #CBD7E8;
+  --color-border-subtle: #EAF0F8;
 
   --color-success: #10B981;
   --color-warning: #F59E0B;
   --color-danger: #EF4444;
-  --color-info: #0057B8;
+  --color-info: #2563EB;
 
   /* Core Application Shell & Surfaces */
-  --app-background: #F1F5F4;
+  --app-background: #F3F7FF;
   --chart-background: #FFFFFF;
-  --background: #F1F5F4;
-  --bg-page: #F1F5F4;
-  --bg-canvas: #F1F5F4;
+  --background: #F3F7FF;
+  --bg-page: #F3F7FF;
+  --bg-canvas: #F3F7FF;
 
   --card: #FFFFFF;
-  --card-foreground: #102A2A;
+  --card-foreground: #111827;
   --bg-card: #FFFFFF;
-  --card-inner: #F5F7F7;
+  --card-inner: #F1F5FC;
 
   --surface: #FFFFFF;
   --bg-surface: #FFFFFF;
   --surface-primary: #FFFFFF;
-  --surface-secondary: #F5F7F7;
-  --surface-tertiary: #DFE7E5;
-  --surface-subtle: #F1F5F4;
+  --surface-secondary: #F1F5FC;
+  --surface-tertiary: #E1EAF7;
+  --surface-subtle: #F3F7FF;
   --surface-elevated: #FFFFFF;
-  --surface-hover: #F5F7F7;
+  --surface-hover: #EAF1FB;
 
   --popover: #FFFFFF;
-  --popover-foreground: #102A2A;
+  --popover-foreground: #111827;
   --input: #FFFFFF;
 
-  /* Typography Hierarchy — Yardly Automotive High Contrast */
-  --foreground: #102A2A;
-  --text-primary: #102A2A;
-  --text-heading: #102A2A;
-  --text-body: #102A2A;
-  --text-secondary: #526579;
-  --text-muted: #6C7E8F;
-  --text-subtle: #8C9DAE;
-  --text-label: #526579;
-  --text-input: #102A2A;
-  --text-placeholder: #8C9DAE;
-  --text-nav: #102A2A;
-  --text-table: #102A2A;
-  --text-disabled: #CBD6D4;
-  --text-link: #0057B8;
-  --muted: #F5F7F7;
-  --muted-foreground: #6C7E8F;
+  /* Typography Hierarchy — High-contrast light surfaces */
+  --foreground: #111827;
+  --text-primary: #111827;
+  --text-heading: #111827;
+  --text-body: #263447;
+  --text-secondary: #526176;
+  --text-muted: #718096;
+  --text-subtle: #93A0B2;
+  --text-label: #526176;
+  --text-input: #111827;
+  --text-placeholder: #93A0B2;
+  --text-nav: #1F2937;
+  --text-table: #263447;
+  --text-disabled: #CBD5E1;
+  --text-link: #2563EB;
+  --muted: #F1F5FC;
+  --muted-foreground: #718096;
 
   /* Borders & Dividers */
-  --border-color: #DFE7E5;
-  --border: #DFE7E5;
-  --border-card: #DFE7E5;
-  --border-strong: #CBD6D4;
-  --border-subtle: #EBF1F0;
-  --divider: #DFE7E5;
-  --chart-grid: #EBF1F0;
+  --border-color: #DFE7F2;
+  --border: #DFE7F2;
+  --border-card: #DFE7F2;
+  --border-strong: #CBD7E8;
+  --border-subtle: #EAF0F8;
+  --divider: #DFE7F2;
+  --chart-grid: #EAF0F8;
 
-  /* Primary Accent (Yardly Royal Cobalt Blue) */
-  --primary: #0057B8;
+  /* Primary ArcadeFX Blue Accent */
+  --primary: #2563EB;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #004694;
-  --primary-active: #003875;
-  --primary-soft: #E8F1FF;
-  --accent: #0057B8;
+  --primary-hover: #1D4ED8;
+  --primary-active: #1E40AF;
+  --primary-soft: #EAF1FF;
+  --accent: #2563EB;
   --accent-foreground: #FFFFFF;
-  --accent-primary: #0057B8;
-  --accent-hover: #004694;
-  --accent-tint: #E8F1FF;
-  --accent-subtle: #E8F1FF;
-  --accent-border: rgba(0, 87, 184, 0.25);
-  --accent-glow: rgba(0, 87, 184, 0.18);
+  --accent-primary: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-tint: #EAF1FF;
+  --accent-subtle: #EAF1FF;
+  --accent-border: rgba(37, 99, 235, 0.24);
+  --accent-glow: rgba(37, 99, 235, 0.18);
   --accent-contrast: #FFFFFF;
-  --border-focus: #0057B8;
-  --ring: rgba(0, 87, 184, 0.3);
+  --border-focus: #2563EB;
+  --ring: rgba(37, 99, 235, 0.3);
 
   /* Financial & Status Semantics (Protected Invariants) */
   --candle-bullish: #10B981;
@@ -128,21 +128,21 @@
   --danger-soft: rgba(239, 68, 68, 0.12);
   --destructive-foreground: #FFFFFF;
 
-  --live-badge-bg: rgba(0, 87, 184, 0.1);
-  --live-badge-text: #0057B8;
+  --live-badge-bg: rgba(37, 99, 235, 0.1);
+  --live-badge-text: #2563EB;
   --badge-red: #EF4444;
 
   --warning: #F59E0B;
   --warning-soft: rgba(245, 158, 11, 0.12);
-  --info: #0057B8;
-  --info-soft: #E8F1FF;
+  --info: #2563EB;
+  --info-soft: #EAF1FF;
 
-  /* Restrained Yardly Shadows & Glass Elevation */
-  --shadow-card: 0 1px 3px 0 rgba(16, 42, 42, 0.04), 0 1px 2px -1px rgba(16, 42, 42, 0.03);
-  --shadow-pop: 0 10px 25px -5px rgba(16, 42, 42, 0.08), 0 8px 10px -6px rgba(16, 42, 42, 0.04);
-  --card-shadow: 0 1px 3px 0 rgba(16, 42, 42, 0.04), 0 8px 24px -4px rgba(16, 42, 42, 0.04);
-  --card-shadow-hover: 0 4px 6px -1px rgba(16, 42, 42, 0.06), 0 12px 28px -4px rgba(0, 87, 184, 0.08);
-  --frame-shadow: 0 12px 28px rgba(16, 42, 42, 0.06);
+  /* Restrained shadows and surface elevation */
+  --shadow-card: 0 1px 3px 0 rgba(17, 24, 39, 0.04), 0 1px 2px -1px rgba(17, 24, 39, 0.03);
+  --shadow-pop: 0 10px 25px -5px rgba(17, 24, 39, 0.08), 0 8px 10px -6px rgba(17, 24, 39, 0.04);
+  --card-shadow: 0 1px 3px 0 rgba(17, 24, 39, 0.04), 0 8px 24px -4px rgba(17, 24, 39, 0.04);
+  --card-shadow-hover: 0 4px 6px -1px rgba(17, 24, 39, 0.06), 0 12px 28px -4px rgba(37, 99, 235, 0.08);
+  --frame-shadow: 0 12px 28px rgba(17, 24, 39, 0.06);
 
   /* Radii */
   --radius: 0.5rem;
@@ -153,46 +153,46 @@
 
   /* Component Aliases */
   --dash-dark-card: #FFFFFF;
-  --dash-dark-pill: #0057B8;
+  --dash-dark-pill: #2563EB;
 
   /* Auth Surface Tokens */
   --auth-card-bg: #FFFFFF;
-  --auth-heading: #102A2A;
-  --auth-input-bg: #F5F7F7;
-  --auth-input-text: #102A2A;
+  --auth-heading: #111827;
+  --auth-input-bg: #F1F5FC;
+  --auth-input-text: #111827;
   --auth-input-placeholder: #8C9DAE;
-  --auth-btn-primary: #0057B8;
-  --auth-btn-hover: #004694;
+  --auth-btn-primary: #2563EB;
+  --auth-btn-hover: #1D4ED8;
   --auth-btn-text: #FFFFFF;
-  --auth-checkbox: #0057B8;
-  --auth-link: #0057B8;
-  --auth-link-hover: #004694;
+  --auth-checkbox: #2563EB;
+  --auth-link: #2563EB;
+  --auth-link-hover: #1D4ED8;
 
-  /* Sidebar Tokens — Clean Yardly Navigation */
+  /* Sidebar Tokens — Clean ArcadeFX Navigation */
   --sidebar-bg: #FFFFFF;
-  --sidebar-border: #DFE7E5;
-  --sidebar-shadow: 0 2px 8px rgba(16, 42, 42, 0.04);
-  --sidebar-divider: #DFE7E5;
-  --sidebar-icon: #526579;
-  --sidebar-icon-hover: #102A2A;
-  --sidebar-item-hover-bg: #F5F7F7;
-  --sidebar-text: #102A2A;
-  --sidebar-active-bg: #E8F1FF;
-  --sidebar-active-icon: #0057B8;
-  --sidebar-logo-ring: #DFE7E5;
+  --sidebar-border: #DFE7F2;
+  --sidebar-shadow: 0 2px 8px rgba(17, 24, 39, 0.04);
+  --sidebar-divider: #DFE7F2;
+  --sidebar-icon: #526176;
+  --sidebar-icon-hover: #111827;
+  --sidebar-item-hover-bg: #F1F5FC;
+  --sidebar-text: #111827;
+  --sidebar-active-bg: #EAF1FF;
+  --sidebar-active-icon: #2563EB;
+  --sidebar-logo-ring: #DFE7F2;
   --sidebar-danger-bg: rgba(239, 68, 68, 0.08);
   --sidebar-danger-icon: #EF4444;
 
-  --sidebar-hover-bg: #F5F7F7;
-  --sidebar-active-indicator: #0057B8;
-  --sidebar-text-muted: #6C7E8F;
-  --sidebar-icon-active: #0057B8;
-  --sidebar-badge: #0057B8;
+  --sidebar-hover-bg: #F1F5FC;
+  --sidebar-active-indicator: #2563EB;
+  --sidebar-text-muted: #718096;
+  --sidebar-icon-active: #2563EB;
+  --sidebar-badge: #2563EB;
   --sidebar-grad-top: #FFFFFF;
   --sidebar-grad-mid: #FFFFFF;
   --sidebar-grad-bot: #FFFFFF;
   --sidebar-glass-fill: rgba(255, 255, 255, 0.96);
-  --sidebar-glass-border: #DFE7E5;
+  --sidebar-glass-border: #DFE7F2;
 }
 
 .dark,
@@ -208,7 +208,7 @@
   --sidebar-w-expanded: 256px;
   --sidebar-w-collapsed: 72px;
 
-  /* Centralized Yardly Design Tokens */
+  /* Centralized ArcadeFX Design Tokens */
   --color-background: #080A0B;
   --color-background-secondary: #101214;
   --color-surface: #101112;
@@ -258,7 +258,7 @@
   --popover-foreground: #F5F7FA;
   --input: #101214;
 
-  /* Typography Hierarchy — Yardly Metallic Dark Contrast */
+  /* Typography Hierarchy — Dark surfaces */
   --foreground: #F5F7FA;
   --text-primary: #F5F7FA;
   --text-heading: #F5F7FA;
@@ -285,7 +285,7 @@
   --divider: #202629;
   --chart-grid: #15191C;
 
-  /* Primary Accent (Yardly Vibrant Electric Blue) */
+  /* Primary ArcadeFX Blue Accent */
   --primary: #3284FF;
   --primary-foreground: #FFFFFF;
   --primary-hover: #4F96FF;

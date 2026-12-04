@@ -121,10 +121,10 @@ export const HeroVideo: React.FC<HeroVideoProps> = ({
   }, [isDesktop, reducedMotion]);
 
   return (
-    <div className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none bg-[#060A10]">
+    <div className="absolute inset-0 w-full h-full overflow-hidden select-none pointer-events-none bg-transparent">
       {/* 1. Underlying Terminal Atmosphere Background */}
       <div
-        className="absolute inset-0 bg-gradient-to-br from-[#070E18] via-[#060A12] to-[#04060A]"
+        className="absolute inset-0 bg-gradient-to-br from-primary/5 via-surface-secondary to-background"
         aria-hidden="true"
       />
 
@@ -149,7 +149,7 @@ export const HeroVideo: React.FC<HeroVideoProps> = ({
       {/* 3. Lightweight Static Hero Atmosphere for Mobile & Tablet (Zero Layout Shift, Zero Video Download) */}
       {!isDesktop && (
         <div
-          className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(0,87,184,0.12)_0%,rgba(50,132,255,0.06)_40%,transparent_75%)] pointer-events-none"
+          className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(37,99,235,0.12)_0%,rgba(59,130,246,0.06)_40%,transparent_75%)] pointer-events-none"
           aria-hidden="true"
         />
       )}

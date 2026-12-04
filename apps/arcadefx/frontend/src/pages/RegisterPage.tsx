@@ -4,13 +4,18 @@ import { useAuth } from '../context/AuthContext';
 import { Lock, Mail, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { trackEvent } from '../services/analytics';
 import { AuthLayout } from '../components/auth/AuthLayout';
+import { resolveSubscriptionSelection, subscriptionPath } from '../utils/subscriptionSelection';
 
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const requestedRedirect = searchParams.get('redirect');
-  const redirectUrl = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : '/dashboard';
+  const selectionResult = resolveSubscriptionSelection(searchParams);
+  const defaultRedirect = selectionResult.selection && (searchParams.has('plan') || searchParams.has('payment_method'))
+    ? subscriptionPath(selectionResult.selection)
+    : '/#pricing';
+  const redirectUrl = requestedRedirect?.startsWith('/') && !requestedRedirect.startsWith('//') ? requestedRedirect : defaultRedirect;
   const [email, setEmail] = useState<string>('');
   const [password, setPassword] = useState<string>('');
   const [showPassword, setShowPassword] = useState<boolean>(false);
@@ -21,6 +26,10 @@ export const RegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (selectionResult.error) {
+      setError(selectionResult.error);
+      return;
+    }
     if (!isAgeConfirmed) {
       setError('You must confirm that you are at least 18 years of age.');
       return;
@@ -69,6 +78,12 @@ export const RegisterPage: React.FC = () => {
       canonicalPath="/register"
     >
       {/* Error Message */}
+      {(searchParams.has('plan') || searchParams.has('payment_method')) && selectionResult.selection && (
+        <div className="mb-4 rounded-xl border border-primary/25 bg-primary/5 p-3.5 text-xs text-content-secondary" role="status">
+          Selected package: <strong className="text-content-primary">{selectionResult.selection.interval === 'year' ? 'Annual · $300 USD' : 'Monthly · $50 USD'}</strong>
+          <span className="block mt-1">Payment method: Binance USDT (TRC20). You can change your package before checkout.</span>
+        </div>
+      )}
       {error && (
         <div
           role="alert"

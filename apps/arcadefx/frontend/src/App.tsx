@@ -37,6 +37,7 @@ import { OrderBookPage } from './pages/OrderBookPage';
 import { MacroCalendarPage } from './pages/MacroCalendarPage';
 import { CurrencyStrengthPage } from './pages/CurrencyStrengthPage';
 import { SubscriptionPricing } from './components/payments/SubscriptionPricing';
+import { resolveSubscriptionSelection, subscriptionPath } from './utils/subscriptionSelection';
 import { SecTrackerPage } from './pages/SecTrackerPage';
 import { Logo } from './components/common/Logo';
 
@@ -61,9 +62,38 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
     );
   }
   if (!user) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={`/login?redirect=${encodeURIComponent(window.location.pathname + window.location.search + window.location.hash)}`} replace />;
   }
   return <>{children}</>;
+};
+
+const SubscriptionHandoff: React.FC = () => {
+  const { user, isLoading } = useAuth();
+  const [params] = useSearchParams();
+  const { selection, error } = resolveSubscriptionSelection(params);
+
+  if (isLoading) return <div className="min-h-screen bg-canvas" aria-label="Loading subscription options" />;
+  if (error || !selection) {
+    return (
+      <main className="mx-auto max-w-xl px-4 py-20 text-center">
+        <div className="rounded-2xl border border-border bg-surface p-8 shadow-card">
+          <h1 className="text-xl font-extrabold text-content-primary">Package unavailable</h1>
+          <p className="mt-2 text-sm text-content-secondary">{error || 'Please select a supported package.'}</p>
+          <a className="mt-5 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground" href="/#pricing">View pricing</a>
+        </div>
+      </main>
+    );
+  }
+
+  const destination = subscriptionPath(selection, params);
+  if (user) return <Navigate to={destination} replace />;
+
+  const registerParams = new URLSearchParams({
+    plan: selection.planSlug,
+    payment_method: selection.paymentMethod,
+    redirect: destination,
+  });
+  return <Navigate to={`/register?${registerParams.toString()}`} replace />;
 };
 
 // Smart redirect for legacy /intelligence links (preserves symbol queries into /charts)
@@ -91,6 +121,7 @@ export const App: React.FC = () => {
         <Route path="/" element={<LandingPage />} />
         <Route path="/downloads" element={<Navigate to="/" replace />} />
         <Route path="/pricing" element={<Navigate to="/register" replace />} />
+        <Route path="/account/subscription" element={<SubscriptionHandoff />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
@@ -134,7 +165,7 @@ export const App: React.FC = () => {
           <Route path="/bridge" element={<BridgeAccountsPage />} />
           <Route path="/admin" element={<AdminPage />} />
           <Route path="/settings" element={<SettingsPage />} />
-          <Route path="/subscription" element={<div className="mx-auto w-full max-w-4xl space-y-6 py-6"><div className="space-y-2"><p className="text-xs font-bold uppercase tracking-widest text-primary">Subscriptions</p><h1 className="text-2xl font-extrabold text-content-primary">Bot Packages</h1><p className="text-sm text-content-secondary">Choose a package and manage your subscription access.</p></div><SubscriptionPricing /></div>} />
+          <Route path="/subscription" element={<div className="mx-auto w-full max-w-4xl space-y-6 py-6"><div className="space-y-2"><p className="text-xs font-bold uppercase tracking-widest text-primary">Subscriptions</p><h1 className="text-2xl font-extrabold text-content-primary">Pricing</h1><p className="text-sm text-content-secondary">Choose a package and continue to the supported secure payment flow.</p></div><SubscriptionPricing /></div>} />
 
           {/* Legacy Clean Redirects (Prevent Broken Bookmarks) */}
           <Route path="/disclosures" element={<Navigate to="/sec-tracker" replace />} />
