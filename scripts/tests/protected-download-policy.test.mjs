@@ -27,10 +27,13 @@ test("private release paths reject absolute paths and traversal", () => {
 
 test("protected download endpoint authenticates before issuing short-lived private links", () => {
   const endpointPath = fileURLToPath(new URL("../../supabase/functions/protected-installer-download/index.ts", import.meta.url));
+  const configPath = fileURLToPath(new URL("../../supabase/config.toml", import.meta.url));
   const source = readFileSync(endpointPath, "utf8");
+  const config = readFileSync(configPath, "utf8");
   const authCheck = source.indexOf("requireAuthenticatedUser(req)");
   const signedLink = source.indexOf("createSignedUrl(");
   assert.ok(authCheck >= 0 && signedLink > authCheck);
+  assert.match(config, /\[functions\.protected-installer-download\][\s\S]*?verify_jwt\s*=\s*false/);
   assert.ok(source.includes('"Cache-Control": "no-store, private"'));
   assert.match(source, /\n\s*60,\n/);
   assert.match(source, /registry\.find\(\(item\) => item\.id === body\.platform\)/);

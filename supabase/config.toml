@@ -44,7 +44,10 @@ verify_jwt = true
 verify_jwt = true
 
 [functions.protected-installer-download]
-verify_jwt = true
+# The browser's preflight OPTIONS request has no user JWT. The function performs
+# user authentication itself with requireAuthenticatedUser before any data or
+# signed download link is returned, so skip only the gateway-level JWT check.
+verify_jwt = false
 
 [functions.admin-manage-subscription]
 verify_jwt = true

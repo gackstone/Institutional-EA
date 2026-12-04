@@ -5,6 +5,7 @@
 - Added a global blue Downloads button to the website header and responsive mobile menu. Existing navigation, account actions, sign-out, and theme controls remain in place.
 - Added `/downloads`, which checks access through the server before showing the platform catalogue. Signed-out visitors are sent to sign-in with `/downloads` as the return path. Accounts without an active, unexpired subscription are sent to Pricing with an explanation and the destination preserved through account creation and payment review.
 - Extended the existing `protected-installer-download` Edge Function. It validates the user session, checks the authoritative subscription table for an active subscription with a future expiry, and uses only server-configured private Storage object paths. It issues a 60-second signed URL for an available asset and sends private/no-store responses. Client-provided URLs and paths are never accepted.
+- Disabled Supabase's gateway JWT pre-check only for this function so unauthenticated browser preflight `OPTIONS` requests can reach the handler. The handler still validates every non-preflight request with `requireAuthenticatedUser` before checking subscriptions or issuing links.
 - Added a central server-side platform registry. The Windows object uses the existing `INSTALLER_OBJECT_PATH` setting. Optional Android/macOS objects require `ANDROID_INSTALLER_OBJECT_PATH` / `MACOS_INSTALLER_OBJECT_PATH`. Release version and notes can be supplied through the corresponding `DOWNLOAD_<PLATFORM>_VERSION` and `DOWNLOAD_<PLATFORM>_NOTES` Edge Function environment settings.
 - Added request outcome logging without recording emails, tokens, or subscription/payment data.
 - Added automated tests for active, expired, pending, and missing subscriptions, and for safe private object paths.
@@ -28,6 +29,7 @@ There is no application release registry or release-management screen in the exi
 - `npm run build:web`: passed, including TypeScript checking.
 - `npm run test:all`: passed, 105 tests total (desktop 54, shared packages 29, mobile 19, download policy 3).
 - The Edge Function was not deployed to the live Supabase project or integration-tested against production Storage in this workspace. The `deno` CLI is unavailable here. A Supabase deployment is required before a hosting deployment serves the new catalogue contract.
+- The live CORS error cannot be confirmed cleared until the updated function configuration is deployed to Supabase; this workspace has no Supabase deploy credential/tool and the project host was not reachable from the execution environment.
 - No project lint script is configured.
 
 ## Deployment and remaining security work
