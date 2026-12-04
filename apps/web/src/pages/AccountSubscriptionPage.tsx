@@ -104,8 +104,7 @@ export const AccountSubscriptionPage: React.FC = () => {
         <div className="rounded-2xl border border-white/10 bg-[#111216] p-8">
           <h1 className="text-xl font-bold text-white">Sign In Required</h1>
           <p className="mt-2 text-sm text-[#9CA3AF]">
-            Sign in to view your Institutional EA Pro subscription, submit a Binance USDT (TRC20)
-            payment, or manage registered Windows devices.
+            Sign in to manage your plan, payments, and Windows devices.
           </p>
           <div className="mt-6 flex justify-center gap-3">
             <Link
@@ -251,7 +250,7 @@ export const AccountSubscriptionPage: React.FC = () => {
           className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#111216] px-3.5 py-2 text-xs font-semibold text-[#D1D5DB] hover:bg-[#16181D] hover:text-white"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Status
+          Refresh
         </button>
       </div>
 
@@ -382,7 +381,7 @@ export const AccountSubscriptionPage: React.FC = () => {
           </>
           ) : (
             <div className="mt-5 rounded-xl border border-blue-500/25 bg-blue-500/[0.07] p-5 text-sm text-blue-100">
-              Create a secure invoice to display its reference, expiry, amount, wallet address, and the supplied Binance QR code. Do not send funds before the invoice is created.
+                  Create an invoice before sending payment. It shows the amount, network, and wallet address.
             </div>
           )}
 
@@ -390,7 +389,7 @@ export const AccountSubscriptionPage: React.FC = () => {
           <div className="mt-5 rounded-xl border border-amber-500/25 bg-amber-500/[0.07] p-4">
             <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              Critical Network & Asset Warnings
+              Before you send
             </div>
             <ul className="mt-2 space-y-1.5 text-[11px] leading-relaxed text-amber-100/85">
               {BINANCE_USDT_TRC20_CONFIG.warnings.map((w) => (
@@ -403,9 +402,9 @@ export const AccountSubscriptionPage: React.FC = () => {
         {/* Right: Payment Submission Form */}
         <div className="rounded-2xl border border-white/10 bg-[#111216] p-6 lg:col-span-6">
           <div className="border-b border-white/[0.07] pb-4">
-            <h2 className="text-base font-bold text-white">Submit Payment for Verification</h2>
+            <h2 className="text-base font-bold text-white">Submit payment</h2>
             <p className="mt-1 text-xs text-[#9CA3AF]">
-              Send USDT only after creating an authenticated invoice. Submitted transactions require administrator verification.
+              Create an invoice first. An administrator must verify submitted payments.
             </p>
             {currentInvoice?.status === "PENDING_PAYMENT" && activeInvoice ? (
               <div className="mt-3 rounded-lg border border-blue-500/25 bg-blue-500/[0.07] p-3 text-xs text-blue-100">
@@ -417,7 +416,7 @@ export const AccountSubscriptionPage: React.FC = () => {
               </div>
             ) : (
               <button type="button" onClick={handleCreateInvoice} disabled={creatingInvoice} className="mt-3 rounded-lg bg-[#3B82F6] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60">
-                {creatingInvoice ? "Creating Invoice…" : "Proceed to Secure Payment"}
+                {creatingInvoice ? "Creating invoice…" : "Create invoice"}
               </button>
             )}
           </div>
@@ -463,7 +462,7 @@ export const AccountSubscriptionPage: React.FC = () => {
 
               <div>
                 <label className="block text-xs font-medium text-[#D1D5DB]">
-                  Payment Date & Time (UTC)
+                  Payment date and time (UTC)
                 </label>
                 <input
                   type="datetime-local"
@@ -477,7 +476,7 @@ export const AccountSubscriptionPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-[#D1D5DB]">
-                Transaction ID / TXID (TRON TRC20 Hash)
+                Transaction ID (TXID)
               </label>
               <input
                 type="text"
@@ -511,7 +510,7 @@ export const AccountSubscriptionPage: React.FC = () => {
               disabled={submitting || !activeInvoice}
               className="w-full rounded-xl bg-[#3B82F6] py-3 text-sm font-semibold text-white transition hover:bg-[#2563EB] disabled:opacity-60"
             >
-              {submitting ? "Submitting Payment..." : "Submit Payment for Verification"}
+              {submitting ? "Submitting..." : "Submit payment"}
             </button>
           </form>
         </div>
@@ -521,7 +520,7 @@ export const AccountSubscriptionPage: React.FC = () => {
       <div className="mt-10 rounded-2xl border border-white/10 bg-[#111216] p-6">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-[#3B82F6]" />
-          <h2 className="text-base font-bold text-white">Payment & Transaction History</h2>
+          <h2 className="text-base font-bold text-white">Payment history</h2>
         </div>
 
         {invoices.length > 0 && <div className="mt-4 space-y-2">
@@ -538,8 +537,7 @@ export const AccountSubscriptionPage: React.FC = () => {
 
         {payments.length === 0 ? (
           <p className="mt-4 text-xs text-[#9CA3AF]">
-            No payment submissions recorded yet. Submit your Binance USDT TRC20 transaction above
-            to activate Institutional EA Pro.
+            No payments yet. Submit a TRON (TRC20) transaction above for review.
           </p>
         ) : (
           <div className="mt-4 overflow-x-auto">
@@ -589,7 +587,7 @@ export const AccountSubscriptionPage: React.FC = () => {
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Laptop className="h-4 w-4 text-[#3B82F6]" />
-            <h2 className="text-base font-bold text-white">Registered Companion Devices</h2>
+            <h2 className="text-base font-bold text-white">Windows devices</h2>
           </div>
           <span className="font-mono text-[11px] text-[#6B7280]">
             Max 3 active devices (enforced server-side)
@@ -598,8 +596,7 @@ export const AccountSubscriptionPage: React.FC = () => {
 
         {devices.length === 0 ? (
           <p className="mt-4 text-xs text-[#9CA3AF]">
-            No Windows Companion devices registered yet. Sign in from the Windows Companion App to
-            automatically register your workstation using a privacy-conscious hashed fingerprint.
+            No Windows devices yet. Sign in from the Windows companion to register this computer.
           </p>
         ) : (
           <div className="mt-4 divide-y divide-white/[0.06]">

@@ -70,7 +70,7 @@ const AuthShell: React.FC<{
             <div className="flex items-start gap-2">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
               <div>
-                <div className="font-semibold">Supabase Environment Required</div>
+                <div className="font-semibold">Sign-in is unavailable</div>
                 <p className="mt-1 text-amber-200/80">
                   {getSupabaseConfigurationIssue() || "Check the Vercel production environment configuration."}
                 </p>
@@ -143,11 +143,11 @@ export const SignInPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Sign In to Institutional EA"
+      title="Sign in"
       subtitle={
         desktopCallback
-          ? "Authenticate your account to connect the Windows Companion Application."
-          : "Access your account, subscription status, and Binance USDT billing."
+          ? "Sign in to connect the Windows companion."
+          : "View your account and subscription."
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -159,7 +159,7 @@ export const SignInPage: React.FC = () => {
         )}
 
         <div>
-          <label className="block text-xs font-medium text-[#D1D5DB]">Email Address</label>
+          <label className="block text-xs font-medium text-[#D1D5DB]">Email</label>
           <div className="relative mt-1.5">
             <Mail className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6B7280]" />
             <input
@@ -168,7 +168,7 @@ export const SignInPage: React.FC = () => {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="trader@institutionalea.com"
+              placeholder="name@example.com"
               className="w-full rounded-lg border border-white/10 bg-[#0D0E11] py-2.5 pl-9 pr-3 text-sm text-white placeholder-[#6B7280] focus:border-[#3B82F6] focus:outline-none"
             />
           </div>
@@ -295,8 +295,8 @@ export const SignUpPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Create Your Account"
-      subtitle="Register for Institutional EA Pro ($50 USD/month) and connect your Windows Companion."
+      title="Create your account"
+      subtitle="Manage your subscription and connect the Windows companion."
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -307,7 +307,7 @@ export const SignUpPage: React.FC = () => {
         )}
 
         <div>
-          <label className="block text-xs font-medium text-[#D1D5DB]">Full Name</label>
+          <label className="block text-xs font-medium text-[#D1D5DB]">Name</label>
           <input
             type="text"
             required
@@ -320,14 +320,14 @@ export const SignUpPage: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-medium text-[#D1D5DB]">Email Address</label>
+          <label className="block text-xs font-medium text-[#D1D5DB]">Email</label>
           <input
             type="email"
             required
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="trader@institutionalea.com"
+            placeholder="name@example.com"
             className="mt-1.5 w-full rounded-lg border border-white/10 bg-[#0D0E11] px-3 py-2.5 text-sm text-white placeholder-[#6B7280] focus:border-[#3B82F6] focus:outline-none"
           />
         </div>
@@ -341,7 +341,7 @@ export const SignUpPage: React.FC = () => {
               autoComplete="new-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Min 10 chars, upper/lower, number & symbol"
+              placeholder="10+ characters, mixed case, a number, and a symbol"
               className="w-full rounded-lg border border-white/10 bg-[#0D0E11] py-2.5 pl-3 pr-10 text-sm text-white placeholder-[#6B7280] focus:border-[#3B82F6] focus:outline-none"
             />
             <button
@@ -437,21 +437,21 @@ export const ForgotPasswordPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Reset Password"
-      subtitle="Enter your account email and we will send a password recovery link."
+      title="Reset your password"
+      subtitle="Enter your account email to receive a reset link."
     >
       {sent ? (
         <div className="space-y-4 text-center">
           <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-400" />
           <p className="text-sm text-[#E5E7EB]">
             If an account exists for <span className="font-semibold text-white">{email}</span>, a
-            password recovery link has been sent.
+            a password reset link has been sent.
           </p>
           <Link
             to="/auth/sign-in"
             className="inline-block rounded-lg bg-[#3B82F6] px-5 py-2.5 text-xs font-semibold text-white"
           >
-            Return to Sign In
+            Back to sign in
           </Link>
         </div>
       ) : (
@@ -463,7 +463,7 @@ export const ForgotPasswordPage: React.FC = () => {
             </div>
           )}
           <div>
-            <label className="block text-xs font-medium text-[#D1D5DB]">Email Address</label>
+            <label className="block text-xs font-medium text-[#D1D5DB]">Email</label>
             <div className="relative mt-1.5">
               <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6B7280]" />
               <input
@@ -471,7 +471,7 @@ export const ForgotPasswordPage: React.FC = () => {
                 required
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="trader@institutionalea.com"
+                placeholder="name@example.com"
                 className="w-full rounded-lg border border-white/10 bg-[#0D0E11] py-2.5 pl-9 pr-3 text-sm text-white placeholder-[#6B7280] focus:border-[#3B82F6] focus:outline-none"
               />
             </div>
@@ -523,13 +523,13 @@ export const VerifyEmailPage: React.FC = () => {
 
   return (
     <AuthShell
-      title="Verify Your Email"
-      subtitle="We sent a confirmation link to activate your Institutional EA account."
+      title="Verify your email"
+      subtitle="Confirm your email to finish setting up your account."
     >
       <div className="space-y-4 text-center">
         <Mail className="mx-auto h-10 w-10 text-[#3B82F6]" />
         <p className="text-xs leading-relaxed text-[#D1D5DB]">
-          Open the verification email and click the confirmation link before signing in.
+          Open the email and select its confirmation link. Then return here to sign in.
         </p>
 
         {statusMsg && (
@@ -544,12 +544,12 @@ export const VerifyEmailPage: React.FC = () => {
         )}
 
         <div className="space-y-2 text-left">
-          <label className="block text-xs font-medium text-[#9CA3AF]">Email Address</label>
+          <label className="block text-xs font-medium text-[#9CA3AF]">Email</label>
           <input
             type="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            placeholder="trader@institutionalea.com"
+            placeholder="name@example.com"
             className="w-full rounded-lg border border-white/10 bg-[#0D0E11] px-3 py-2 text-sm text-white"
           />
           <button
@@ -558,7 +558,7 @@ export const VerifyEmailPage: React.FC = () => {
             onClick={handleResend}
             className="w-full rounded-lg border border-white/15 bg-[#16181D] py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-60"
           >
-            {sending ? "Resending..." : "Resend Verification Email"}
+            {sending ? "Sending..." : "Resend confirmation email"}
           </button>
         </div>
 
@@ -566,7 +566,7 @@ export const VerifyEmailPage: React.FC = () => {
           to={nextUrl ? `/auth/sign-in?next=${encodeURIComponent(safeCheckoutTarget(nextUrl))}` : "/auth/sign-in"}
           className="inline-block pt-2 text-xs font-semibold text-[#3B82F6] hover:underline"
         >
-          Proceed to Sign In
+          Back to sign in
         </Link>
       </div>
     </AuthShell>
@@ -601,7 +601,7 @@ export const ResetPasswordPage: React.FC = () => {
   };
 
   return (
-    <AuthShell title="Choose a New Password" subtitle="Use a strong password to secure your account.">
+    <AuthShell title="Choose a new password" subtitle="Use a strong password for your account.">
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-300">{error}</div>}
         <label className="block text-xs font-medium text-[#D1D5DB]">
@@ -666,7 +666,7 @@ export const AuthCallbackPage: React.FC = () => {
   }, [navigate, refreshAccount, setSessionDirect]);
 
   return (
-    <AuthShell title="Authentication Callback" subtitle="Verifying your credentials securely.">
+    <AuthShell title="Finishing sign-in" subtitle="Checking your account and returning you to the site.">
       <div className="space-y-4 text-center text-xs">
         {error ? (
           <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-red-300">

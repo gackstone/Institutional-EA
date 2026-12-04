@@ -44,7 +44,7 @@ export const SiteHeader: React.FC = () => {
               Institutional EA
             </div>
             <div className="text-[12px] font-normal tracking-normal text-[#64748b] dark:text-[#94a3b8]">
-              powered by arcade fx
+              Powered by Arcade FX
             </div>
           </div>
         </Link>
@@ -212,14 +212,10 @@ export const SiteFooter: React.FC = () => {
               </span>
             </div>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-[#9CA3AF]">
-              Institutional-grade multi-timeframe MetaTrader 5 algorithmic trading ecosystem
-              combining local Python quantitative execution, strict risk controls, and a dedicated
-              Windows Companion Control Centre.
+              Automated MetaTrader 5 trading with a local engine and a Windows companion.
             </p>
             <p className="mt-4 max-w-lg text-xs leading-relaxed text-[#6B7280]">
-              Risk Disclosure: Algorithmic trading in Forex, commodities, and CFDs carries
-              substantial risk of loss and is not suitable for every investor. Past performance does
-              not guarantee future results.
+              Trading can result in substantial losses. Past performance does not predict future results.
             </p>
           </div>
 
@@ -230,12 +226,12 @@ export const SiteFooter: React.FC = () => {
             <ul className="mt-3 space-y-2.5 text-sm text-[#D1D5DB]">
               <li>
                 <Link to="/#platform" className="hover:text-white">
-                  About Institutional EA
+                  Platform
                 </Link>
               </li>
               <li>
                 <Link to="/pricing" className="hover:text-white">
-                  Pricing ($50 / mo)
+                  Pricing
                 </Link>
               </li>
               <li>
@@ -283,7 +279,7 @@ export const SiteFooter: React.FC = () => {
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/[0.06] pt-6 text-xs text-[#6B7280] sm:flex-row">
           <div>© {new Date().getFullYear()} Institutional EA. All rights reserved.</div>
           <div className="font-mono">
-            Local Execution Engine · Supabase Cloud Identity · Windows Companion
+            Powered by Arcade FX · MetaTrader 5 · Windows
           </div>
         </div>
       </div>

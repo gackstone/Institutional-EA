@@ -85,9 +85,7 @@ export const AdminDashboardPage: React.FC = () => {
           <ShieldAlert className="mx-auto h-10 w-10 text-red-400" />
           <h1 className="mt-4 text-xl font-bold text-white">Administrator Access Required</h1>
           <p className="mt-2 text-xs leading-relaxed text-[#9CA3AF]">
-            This module is strictly restricted to server-verified Institutional EA administrators.
-            All approval and subscription mutations are validated server-side via Supabase Edge
-            Functions and Row Level Security.
+            Admin access is restricted. Payment and subscription changes are checked by the server.
           </p>
         </div>
       </div>
@@ -191,9 +189,9 @@ export const AdminDashboardPage: React.FC = () => {
             <ShieldCheck className="h-5 w-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-white">Payment & Subscription Administration</h1>
+            <h1 className="text-xl font-bold text-white">Admin console</h1>
             <p className="text-xs text-[#9CA3AF]">
-              Server-verified admin console · Auditable payment approvals & device governance
+              Review payments, subscriptions, devices, and audit records.
             </p>
           </div>
         </div>
@@ -204,7 +202,7 @@ export const AdminDashboardPage: React.FC = () => {
           className="inline-flex items-center gap-2 rounded-lg border border-white/10 bg-[#111216] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#16181D]"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-          Reload Data
+          Refresh
         </button>
       </div>
 
@@ -303,7 +301,7 @@ export const AdminDashboardPage: React.FC = () => {
                             onClick={() => handlePaymentDecision(p.id, "under_review")}
                             className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 font-semibold text-amber-300 hover:bg-amber-500/20"
                           >
-                            Mark Under Review
+                          Start review
                           </button>
                         )}
                         <button

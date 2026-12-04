@@ -10,7 +10,6 @@ import {
   Download,
   Layers,
   Lock,
-  Monitor,
   Scale,
   Server,
   Shield,
@@ -43,53 +42,48 @@ const ANDROID_APK_DOWNLOAD_URL =
 const PLATFORM_CAPABILITIES = [
   {
     icon: Layers,
-    title: "Multi-Timeframe Algorithmic Trading",
-    desc: "Cascading W1 → D1 → H4 → H1 → M15 → M5/M1 analysis across specialized XAUUSD, USDJPY, and BTCUSD schedules.",
+    title: "Market Analysis",
+    desc: "The engine reviews price action across timeframes to identify configured trade setups.",
   },
   {
     icon: Activity,
-    title: "Market Structure & Liquidity Analysis",
-    desc: "Deterministic CHoCH-warning to BOS-confirmation state machine tracking PDH/PDL, PWH/PWL, EQH/EQL, and session sweeps.",
+    title: "Automated Trading",
+    desc: "When enabled and permitted by account settings, the engine can send orders through MT5.",
   },
   {
     icon: BarChart3,
-    title: "FVG & Order-Block Detection",
-    desc: "Canonical Smart Money Concepts rulebook (R1–R9) with Fair Value Gaps, Order Blocks, Inverse FVGs, and confluence scoring.",
+    title: "Position Monitoring",
+    desc: "View open positions, trade activity, and account performance in the Windows companion.",
   },
   {
     icon: Scale,
-    title: "Dynamic Position Sizing",
-    desc: "Exact tick-value lot sizing with downward volume rounding, $5 micro/cent account adaptation, and minimum-lot risk floors.",
+    title: "Risk Controls",
+    desc: "Pre-trade checks and account settings help govern order size and trade permissions.",
   },
   {
     icon: Shield,
-    title: "Quantitative Risk Management",
-    desc: "DEMO, PROP, and LIVE risk profiles, GARCH/EWMA volatility modeling, drawdown throttles, and 3-layer tighten-only SL enforcement.",
+    title: "Local Safety Controls",
+    desc: "Pause and stop controls are available in the desktop app alongside connection and event status.",
   },
   {
     icon: Cpu,
-    title: "MetaTrader 5 Integration",
-    desc: "Native PythonBridgeEA.mq5 running on a single MT5 chart over persistent localhost TCP sockets (ports 5555/5556).",
+    title: "MetaTrader 5 Connection",
+    desc: "A bridge connects the Windows engine to your MT5 terminal on the same computer.",
   },
   {
     icon: Terminal,
-    title: "Automated Trade Execution",
-    desc: "Pre-trade checklist gating, deterministic idempotent order IDs, server-side SL/TP enforcement, and manual position adoption.",
+    title: "Trade History",
+    desc: "Review recorded trades and activity from the desktop companion.",
   },
   {
     icon: SlidersHorizontal,
-    title: "Performance Monitoring & Analytics",
-    desc: "Real MT5 balance snapshots, equity curves, cumulative R, drawdown tracking, trade screenshots, and candle-by-candle trade replay.",
+    title: "Account Sync",
+    desc: "Cloud sign-in connects your account and subscription across supported apps.",
   },
   {
     icon: Bell,
-    title: "Structured Telegram Notifications",
-    desc: "3-tier alert policy (LOUD, SILENT, ON_DEMAND) with live-edited trade cards, pinned status card, and chat-ID-locked remote commands.",
-  },
-  {
-    icon: Monitor,
-    title: "Windows Companion Control Centre",
-    desc: "Dark institutional trading terminal with live SMC charts, versioned config rollback, allowlisted operations, and SQLite audit logs.",
+    title: "Mobile Monitoring",
+    desc: "The Android companion displays selected account and activity details in read-only mode.",
   },
 ];
 
@@ -97,32 +91,32 @@ const ARCHITECTURE_NODES = [
   {
     step: "01",
     name: "MetaTrader 5",
-    role: "Broker Terminal & Execution Venue",
-    detail: "Authoritative broker prices, positions, orders, and margin state on your local Windows machine.",
+    role: "Prices and orders",
+    detail: "MT5 provides market data and reports order and position status.",
   },
   {
     step: "02",
     name: "PythonBridgeEA",
-    role: "Native MQL5 Expert Advisor",
-    detail: "Single-chart EA handling 7-point warm-up, order safety gates, chart levels, and localhost TCP IPC.",
+    role: "MT5 bridge",
+    detail: "The Expert Advisor links the terminal to the local trading engine.",
   },
   {
     step: "03",
     name: "Python Algorithmic Engine",
-    role: "Quantitative SMC & Risk Core",
-    detail: "Multi-timeframe analysis, SetupQualityGate, position sizing, CUSUM/PSI guards, and Telegram dispatcher.",
+    role: "Python engine",
+    detail: "Analyzes market data, checks configured rules, and manages permitted trade actions.",
   },
   {
     step: "04",
     name: "Local Control Service",
-    role: "Authenticated 127.0.0.1:8765 API",
-    detail: "Token-protected REST + SSE bus, embedded SQLite WAL persistence, config versioning, and allowlisted ops.",
+    role: "Local control service",
+    detail: "Supports communication between the engine and desktop app on your computer.",
   },
   {
     step: "05",
     name: "Windows Companion App",
-    role: "Electron + React Trading Terminal",
-    detail: "16-screen desktop workstation with live SMC charts, emergency controls, and OS-encrypted cloud identity.",
+    role: "Windows companion",
+    detail: "Connect MT5, manage settings, and monitor trading activity from one desktop app.",
   },
 ];
 
@@ -132,8 +126,8 @@ const DOCUMENTATION_PANELS = [
     title: "Overview",
     content: (
       <>
-        <p>Institutional EA is a MetaTrader 5 (MT5) trading system with a Python engine and a Windows companion for setup, monitoring, and controls. The engine analyzes market data and, when enabled, can submit and manage trades through the connected MT5 terminal.</p>
-        <p className="mt-3">The Windows companion connects the terminal, engine, and local control service. The Android companion is read-only: it displays account and activity information after pairing, but does not place or manage orders. The checked-in configuration currently lists XAUUSD and BTCUSD as the approved trading symbols.</p>
+        <p>Institutional EA is an automated trading system for MetaTrader 5, with a Python engine and a Windows companion for setup and monitoring.</p>
+        <p className="mt-3">The Android companion is read-only. It shows selected account and activity information after pairing; trading controls stay on Windows.</p>
       </>
     ),
   },
@@ -142,10 +136,9 @@ const DOCUMENTATION_PANELS = [
     title: "How it works",
     content: (
       <ol className="list-decimal space-y-2 pl-5">
-        <li>The engine reads MT5 prices and price history, then compares market structure and liquidity across timeframes (chart intervals). Liquidity means areas where orders may cluster; structure describes how price is moving.</li>
-        <li>When a setup qualifies, pre-trade checks evaluate account state, trade size, and order details before the engine submits an entry to MT5.</li>
-        <li>Where the configured strategy allows, related entries can be layered around an existing position. The engine and broker then track protective stops and targets.</li>
-        <li>Positions can be managed as price changes and are exited by their stop-loss, take-profit, or strategy exit rules. The broker terminal remains the source of truth for order and position state.</li>
+        <li>MT5 supplies market prices and account state to the local engine.</li>
+        <li>The engine checks configured strategies and trade controls before sending an order.</li>
+        <li>MT5 remains the source of truth for orders and positions. Trades follow the configured exit rules and broker execution.</li>
       </ol>
     ),
   },
@@ -154,9 +147,8 @@ const DOCUMENTATION_PANELS = [
     title: "Engine & risk",
     content: (
       <>
-        <p>The strategy uses market structure and liquidity analysis across timeframes, including breaks in structure, price imbalances, and order blocks. The active symbol universe is restricted by the engine’s approved-symbol check; current settings identify XAUUSD and BTCUSD. Execution scans configured shorter chart intervals and uses longer-interval context.</p>
-        <p className="mt-3">The portfolio risk component records equity, daily loss, and total drawdown (a fall from an equity reference point), and evaluates account-level order permissions. In the current code, daily loss is reported as a metric but does not itself alert, throttle size, or block entries. Other risk checks and account-profile drawdown controls still apply.</p>
-        <p className="mt-3">Position size is calculated from trade and account inputs, then adjusted to the broker’s allowed volume increments and checked before submission. Do not treat a configured risk value as a promise that fills or losses will match an estimate.</p>
+        <p>Strategies use configured symbols and timeframes. Before an order is sent, the engine checks account state, order details, and configured risk rules.</p>
+        <p className="mt-3">Risk settings cannot guarantee a fill price or limit losses to an estimate. Daily loss is displayed as a metric; it does not by itself stop new trades.</p>
       </>
     ),
   },
@@ -165,8 +157,8 @@ const DOCUMENTATION_PANELS = [
     title: "Features",
     content: (
       <>
-        <p>The Manual Trade Guardian can identify eligible manually opened positions and assess protective actions. Depending on its enabled state and selected mode, it can observe and alert, apply a stop-loss (a price level intended to limit loss), or perform broader management that may include take-profit levels and exits. Existing user levels and ownership safeguards can affect what it changes.</p>
-        <p className="mt-3">The Windows companion monitors MT5 connection, positions, activity, and event logs, and exposes operational controls. The Android app mirrors selected monitoring information in read-only form. The desktop update banner reports verified release updates when update information is available; it does not replace checking the release before installing.</p>
+        <p>The Windows companion shows the MT5 connection, positions, activity, and event logs. It also provides desktop controls for the local engine.</p>
+        <p className="mt-3">The Android companion is for monitoring only. It does not place or manage orders.</p>
       </>
     ),
   },
@@ -175,8 +167,7 @@ const DOCUMENTATION_PANELS = [
     title: "Performance",
     content: (
       <>
-        <p>The repository includes historical backtest and simulation reports. Their results depend on the tested data and assumptions, so they are not a forecast of live results and are not presented here as a return claim.</p>
-        <p className="mt-3">The reports describe chronological training and validation periods plus an out-of-sample period held back from strategy development. They model trading costs and execution effects, including the buy/sell price spread, fees, price slippage, delays, requotes, partial fills, and broker rejections. Other tracked measures include drawdown, trade outcomes, execution timing, and transaction costs. Live fills and market conditions can differ from a simulation.</p>
+        <p>Review trade history and account activity in the Windows companion. Historical tests do not predict live results; execution and market conditions can differ.</p>
       </>
     ),
   },
@@ -185,11 +176,11 @@ const DOCUMENTATION_PANELS = [
     title: "Quick setup",
     content: (
       <ol className="list-decimal space-y-2 pl-5">
-        <li>Use a 64-bit Windows 10 or 11 computer with MetaTrader 5 installed. The Windows installer is designed to provide the companion and its application runtime; keep MT5 available on the same machine.</li>
-        <li>Install and open the Windows companion, sign in if prompted, and select the MT5 setup wizard for the terminal you use.</li>
-        <li>Follow the wizard to install and attach the bridge Expert Advisor (the MT5 connector) to a chart. Confirm the terminal and companion both show a healthy connection.</li>
-        <li>Check the selected account, symbol availability, and loaded market history. Start in the configured demo mode and confirm status and event logs before considering other account modes.</li>
-        <li>For mobile monitoring, install the Android companion and pair it with the desktop. Mobile access is read-only; trading and configuration controls remain in the desktop workflow.</li>
+        <li>Install MT5 on a 64-bit Windows 10 or 11 computer.</li>
+        <li>Install the Windows companion, sign in, and follow the MT5 setup wizard.</li>
+        <li>Confirm MT5 and the companion are connected. Check the selected account and symbols.</li>
+        <li>Start in demo mode and review status and event logs before using other account modes.</li>
+        <li>Pair the Android app for read-only monitoring, if needed.</li>
       </ol>
     ),
   },
@@ -265,18 +256,15 @@ export const LandingPage: React.FC = () => {
           <div className="lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-300">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              MetaTrader 5 · Local Execution · Institutional Architecture
+              MetaTrader 5 · Automated Trading · Windows Companion
             </div>
 
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[3.35rem] lg:leading-[1.1]">
-              Intelligent Algorithmic Trading.{" "}
-              <span className="text-[#3B82F6]">Institutional-Level Execution.</span>
+              Automated Trading for MetaTrader 5
             </h1>
 
             <p className="mt-6 max-w-2xl text-base leading-relaxed text-[#9CA3AF] sm:text-lg">
-              An advanced MT5 algorithmic trading ecosystem combining quantitative intelligence,
-              multi-timeframe market analysis, precision risk management, and automated execution in
-              one integrated platform.
+              Institutional EA, powered by Arcade FX, connects a local trading engine to MT5. Set up and monitor trading from the Windows companion.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -291,28 +279,28 @@ export const LandingPage: React.FC = () => {
                 to="/#platform"
                 className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-[#111216] px-6 py-3 text-sm font-semibold text-[#F3F4F6] transition hover:border-white/25 hover:bg-[#16181D]"
               >
-                Explore Platform
+                View Features
               </Link>
               <Link
                 to="/pricing"
                 className="px-2 py-2 text-sm font-medium text-[#9CA3AF] transition hover:text-white"
               >
-                View Pricing ($50/mo)
+                View Pricing
               </Link>
             </div>
 
             <div className="mt-10 grid grid-cols-3 gap-4 border-t border-white/[0.07] pt-6 sm:max-w-lg">
               <div>
-                <div className="font-mono text-lg font-bold text-white">XAU · JPY · BTC</div>
-                <div className="mt-0.5 text-xs text-[#6B7280]">Specialized 3-Asset Engine</div>
+                <div className="font-mono text-lg font-bold text-white">MetaTrader 5</div>
+                <div className="mt-0.5 text-xs text-[#6B7280]">Broker terminal connection</div>
               </div>
               <div>
-                <div className="font-mono text-lg font-bold text-white">127.0.0.1</div>
-                <div className="mt-0.5 text-xs text-[#6B7280]">Localhost Execution Only</div>
+                <div className="font-mono text-lg font-bold text-white">Windows</div>
+                <div className="mt-0.5 text-xs text-[#6B7280]">Local engine and controls</div>
               </div>
               <div>
-                <div className="font-mono text-lg font-bold text-emerald-400">DEMO Lock</div>
-                <div className="mt-0.5 text-xs text-[#6B7280]">Hard Safety Guardrails</div>
+                <div className="font-mono text-lg font-bold text-emerald-400">Risk Controls</div>
+                <div className="mt-0.5 text-xs text-[#6B7280]">Configured before trading</div>
               </div>
             </div>
           </div>
@@ -335,26 +323,26 @@ export const LandingPage: React.FC = () => {
                   </div>
                 </div>
                 <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-emerald-400">
-                  LOCAL IPC
+                  Connected locally
                 </span>
               </div>
 
               <div className="mt-5 space-y-3 font-mono text-xs">
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0D0E11] px-3.5 py-2.5">
-                  <span className="text-[#9CA3AF]">Execution Pipeline</span>
-                  <span className="text-white">MT5 ⇄ PythonBridgeEA ⇄ Engine</span>
+                  <span className="text-[#9CA3AF]">Trading</span>
+                  <span className="text-white">MT5 ⇄ Engine</span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0D0E11] px-3.5 py-2.5">
-                  <span className="text-[#9CA3AF]">Control Service</span>
-                  <span className="text-blue-400">127.0.0.1:8765 · SQLite WAL</span>
+                  <span className="text-[#9CA3AF]">Controls</span>
+                  <span className="text-blue-400">Windows companion</span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0D0E11] px-3.5 py-2.5">
-                  <span className="text-[#9CA3AF]">Risk Guardrails</span>
-                  <span className="text-emerald-400">Tighten-Only SL · R9 Cap</span>
+                  <span className="text-[#9CA3AF]">Risk settings</span>
+                  <span className="text-emerald-400">Configured controls</span>
                 </div>
                 <div className="flex items-center justify-between rounded-lg border border-white/[0.06] bg-[#0D0E11] px-3.5 py-2.5">
-                  <span className="text-[#9CA3AF]">Cloud Identity</span>
-                  <span className="text-amber-300">Supabase Auth · OS Encrypted</span>
+                  <span className="text-[#9CA3AF]">Account</span>
+                  <span className="text-amber-300">Cloud sign-in</span>
                 </div>
               </div>
 
@@ -362,9 +350,7 @@ export const LandingPage: React.FC = () => {
                 <div className="flex items-start gap-3">
                   <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#3B82F6]" />
                   <p className="text-xs leading-relaxed text-[#D1D5DB]">
-                    Broker credentials and MT5 order execution never leave your Windows machine.
-                    Cloud services handle only account authentication, subscription entitlements,
-                    and device registration.
+                    Trading runs through the MT5 terminal on your Windows computer. Cloud services support account sign-in, subscriptions, and device registration.
                   </p>
                 </div>
               </div>
@@ -381,12 +367,10 @@ export const LandingPage: React.FC = () => {
               Platform Overview
             </div>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">
-              Engineered for Deterministic Execution & Risk Discipline
+              Tools for Setup, Monitoring, and Control
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[#9CA3AF] sm:text-base">
-              Every module in Institutional EA is built around verifiable quantitative rules,
-              real MetaTrader 5 broker feeds, and strict operational safety locks — zero synthetic
-              placeholders and zero unverified claims.
+              Connect MT5 to a local engine, review trading activity, and manage the desktop system from one companion app.
             </p>
           </div>
 
@@ -418,12 +402,10 @@ export const LandingPage: React.FC = () => {
               System Architecture
             </div>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">
-              Strict Separation: Local Execution vs. Cloud Account Layer
+              How the Platform Works
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-[#9CA3AF] sm:text-base">
-              Your trading engine runs locally alongside MetaTrader 5 with zero external inbound
-              ports. Cloud connectivity is strictly scoped to identity, subscription verification,
-              and registered device management.
+              Trade analysis and execution run on your Windows computer through MT5. Cloud services support sign-in and subscription access.
             </p>
           </div>
 
@@ -432,10 +414,10 @@ export const LandingPage: React.FC = () => {
             <div className="mb-6 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
                 <Server className="h-4 w-4 text-emerald-400" />
-                Local Execution Plane (Your Windows Machine / VPS)
+                Local Trading Setup
               </div>
               <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] text-emerald-300">
-                127.0.0.1 · SQLite WAL · Local Safety Locks
+                Windows · MetaTrader 5
               </span>
             </div>
 
@@ -461,22 +443,22 @@ export const LandingPage: React.FC = () => {
             <div className="mt-6 grid gap-4 border-t border-white/[0.07] pt-6 md:grid-cols-2">
               <div className="rounded-xl border border-white/[0.07] bg-[#0D0E11] p-5">
                 <div className="text-xs font-semibold uppercase tracking-wider text-emerald-400">
-                  Local Execution Guarantees
+                  Local Trading
                 </div>
                 <ul className="mt-3 space-y-2 text-xs text-[#D1D5DB]">
-                  <li>• Local SQLite WAL database preserves trade history, config versions, and audit logs.</li>
-                  <li>• Emergency controls (Pause, Stop, Close All, Kill Switch) remain locally operable at all times.</li>
-                  <li>• Subscription expiration never forcibly closes open MT5 positions or alters local risk limits.</li>
+                  <li>• The engine and MT5 terminal run on your Windows computer.</li>
+                  <li>• Use desktop controls to monitor and manage the local engine.</li>
+                  <li>• The broker terminal reports order and position status.</li>
                 </ul>
               </div>
               <div className="rounded-xl border border-blue-500/20 bg-blue-500/[0.05] p-5">
                 <div className="text-xs font-semibold uppercase tracking-wider text-blue-300">
-                  Cloud Identity & Subscription Plane (Supabase)
+                  Cloud Account
                 </div>
                 <ul className="mt-3 space-y-2 text-xs text-[#D1D5DB]">
-                  <li>• Supabase Auth (email verification + desktop PKCE sign-in) with Windows DPAPI token storage.</li>
-                  <li>• Row Level Security (RLS) enforced on profiles, subscriptions, payments, devices, and audit logs.</li>
-                  <li>• 72-hour offline grace cache so brief internet outages never interrupt local operations.</li>
+                  <li>• Use one account to sign in to supported apps.</li>
+                  <li>• View your subscription and registered desktop devices online.</li>
+                  <li>• Cloud access does not replace local MT5 setup.</li>
                 </ul>
               </div>
             </div>
@@ -489,11 +471,11 @@ export const LandingPage: React.FC = () => {
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl">
             <div className="font-mono text-xs font-semibold uppercase tracking-widest text-[#3B82F6]">
-              Get to know the platform
+              Learn the essentials
             </div>
             <h2 className="mt-2 text-3xl font-bold tracking-tight text-white">Documentation</h2>
             <p className="mt-3 text-sm leading-relaxed text-[#9CA3AF] sm:text-base">
-              A practical introduction to the trading engine, its safeguards, companion apps, and setup.
+              Find a quick overview, setup steps, risk notes, and feature details.
             </p>
           </div>
 
@@ -602,7 +584,7 @@ export const LandingPage: React.FC = () => {
                 to="/pricing"
                 className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 bg-[#0D0E11] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#16181D]"
               >
-                Subscribe — Institutional EA Pro ($50/mo)
+                Subscribe
               </Link>
 
               {release.sha256 && (
