@@ -16,6 +16,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@institutional-ea/cloud-contract": "file:../../../packages/cloud-contract",
     "@supabase/supabase-js": "^2.117.2",
     "bcryptjs": "^2.4.3",
     "clsx": "^2.1.1",
