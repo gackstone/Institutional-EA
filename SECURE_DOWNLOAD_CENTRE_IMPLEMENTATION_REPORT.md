@@ -35,6 +35,7 @@ There is no application release registry or release-management screen in the exi
 ## Deployment and remaining security work
 
 - Pushing this change to `origin/main` publishes the source to GitHub and can trigger the repository's configured website workflow.
+- Added a GitHub Actions workflow that deploys the protected Edge Function when its source/config changes or when manually dispatched. It requires the repository Actions secret `SUPABASE_ACCESS_TOKEN`; while that secret is absent, it skips deployment without failing unrelated CI.
 - Deploy `supabase/functions/protected-installer-download` to the production Supabase project before relying on `/downloads`; confirm `INSTALLER_OBJECT_PATH` points to the private Windows installer. Set version/notes Edge Function settings if those values should appear. Do not configure Android/macOS object paths until their production installers and signatures are verified.
 - Existing GitHub Releases may still expose historical public Windows/Android assets to anyone who knows their URLs. The new centre itself never links to those files and issues only private signed URLs, but removing/restructuring already-published public assets would require a separate release/update migration and was not performed here because the current updater also uses GitHub Releases.
 - The registry has no in-app admin editor; administrators currently manage its release settings through Supabase's Edge Function environment and Storage.
