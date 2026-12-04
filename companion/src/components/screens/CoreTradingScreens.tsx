@@ -9,7 +9,6 @@ import {
   DollarSign,
   Loader2,
   Lock,
-  Moon,
   Pause,
   Play,
   Plug,
@@ -19,7 +18,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   Square,
-  Sun,
   TrendingDown,
   TrendingUp,
   Unplug,
@@ -57,7 +55,7 @@ import {
 } from "../../utils/topBarControlState";
 import { getNeutralSymbolChipSpec } from "../../styles/designTokens";
 import { UI_COPY } from "../../constants/uiCopy";
-import { useTheme } from "../../context/ThemeContext";
+import { ThemeToggleButton } from "../ThemeToggleButton";
 import { readVersionedState, writeVersionedState } from "../../utils/persistedState";
 import { LiveTradingChart } from "../LiveTradingChart";
 import { PanelErrorBoundary } from "../ErrorBoundary";
@@ -123,7 +121,6 @@ export const DashboardScreen: React.FC<
   serviceStatus = null,
   onReconnectService,
 }) => {
-  const { theme, toggleTheme } = useTheme();
   const [selectedSymbol, setSelectedSymbol] = useState<ChartSymbol>(initialSymbol);
   const [selectedTimeframe, setSelectedTimeframe] = useState<ChartTimeframe>("M5");
   const [realCandles, setRealCandles] = useState<CandleBar[]>([]);
@@ -1170,21 +1167,7 @@ export const DashboardScreen: React.FC<
             </button>
 
             {/* Rounded-Square Icon Button 3: Theme Toggle */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label="Toggle color theme"
-              title={`Theme: ${theme.toUpperCase()} (click to switch)`}
-              className="iea-header-icon-btn"
-            >
-              <span className="inline-flex items-center justify-center transition-transform duration-200">
-                {theme === "dark" ? (
-                  <Moon className="w-4 h-4 transition-opacity duration-200" />
-                ) : (
-                  <Sun className="w-4 h-4 transition-opacity duration-200" />
-                )}
-              </span>
-            </button>
+            <ThemeToggleButton />
           </div>
         </section>
       </PanelErrorBoundary>

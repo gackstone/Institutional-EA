@@ -1,7 +1,23 @@
 import React, { useState } from "react";
-import { Menu, ShieldCheck, User, X } from "lucide-react";
+import { Menu, Moon, ShieldCheck, Sun, User, X } from "lucide-react";
 import { Link, useRouter } from "../lib/router";
 import { useAuth } from "../context/AuthContext";
+import { useTheme } from "../context/ThemeContext";
+
+const ThemeToggleButton: React.FC = () => {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-[#111216] text-[#9CA3AF] transition hover:border-blue-500/40 hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
+    >
+      {theme === "dark" ? <Sun className="h-4 w-4" aria-hidden="true" /> : <Moon className="h-4 w-4" aria-hidden="true" />}
+    </button>
+  );
+};
 
 export const SiteHeader: React.FC = () => {
   const { pathname, navigate } = useRouter();
@@ -70,8 +86,9 @@ export const SiteHeader: React.FC = () => {
           })}
         </nav>
 
-        {/* Desktop Auth Actions */}
-        <div className="hidden items-center gap-3 lg:flex">
+        <div className="flex items-center gap-2">
+          {/* Desktop Auth Actions */}
+          <div className="hidden items-center gap-3 lg:flex">
           {session ? (
             <>
               {isAdmin && (
@@ -115,17 +132,20 @@ export const SiteHeader: React.FC = () => {
               </Link>
             </>
           )}
-        </div>
+          </div>
 
-        {/* Mobile menu button */}
-        <button
-          type="button"
-          onClick={() => setMobileOpen((v) => !v)}
-          className="inline-flex items-center justify-center rounded-lg border border-white/10 bg-[#111216] p-2 text-[#9CA3AF] hover:text-white lg:hidden"
-          aria-label="Toggle navigation menu"
-        >
-          {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
+          <ThemeToggleButton />
+          {/* Mobile menu button */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((v) => !v)}
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-white/10 bg-[#111216] text-[#9CA3AF] hover:text-white lg:hidden"
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Nav Drawer */}

@@ -2,6 +2,7 @@ import React from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { RouterProvider, useRouter } from "./lib/router";
 import { SiteLayout } from "./components/SiteLayout";
+import { ThemeProvider } from "./context/ThemeContext";
 import { LandingPage } from "./pages/LandingPage";
 import { PricingPage } from "./pages/PricingPage";
 import {
@@ -66,12 +67,14 @@ const AppRoutes: React.FC = () => {
 
 export default function App(): React.ReactElement {
   return (
-    <RouterProvider>
-      <AuthProvider>
-        <SiteLayout>
-          <AppRoutes />
-        </SiteLayout>
-      </AuthProvider>
-    </RouterProvider>
+    <ThemeProvider>
+      <RouterProvider>
+        <AuthProvider>
+          <SiteLayout>
+            <AppRoutes />
+          </SiteLayout>
+        </AuthProvider>
+      </RouterProvider>
+    </ThemeProvider>
   );
 }

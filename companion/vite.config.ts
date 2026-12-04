@@ -1,15 +1,17 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { fileURLToPath } from "node:url";
 
-// https://vitejs.dev/config/
+const configDir = path.dirname(fileURLToPath(import.meta.url));
+
 export default defineConfig({
-  envDir: path.resolve(__dirname, ".."),
+  envDir: path.resolve(configDir, ".."),
   plugins: [react()],
   resolve: {
     alias: {
-      "@": path.resolve(__dirname, "./src"),
-      "@institutional-ea/cloud-contract": path.resolve(__dirname, "../packages/cloud-contract/src/index.ts"),
+      "@": path.resolve(configDir, "./src"),
+      "@institutional-ea/cloud-contract": path.resolve(configDir, "../packages/cloud-contract/src/index.ts"),
     },
   },
   base: "./",

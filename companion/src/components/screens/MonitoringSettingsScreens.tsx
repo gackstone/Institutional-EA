@@ -10,15 +10,13 @@ import {
   FileText,
   Lock,
   LogOut,
-  Moon,
   RefreshCw,
   Settings as SettingsIcon,
   Smartphone,
-  Sun,
   Trash2,
   Wifi,
 } from "lucide-react";
-import { useTheme } from "../../context/ThemeContext";
+import { ThemeToggleButton } from "../ThemeToggleButton";
 import { controlClient } from "../../services/ipc";
 import {
   AuditLogRecord,
@@ -648,7 +646,6 @@ export const SettingsScreen: React.FC<{
   onReconnectService,
   onSignOut,
 }) => {
-  const { theme, toggleTheme } = useTheme();
   const [prefs, setPrefs] = useState<CompanionUserPrefs>(() => loadUserPrefs());
   const [reconnecting, setReconnecting] = useState(false);
 
@@ -717,14 +714,7 @@ export const SettingsScreen: React.FC<{
               <div className="font-semibold text-iea-textPrimary">Appearance Theme</div>
               <div className="text-[11px] text-iea-textSecondary">Switch between Dark and Light mode</div>
             </div>
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="iea-pill-control px-3 py-1.5 font-semibold inline-flex items-center gap-1.5 text-iea-textPrimary"
-            >
-              {theme === "dark" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
-              <span>{theme === "dark" ? "Dark" : "Light"}</span>
-            </button>
+            <ThemeToggleButton variant="pill" />
           </div>
 
           <div className="iea-inset p-3.5 rounded-xl flex items-center justify-between">

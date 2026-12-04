@@ -56,6 +56,7 @@ import { MobileSyncModal } from "./components/MobileSyncModal";
 import { DiagnosticsModal } from "./components/DiagnosticsModal";
 import { TradeReplayModal } from "./components/TradeReplayModal";
 import { UpdateBanner } from "./components/UpdateBanner";
+import { ThemeToggleButton } from "./components/ThemeToggleButton";
 
 import {
   AuditLogRecord,
@@ -1407,16 +1408,17 @@ export const App: React.FC = () => {
               </div>
 
               <div className="flex items-center space-x-2 text-xs font-mono">
-                <span className="px-3 py-1 rounded-full bg-iea-accentSoft border border-iea-accentBorder text-iea-accent font-semibold">
+                <span className="hidden sm:inline-flex px-3 py-1 rounded-full bg-iea-accentSoft border border-iea-accentBorder text-iea-accent font-semibold">
                   {UI_COPY.brand.demoLockChip}
                 </span>
-                <span className="iea-pill-control px-3 py-1 text-iea-textSecondary">
+                <span className="hidden sm:inline-flex iea-pill-control px-3 py-1 text-iea-textSecondary">
                   MT5 {normalized.maskedAccount}
                 </span>
-                <span className="iea-pill-control px-3 py-1 text-iea-accent inline-flex items-center space-x-1.5">
+                <span className="hidden sm:inline-flex iea-pill-control px-3 py-1 text-iea-accent items-center space-x-1.5">
                   <Radio className="w-3 h-3 text-iea-profit" />
                   <span>{feedStatus}</span>
                 </span>
+                <ThemeToggleButton />
               </div>
             </header>
           )}
@@ -1568,7 +1570,7 @@ export const App: React.FC = () => {
       {/* Responsive Read-Only Mobile Companion Bottom Navigation (< 768px) */}
       <nav
         aria-label="Mobile Companion Navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-iea-card border-t border-iea-borderSubtle grid grid-cols-4 px-2"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-iea-card border-t border-iea-borderSubtle grid grid-cols-5 px-2"
       >
         {(
           [
@@ -1594,6 +1596,7 @@ export const App: React.FC = () => {
             </button>
           );
         })}
+        <ThemeToggleButton variant="mobile" />
       </nav>
 
       {/* Trade Replay Modal */}
