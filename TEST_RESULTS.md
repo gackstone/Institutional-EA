@@ -42,3 +42,13 @@ The repository-wide Python run is not a passing release gate. Test-generated tra
 | `git diff --check` | Passed before report creation. |
 
 Dashboard and route changes were validated by the frontend production build. Broker provisioning, funding, and funding transaction-history workflows remain unavailable because no corresponding broker APIs are configured; see `ACCOUNT_MANAGEMENT_IMPLEMENTATION.md` and `FINANCIAL_TRANSACTIONS_AUDIT.md`. No production deployment or financial transaction was performed.
+
+## Broker-style platform architecture review (2026-12-05)
+
+| Check | Result |
+| --- | --- |
+| Repository architecture inspection | Completed for account schema/sync, bridge pairing, subscriptions/entitlements, EA device authorization, transaction invoices, and database migrations. |
+| Automated tests | Not run; this phase produced architecture and migration documentation only. |
+| Production deployment | Not performed. |
+
+The inspected code has no broker account-provisioning, demo-account, broker funding, withdrawal, or transfer API. Existing crypto payments apply to ArcadeFX subscriptions only. See `ARCADEFx_BROKER_PLATFORM_ARCHITECTURE.md` and companion reports for phased migration, external dependencies, and rollout gates.

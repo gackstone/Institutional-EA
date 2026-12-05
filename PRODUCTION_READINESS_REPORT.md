@@ -22,3 +22,9 @@
 
 No production deploy, live account trade, or production data mutation was performed as part of this audit.
 
+
+## Broker-style platform transformation review (2026-12-05)
+
+The repository review found no supported broker account-provisioning or broker funding APIs. Do not treat the existing subscription crypto invoice integration as trading-account funding. Real/demo classification, provider identity, legal operating model, sandbox and settlement APIs remain unverified. The architecture and migration plan is in `ARCADEFx_BROKER_PLATFORM_ARCHITECTURE.md`.
+
+No application/database change or production deployment was made in this planning stage. Before enabling these capabilities, obtain the broker and payment-provider integration materials, target jurisdiction and written compliance approvals, then run the additive migration and sandbox acceptance gates described in the architecture plan.
