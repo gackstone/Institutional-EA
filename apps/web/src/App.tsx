@@ -41,7 +41,6 @@ const AppRoutes: React.FC = () => {
     case "/auth/sign-in":
       return <SignInPage />;
     case "/auth/sign-up":
-    case "/register":
       return <SignUpPage />;
     case "/auth/forgot-password":
       return <ForgotPasswordPage />;

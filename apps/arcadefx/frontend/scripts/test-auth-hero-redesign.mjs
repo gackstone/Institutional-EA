@@ -106,6 +106,8 @@ assert(fs.existsSync(forgotPath), 'ForgotPasswordPage.tsx exists');
 assert(fs.existsSync(resetPath), 'ResetPasswordPage.tsx exists');
 assert(appCode.includes('path="/forgot-password"'), 'App.tsx defines /forgot-password route');
 assert(appCode.includes('path="/reset-password"'), 'App.tsx defines /reset-password route');
+assert(appCode.includes('path="/register" element={<RegisterPage />}'), 'App.tsx renders RegisterPage directly at /register');
+assert(!appCode.includes('path="/register" element={<RegistrationRedirect />}'), 'App.tsx does not self-redirect /register');
 
 console.log('\n' + '='.repeat(75));
 if (failures === 0) {
