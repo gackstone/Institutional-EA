@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../common/MetaHead';
-import { Logo } from '../common/Logo';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
 import { useTheme } from '../../context/ThemeContext';
 import { Moon, Sun } from 'lucide-react';
 import { AuthHeroPanel } from './AuthHeroPanel';
@@ -70,7 +70,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
               className="inline-block focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl transition-transform hover:scale-[1.02]"
               aria-label="Go to Arcade Fx home"
             >
-              <Logo size="md" variant="full" priority={true} />
+              <InstitutionalBrand />
             </Link>
           </div>
 

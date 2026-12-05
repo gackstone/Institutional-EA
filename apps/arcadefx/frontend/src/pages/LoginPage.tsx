@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Lock, Mail, Eye, EyeOff, ShieldAlert, Loader2 } from 'lucide-react';
 import { AuthLayout } from '../components/auth/AuthLayout';
+import { REGISTRATION_URL } from '../config/appConfig';
 
 export const LoginPage: React.FC = () => {
   const { login } = useAuth();
@@ -220,9 +221,9 @@ export const LoginPage: React.FC = () => {
       {/* Switch to Sign Up */}
       <div className="pt-5 text-center text-xs text-content-secondary font-medium">
         New trader?{' '}
-        <Link to="/register" className="text-primary hover:text-primary-hover hover:underline font-bold transition">
+        <a href={REGISTRATION_URL} className="text-primary hover:text-primary-hover hover:underline font-bold transition">
           Create an account
-        </Link>
+        </a>
       </div>
     </AuthLayout>
   );

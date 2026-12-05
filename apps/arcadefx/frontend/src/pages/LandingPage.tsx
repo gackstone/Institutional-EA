@@ -1,5 +1,4 @@
 import { BOT_NAME, BOT_ASSISTANT_NAME } from '../config/appConfig';
-import { FEATURE_FLAGS } from '../config/featureFlags';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
@@ -9,7 +8,12 @@ import { useAuth } from '../context/AuthContext';
 import { FAQ_ITEMS, getFAQSchema } from '../data/faqData';
 import {
   ArrowRight,
+  ArrowUpRight,
+  Apple,
+  Activity,
   LineChart,
+  Monitor,
+  Smartphone,
   BookOpen,
   Scan,
   ShieldAlert,
@@ -18,27 +22,25 @@ import {
   Cpu,
   Layers,
   ChevronDown,
-  CheckCircle2,
   Calendar,
   Scale,
   TrendingUp,
   FileText,
   CreditCard,
   Check,
-  Shield,
   ShieldCheck,
   Zap,
   AlertTriangle,
   Info
 } from 'lucide-react';
-import { Logo } from '../components/common/Logo';
 import { SubscriptionPricing } from '../components/payments/SubscriptionPricing';
+import { REGISTRATION_URL } from '../config/appConfig';
 
 const SOFTWARE_APPLICATION_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: "Arcade Fx",
-  operatingSystem: 'Windows, macOS, Linux, iOS, Android, Web',
+  name: 'Institutional EA',
+  operatingSystem: 'Windows',
   applicationCategory: 'FinanceApplication',
   offers: {
     '@type': 'Offer',
@@ -46,7 +48,7 @@ const SOFTWARE_APPLICATION_SCHEMA = {
     priceCurrency: 'USD'
   },
   description:
-    'Automated MT5 Trading Journal & Quantitative Performance Operating System for modern discretionary and systematic traders.',
+    'MetaTrader 5 trading software with a companion dashboard for monitoring bot activity and charts.',
   softwareVersion: '1.0.6'
 };
 
@@ -132,8 +134,8 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background text-content-primary flex flex-col antialiased transition-colors duration-200">
       <MetaHead
-        title="Arcade Fx — Automated MT5 Trading Journal & Performance OS"
-        description="Automated MetaTrader 5 trading journal, mathematical trade reconstruction, disciplined risk parameters, and grounded AI coaching."
+        title="Institutional EA — Trade with clarity"
+        description="Run Institutional EA on MetaTrader 5 and use the companion dashboard to monitor your bot activity and charts."
         canonicalPath="/"
         structuredData={[SOFTWARE_APPLICATION_SCHEMA, getFAQSchema()]}
       />
@@ -143,114 +145,63 @@ export const LandingPage: React.FC = () => {
         {/* ========================================================================= */}
         {/* 1. HERO SECTION                                                           */}
         {/* ========================================================================= */}
-        <section className="relative w-full border-b border-border bg-background overflow-hidden">
-          {/* Subtle accent glow matching Yardly theme */}
-          <div className="absolute top-1/4 left-1/4 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-primary/10 rounded-full blur-3xl pointer-events-none -z-10" />
-          <div className="absolute bottom-10 right-10 w-96 h-96 bg-primary/5 rounded-full blur-3xl pointer-events-none -z-10" />
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
-              {/* Left Column: Brand & Hero CTA */}
-              <div className="lg:col-span-7 space-y-6 text-left">
-                {/* Large Transparent ArcadeFX Logo */}
-                <div className="flex justify-start">
-                  <Logo size={135} className="w-auto h-28 sm:h-32 lg:h-36 object-contain drop-shadow-xs" />
-                </div>
-
-                <div className="space-y-2">
-                  <h1 className="text-2xl sm:text-3xl lg:text-4xl xl:text-5xl font-extrabold text-content-primary tracking-tight font-sans">
-                    Forex Intelligence &amp; MT5 Journal
-                  </h1>
-                  <p className="text-sm sm:text-base text-content-secondary leading-relaxed font-medium max-w-xl">
-                    Track trades, calculate risk, and journal MT5 performance with automated execution analytics.
-                  </p>
-                </div>
-
-                {/* Target CTA Pill Buttons */}
-                <div className="flex flex-wrap items-center gap-3.5 pt-1">
-                  <Link
-                    to={user ? "/dashboard" : "/register"}
-                    className="h-11 px-8 rounded-full bg-primary hover:bg-primary-hover text-white font-extrabold text-xs uppercase tracking-wider shadow-sm hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center transition-all duration-200"
-                  >
-                    {user ? 'DASHBOARD' : 'START FREE'}
-                  </Link>
-                  {!user && (
-                    <Link
-                      to="/login"
-                      className="h-11 px-8 rounded-full border border-border bg-surface text-content-primary hover:bg-surface-secondary font-bold text-xs uppercase tracking-wider shadow-xs hover:scale-[1.02] active:scale-[0.98] flex items-center justify-center transition-all duration-200"
-                    >
-                      LOG IN
-                    </Link>
-                  )}
-                </div>
-
-                {/* 3 Feature Badges */}
-                <div className="pt-2 flex flex-wrap gap-2.5 text-xs font-semibold">
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 select-none">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> MT5 Sync
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 select-none">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> No Passwords
-                  </span>
-                  <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 select-none">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-primary" /> Offline Ready
-                  </span>
-                </div>
+        <section className="institutional-hero relative w-full overflow-hidden border-b border-border">
+          <div className="institutional-hero-glow" aria-hidden="true" />
+          <div className="relative mx-auto grid max-w-[1440px] items-center gap-10 px-5 py-14 sm:px-8 sm:py-16 lg:min-h-[580px] lg:grid-cols-[1.05fr_.95fr] lg:gap-8 lg:px-10 lg:py-16">
+            <div className="relative z-10 max-w-[660px]">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-border bg-surface/85 px-3.5 py-2 text-xs font-bold text-content-secondary shadow-sm">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Built for your MetaTrader 5 workflow
               </div>
+              <h1 className="max-w-[650px] text-[clamp(2.8rem,5.3vw,5rem)] font-extrabold leading-[.99] tracking-[-.055em] text-content-primary">
+                Download the app.<br />Start the bot.<br /><span className="text-primary">Trade with clarity.</span>
+              </h1>
+              <p className="mt-6 max-w-xl text-base leading-7 text-content-secondary sm:text-lg sm:leading-8">
+                Institutional EA runs on MT5 and gives you a companion dashboard to monitor your bot’s activity and charts.
+              </p>
 
-              {/* Right Column: Clean Themed Showcase Card */}
-              <div className="lg:col-span-5 hidden lg:block">
-                <div className="rounded-3xl border border-border bg-surface/90 backdrop-blur-md p-6 sm:p-8 shadow-xl space-y-6">
-                  <div className="flex items-center justify-between pb-4 border-b border-border">
-                    <div className="flex items-center gap-2">
-                      <div className="w-3 h-3 rounded-full bg-rose-500/80" />
-                      <div className="w-3 h-3 rounded-full bg-amber-500/80" />
-                      <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
-                    </div>
-                    <span className="text-[11px] font-mono text-content-muted uppercase tracking-widest font-semibold">
-                      Arcade Fx OS v1.0.6
-                    </span>
-                  </div>
+              <div className="mt-7 grid max-w-[500px] grid-cols-1 gap-3 sm:grid-cols-2">
+                <a href={REGISTRATION_URL} className="platform-download-card">
+                  <span className="platform-download-icon" aria-hidden="true"><Monitor className="h-5 w-5" /></span>
+                  <span className="text-left"><span className="block text-[11px] font-medium text-white/75">Download for</span><span className="block text-sm font-bold">Windows</span></span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 text-white/60" aria-hidden="true" />
+                </a>
+                <a href={REGISTRATION_URL} className="platform-download-card" aria-label="Download for macOS">
+                  <span className="platform-download-icon" aria-hidden="true"><Apple className="h-5 w-5" /></span>
+                  <span className="text-left"><span className="block text-[11px] font-medium text-white/75">Register to access</span><span className="block text-sm font-bold">macOS</span></span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 text-white/60" aria-hidden="true" />
+                </a>
+                <a href={REGISTRATION_URL} className="platform-download-card" aria-label="Download for Android">
+                  <span className="platform-download-icon" aria-hidden="true"><Smartphone className="h-5 w-5" /></span>
+                  <span className="text-left"><span className="block text-[11px] font-medium text-white/75">Register to access</span><span className="block text-sm font-bold">Android</span></span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 text-white/60" aria-hidden="true" />
+                </a>
+                <a href={REGISTRATION_URL} className="platform-download-card" aria-label="Download for iOS">
+                  <span className="platform-download-icon" aria-hidden="true"><Apple className="h-5 w-5" /></span>
+                  <span className="text-left"><span className="block text-[11px] font-medium text-white/75">Register to access</span><span className="block text-sm font-bold">iOS</span></span>
+                  <ArrowUpRight className="ml-auto h-4 w-4 text-white/60" aria-hidden="true" />
+                </a>
+              </div>
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm font-semibold text-content-secondary">
+                <Link to="/methodology" className="inline-flex items-center gap-1.5 transition hover:text-primary">How it works <ArrowRight className="h-4 w-4" /></Link>
+                <a href={REGISTRATION_URL} className="inline-flex items-center gap-1.5 transition hover:text-primary">View plans <ArrowRight className="h-4 w-4" /></a>
+              </div>
+            </div>
 
-                  <div className="space-y-4">
-                    <div className="p-3.5 rounded-2xl bg-surface-secondary border border-border flex items-start gap-3.5">
-                      <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary">
-                        <LineChart className="w-4.5 h-4.5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-content-primary">Sub-Millisecond MT5 Deal Sync</div>
-                        <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Instant execution reconstruction directly via local Python bridge.
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-2xl bg-surface-secondary border border-border flex items-start gap-3.5">
-                      <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary">
-                        <Bot className="w-4.5 h-4.5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-content-primary">Quantitative Discipline Engine</div>
-                        <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Empirical rule compliance analysis without manual spreadsheets.
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="p-3.5 rounded-2xl bg-surface-secondary border border-border flex items-start gap-3.5">
-                      <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center shrink-0 text-primary">
-                        <Shield className="w-4.5 h-4.5" />
-                      </div>
-                      <div>
-                        <div className="text-xs font-bold text-content-primary">Zero Broker Credentials Stored</div>
-                        <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Bank-grade security: your MT5 passwords never leave your local terminal.
-                        </div>
-                      </div>
-                    </div>
+            <div className="relative mx-auto w-full max-w-[600px] lg:ml-auto lg:mr-0">
+              <div className="preview-status-pill"><span className="h-2.5 w-2.5 rounded-full bg-emerald-400" /> Companion dashboard preview</div>
+              <div className="companion-laptop" role="img" aria-label="Illustration of the Institutional EA companion dashboard with a live chart">
+                <div className="companion-screen-frame">
+                  <div className="companion-screen-top"><span className="flex gap-1.5"><i /><i /><i /></span><span>Institutional EA Companion</span><span className="preview-chip">PREVIEW</span></div>
+                  <div className="companion-screen-content">
+                    <div className="companion-controls"><span className="companion-label">BOT CONTROL</span><span className="companion-start"><i />START</span><span className="companion-control-muted">PAUSE</span><span className="companion-control-muted">STOP / RESET</span></div>
+                    <div className="companion-chart-panel"><div className="companion-chart-heading"><strong>Market activity</strong><span>Illustrative chart</span></div><div className="companion-chart"><svg viewBox="0 0 480 210" role="presentation" aria-hidden="true"><defs><linearGradient id="chart-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#48a0ff" stopOpacity=".22"/><stop offset="1" stopColor="#48a0ff" stopOpacity="0"/></linearGradient></defs><path className="chart-area" d="M0 176 C28 168 35 154 59 158 S83 130 111 139 S142 109 168 118 S197 88 224 100 S250 65 280 79 S310 46 335 62 S369 23 391 39 S427 13 444 24 S463 7 480 10 V210 H0 Z"/><path className="chart-line" d="M0 176 C28 168 35 154 59 158 S83 130 111 139 S142 109 168 118 S197 88 224 100 S250 65 280 79 S310 46 335 62 S369 23 391 39 S427 13 444 24 S463 7 480 10"/></svg></div><div className="companion-chart-foot"><span><i />No account data shown in this preview</span><span>MT5 companion</span></div></div>
                   </div>
                 </div>
+                <div className="companion-laptop-base"><span /></div>
               </div>
+              <div className="preview-brand-orb" aria-hidden="true"><img src="/brand/institutional-ea-logo.png" alt="" /></div>
+              <div className="preview-live-pill"><Activity className="h-4 w-4" /> Chart view</div>
             </div>
           </div>
         </section>
@@ -359,12 +310,12 @@ export const LandingPage: React.FC = () => {
                 Connect MetaTrader 5 in seconds. No broker passwords.
               </p>
               <div className="pt-3">
-                <Link
-                  to="/register"
+                <a
+                  href={REGISTRATION_URL}
                   className="inline-flex items-center justify-center px-8 py-3.5 rounded-full bg-primary hover:bg-primary-hover active:scale-[0.98] text-white font-extrabold text-xs uppercase tracking-wider shadow-sm transition"
                 >
                   START FREE
-                </Link>
+                </a>
               </div>
             </div>
           </div>

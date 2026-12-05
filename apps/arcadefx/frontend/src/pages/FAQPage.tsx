@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
+import { REGISTRATION_URL } from '../config/appConfig';
 import { PublicNavbar } from '../components/public/PublicNavbar';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { Breadcrumbs } from '../components/public/Breadcrumbs';
@@ -92,13 +93,13 @@ export const FAQPage: React.FC = () => {
             </p>
           </div>
 
-          <Link
-            to="/register"
+          <a
+            href={REGISTRATION_URL}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-md shadow-sky-500/20 transition whitespace-nowrap active:scale-95"
           >
             <span>Start Free Trial</span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-          </Link>
+          </a>
         </div>
       </main>
 

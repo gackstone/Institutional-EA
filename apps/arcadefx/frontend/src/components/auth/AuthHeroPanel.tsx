@@ -1,68 +1,38 @@
 import React from 'react';
-import { HeroVideo } from '../common/HeroVideo';
-import { Logo } from '../common/Logo';
-import { ShieldCheck, Zap, LockKeyhole } from 'lucide-react';
+import { Activity, ChartNoAxesCombined, Monitor, ShieldCheck } from 'lucide-react';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
 
 export interface AuthHeroPanelProps {
   className?: string;
 }
 
-export const AuthHeroPanel: React.FC<AuthHeroPanelProps> = ({
-  className = '',
-}) => {
-  return (
-    <div
-      className={`relative w-full h-full flex flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary/5 via-background to-surface-secondary text-content-primary select-none p-8 sm:p-12 lg:p-16 ${className}`}
-    >
-      {/* Subtle Desktop Hero Video Background (Opacity 0.06 applied internally to video only) */}
-      <HeroVideo
-        device="auto"
-        opacity={0.06}
-        cinematicOverlay={false}
-      />
+const highlights = [
+  { icon: Monitor, title: 'Runs with MetaTrader 5', detail: 'Use the Windows companion with your existing terminal.' },
+  { icon: Activity, title: 'Monitor bot activity', detail: 'Check connection status and follow activity from your dashboard.' },
+  { icon: ChartNoAxesCombined, title: 'Review your charts', detail: 'Open your chart workspace and account tools in one place.' },
+];
 
-      {/* Foreground Content Stack */}
-      <div className="relative z-10 w-full max-w-lg text-center flex flex-col items-center space-y-6">
-        {/* Brand Logo */}
-        <div className="flex justify-center transition-transform duration-300 hover:scale-[1.02]">
-          <Logo
-            size={110}
-            variant="full"
-            className="w-auto h-20 lg:h-24 object-contain drop-shadow-[0_4px_24px_rgba(0,0,0,0.6)]"
-            priority={true}
-          />
-        </div>
-
-        {/* Hero Title & Subtitle */}
-        <div className="space-y-3 px-2 sm:px-4">
-          <h2 className="text-xl sm:text-2xl lg:text-3xl font-extrabold text-content-heading tracking-tight font-heading leading-tight">
-            Forex Intelligence &amp; MT5 Journal
-          </h2>
-          <p className="text-xs sm:text-sm text-content-secondary leading-relaxed max-w-md mx-auto font-normal">
-            Empirical discipline metrics, automated trade logs, and quantitative execution review built for modern traders.
-          </p>
-        </div>
-
-        {/* Security & Feature Badges */}
-        <div className="pt-2 flex flex-wrap justify-center gap-2 sm:gap-2.5 text-[11px] sm:text-xs font-semibold">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 backdrop-blur-xs select-none">
-            <LockKeyhole className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>Zero Passwords Stored</span>
+export const AuthHeroPanel: React.FC<AuthHeroPanelProps> = ({ className = '' }) => (
+  <div className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary/5 via-background to-surface-secondary p-8 text-content-primary select-none sm:p-12 lg:p-16 ${className}`}>
+    <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
+    <div className="relative z-10 w-full max-w-lg space-y-9">
+      <div className="flex justify-center"><InstitutionalBrand /></div>
+      <div className="space-y-3 text-center">
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Your trading companion</p>
+        <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-content-primary lg:text-4xl">A clearer view of your bot.</h2>
+        <p className="mx-auto max-w-md text-sm leading-6 text-content-secondary">Connect your MT5 workflow and keep the tools you need close at hand.</p>
+      </div>
+      <div className="space-y-3">
+        {highlights.map(({ icon: Icon, title, detail }) => (
+          <div key={title} className="flex items-center gap-4 rounded-2xl border border-border bg-surface/90 p-4 shadow-sm">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+            <span><span className="block text-sm font-bold text-content-primary">{title}</span><span className="mt-0.5 block text-xs leading-5 text-content-secondary">{detail}</span></span>
+            <ShieldCheck className="ml-auto h-4 w-4 shrink-0 text-emerald-500" aria-hidden="true" />
           </div>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-primary/10 text-primary border border-primary/20 backdrop-blur-xs select-none">
-            <Zap className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-            <span>Sub-Millisecond MT5 Sync</span>
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-success/10 text-success border border-success/25 backdrop-blur-xs select-none">
-            <ShieldCheck className="w-3.5 h-3.5 text-success" aria-hidden="true" />
-            <span>Local Bridge Security</span>
-          </div>
-        </div>
+        ))}
       </div>
     </div>
-  );
-};
+  </div>
+);
 
 export default AuthHeroPanel;

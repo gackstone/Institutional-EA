@@ -56,12 +56,12 @@ console.log('\n[Suite 3: AuthHeroPanel Foreground Branding]');
 const authHeroPanelPath = path.resolve(root, 'src/components/auth/AuthHeroPanel.tsx');
 const authHeroPanelCode = fs.readFileSync(authHeroPanelPath, 'utf8');
 
-assert(authHeroPanelCode.includes('Forex Intelligence &') || authHeroPanelCode.includes('Forex Intelligence &amp;'), 'Hero heading contains Forex Intelligence');
-assert(authHeroPanelCode.includes('Empirical discipline metrics, automated trade logs'), 'Hero subtitle contains quantitative copy');
-assert(authHeroPanelCode.includes('Zero Passwords Stored'), 'Feature indicator: Zero Passwords Stored');
-assert(authHeroPanelCode.includes('Sub-Millisecond MT5 Sync'), 'Feature indicator: Sub-Millisecond MT5 Sync');
-assert(authHeroPanelCode.includes('Local Bridge Security'), 'Feature indicator: Local Bridge Security');
-assert(authHeroPanelCode.includes('<Logo'), 'Arcade Fx logo is rendered');
+assert(authHeroPanelCode.includes('A clearer view of your bot.'), 'Hero heading describes the Institutional EA companion');
+assert(authHeroPanelCode.includes('Connect your MT5 workflow'), 'Hero subtitle describes the MT5 workflow');
+assert(authHeroPanelCode.includes('Runs with MetaTrader 5'), 'Feature indicator: MetaTrader 5 companion');
+assert(authHeroPanelCode.includes('Monitor bot activity'), 'Feature indicator: bot activity monitoring');
+assert(authHeroPanelCode.includes('Review your charts'), 'Feature indicator: chart workspace');
+assert(authHeroPanelCode.includes('<InstitutionalBrand'), 'Institutional EA brand lockup is rendered');
 
 // 4. Verify AuthLayout Component
 console.log('\n[Suite 4: AuthLayout Responsive Dimensions & Theme Adaptation]');
@@ -83,7 +83,7 @@ assert(loginCode.includes('useAuth'), 'LoginPage preserves useAuth hook');
 assert(loginCode.includes('login('), 'LoginPage preserves login authentication call');
 assert(loginCode.includes('Remember session'), 'LoginPage preserves Remember session checkbox');
 assert(loginCode.includes('to="/forgot-password"'), 'LoginPage routes Forgot Password to /forgot-password');
-assert(loginCode.includes('to="/register"'), 'LoginPage routes to /register');
+assert(loginCode.includes('href={REGISTRATION_URL}'), 'LoginPage sign-up CTA routes to portal registration');
 assert(loginCode.includes('handleOAuth'), 'LoginPage preserves OAuth buttons (Google, Facebook, X)');
 
 const registerPath = path.resolve(root, 'src/pages/RegisterPage.tsx');
@@ -93,7 +93,7 @@ assert(registerCode.includes('useAuth'), 'RegisterPage preserves useAuth hook');
 assert(registerCode.includes('register('), 'RegisterPage preserves register authentication call');
 assert(registerCode.includes('isAgeConfirmed') && registerCode.includes('18 years of age'), 'RegisterPage preserves age gate');
 assert(registerCode.includes('agreedToTerms'), 'RegisterPage preserves terms and disclosures consent');
-assert(registerCode.includes('to="/login"'), 'RegisterPage routes to /login');
+assert(registerCode.includes('href={REGISTRATION_URL}'), 'RegisterPage login CTA routes to portal registration');
 
 // 6. Verify ForgotPassword & ResetPassword Pages & Routes
 console.log('\n[Suite 6: ForgotPassword, ResetPassword & App Routes]');

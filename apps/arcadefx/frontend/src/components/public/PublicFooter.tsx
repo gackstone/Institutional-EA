@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Logo } from '../common/Logo';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
 import { ShieldCheck, Lock, Activity, ArrowUpRight } from 'lucide-react';
+import { REGISTRATION_URL } from '../../config/appConfig';
 
 export const PublicFooter: React.FC = () => {
   return (
@@ -53,10 +54,10 @@ export const PublicFooter: React.FC = () => {
           {/* Brand Column */}
           <div className="lg:col-span-2 space-y-4">
             <Link to="/">
-              <Logo size="lg" />
+            <InstitutionalBrand />
             </Link>
             <p className="text-xs text-content-muted max-w-sm leading-relaxed">
-              Automated MT5 Trading Journal & Quantitative Performance Operating System for modern discretionary and systematic traders.
+              Institutional EA runs on MetaTrader 5 and gives you a companion dashboard to monitor your bot activity and charts.
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle text-[11px] font-mono text-content-secondary">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -68,13 +69,13 @@ export const PublicFooter: React.FC = () => {
           <div className="space-y-3">
             <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Product OS</h5>
             <ul className="space-y-2 text-xs text-content-muted">
-              <li><Link to="/login" className="hover:text-content-primary transition">Performance Dashboard</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Trade Reconstruction</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Strategy Lab & Confluences</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Trader DNA Profile</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Risk Guardian</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Grounded AI Coach</Link></li>
-              <li><Link to="/login" className="hover:text-content-primary transition">Multi-Account Hub</Link></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Performance Dashboard</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Trade Reconstruction</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Strategy Lab & Confluences</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Trader DNA Profile</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Risk Guardian</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Grounded AI Coach</a></li>
+              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Multi-Account Hub</a></li>
             </ul>
           </div>
 

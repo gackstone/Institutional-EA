@@ -12,7 +12,7 @@ interface MetaHeadProps {
   noIndex?: boolean;
 }
 
-const SITE_URL = 'https://alpha-coach-pi.vercel.app';
+const SITE_URL = 'https://portal.arcadefx.live';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/arcade-fx-og.png`;
 
 export const MetaHead: React.FC<MetaHeadProps> = ({
@@ -47,7 +47,7 @@ export const MetaHead: React.FC<MetaHeadProps> = ({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={ogImage.startsWith('http') ? ogImage : `${SITE_URL}${ogImage}`} />
-      <meta property="og:site_name" content="Arcade Fx" />
+      <meta property="og:site_name" content="Institutional EA · Arcade Fx" />
 
       {/* Twitter Cards */}
       <meta name="twitter:card" content="summary_large_image" />

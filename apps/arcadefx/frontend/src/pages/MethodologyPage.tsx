@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
+import { REGISTRATION_URL } from '../config/appConfig';
 import { PublicNavbar } from '../components/public/PublicNavbar';
 import { PublicFooter } from '../components/public/PublicFooter';
 import {
@@ -236,19 +237,19 @@ export const MethodologyPage: React.FC = () => {
             Connect your local MT5 terminal in minutes. Reconstruct your trading history with complete mathematical fidelity.
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
-            <Link
-              to="/register"
+            <a
+              href={REGISTRATION_URL}
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-md transition"
             >
               <span>Get Started Free</span>
               <ArrowRight className="w-4 h-4" />
-            </Link>
-            <Link
-              to="/login"
+            </a>
+            <a
+              href={REGISTRATION_URL}
               className="px-5 py-3 rounded-xl text-xs font-bold text-content-primary hover:bg-surface border border-border-subtle transition"
             >
               Sign In to Terminal
-            </Link>
+            </a>
           </div>
         </div>
       </main>

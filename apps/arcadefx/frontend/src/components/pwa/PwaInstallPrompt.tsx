@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { pwa } from '../../services/pwa';
-import { Logo } from '../common/Logo';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
 import { Download, Share, X, PlusSquare } from 'lucide-react';
+import { REGISTRATION_URL } from '../../config/appConfig';
 
 export const PwaInstallPrompt: React.FC = () => {
   const [isVisible, setIsVisible] = useState<boolean>(false);
@@ -30,12 +31,7 @@ export const PwaInstallPrompt: React.FC = () => {
     return () => unsubscribe();
   }, []);
 
-  const handleInstallClick = async () => {
-    const result = await pwa.promptInstall();
-    if (result === 'accepted' || result === 'dismissed') {
-      setIsVisible(false);
-    }
-  };
+  const handleInstallClick = () => window.location.assign(REGISTRATION_URL);
 
   const handleDismiss = () => {
     pwa.setDismissed();
@@ -48,7 +44,7 @@ export const PwaInstallPrompt: React.FC = () => {
 
   return (
     <aside
-      aria-label="Install Arcade Fx application prompt"
+      aria-label="Install Institutional EA application prompt"
       className="fixed z-50 bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 max-w-sm w-full framer-card p-4 rounded-2xl bg-surface border border-border-strong shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300 text-xs"
       style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
     >
@@ -56,11 +52,11 @@ export const PwaInstallPrompt: React.FC = () => {
         {/* Brand Icon */}
         <div className="flex items-center gap-3">
           <div className="p-1 rounded-xl bg-surface-secondary border border-border-subtle shrink-0">
-            <Logo size="sm" variant="mark" />
+            <InstitutionalBrand compact imageClassName="h-7 w-7" className="h-9 w-9 justify-center rounded-lg bg-slate-950" />
           </div>
           <div>
-            <h3 className="font-bold text-content-primary text-xs">Install Arcade Fx</h3>
-            <p className="text-[11px] text-content-muted">Fast standalone desktop & mobile app</p>
+            <h3 className="font-bold text-content-primary text-xs">Install Institutional EA</h3>
+            <p className="text-[11px] text-content-muted">Add the companion portal to your device</p>
           </div>
         </div>
 

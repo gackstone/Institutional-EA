@@ -1,308 +1,137 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Logo } from '../common/Logo';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
+import { REGISTRATION_URL } from '../../config/appConfig';
 import {
-  Menu,
-  X,
-  Moon,
-  Sun,
-  Shield,
-  Layers,
-  LineChart,
-  BookOpen,
-  LayoutDashboard,
-  ChevronRight,
-  Zap,
-  Globe
+  Activity, BookOpen, Bot, ChevronDown, ChevronRight, LayoutDashboard,
+  LineChart, Menu, Moon, Shield, Sun, X,
 } from 'lucide-react';
+
+const platformLinks = [
+  { name: 'Bot dashboard', href: '/bot', icon: Bot, description: 'Monitor your MT5 companion' },
+  { name: 'Live charts', href: '/charts', icon: LineChart, description: 'Review market activity' },
+  { name: 'Trading accounts', href: '/bridge', icon: Activity, description: 'Connect your local terminal' },
+];
 
 export const PublicNavbar: React.FC = () => {
   const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [platformsOpen, setPlatformsOpen] = useState(false);
   const location = useLocation();
 
-  const productLinks = [
-    { name: 'Trading Journal', href: '/journal', icon: BookOpen, desc: 'Automated deal grouping & lifecycle math' },
-    { name: 'Interactive Charts', href: '/charts', icon: LineChart, desc: 'TradingView candlesticks & trade overlays' },
-    { name: 'AI Coach', href: '/ai-coach', icon: Zap, desc: 'Interactive trading coach grounded in your data' },
-    { name: 'Macro Calendar', href: '/macro-calendar', icon: Globe, desc: 'High-impact central bank announcements' }
-  ];
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setPlatformsOpen(false);
+  }, [location.pathname, location.hash]);
 
-  const resourceLinks = [
-    { name: 'Methodology', href: '/methodology', icon: Layers },
-    { name: 'Security & Privacy', href: '/security', icon: Shield },
-    { name: 'FAQ', href: '/faq', icon: BookOpen },
-    { name: 'Terms of Service', href: '/terms', icon: BookOpen }
-  ];
+  useEffect(() => {
+    if (!mobileMenuOpen && !platformsOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        setPlatformsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileMenuOpen, platformsOpen]);
+
+  const themeButton = (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
+      className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-content-secondary transition hover:bg-surface-secondary hover:text-content-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+    >
+      {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+    </button>
+  );
 
   return (
     <>
-      {/* Sleek Adaptive Translucent Header Consuming Centralized Design Tokens */}
-      <header className="sticky top-0 z-50 w-full transition-colors duration-200 bg-surface/85 backdrop-blur-md border-b border-border text-content-primary shadow-2xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between">
-          {/* Brand Logo */}
-          <Link to="/" className="flex items-center gap-3 group focus:outline-none" aria-label="Arcade Fx home">
-            <Logo size="sm" />
+      <header className="sticky top-0 z-40 w-full border-b border-border bg-surface/95 text-content-primary shadow-sm backdrop-blur-md">
+        <div className="mx-auto flex h-[72px] max-w-[1440px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+          <Link to="/" aria-label="Institutional EA home" className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <InstitutionalBrand />
           </Link>
 
-          {/* Desktop Centered Navigation Links */}
-          <nav className="hidden md:flex items-center space-x-1 lg:space-x-2">
-            <a href="/#pricing" className="px-3 py-1.5 rounded-lg text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition-colors">Pricing</a>
-            <a
-              href="/#features"
-              className="px-3 py-1.5 rounded-lg text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition-colors"
-            >
-              Features
-            </a>
-            <Link
-              to="/methodology"
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                location.pathname === '/methodology'
-                  ? 'text-primary font-bold bg-primary/10'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary'
-              }`}
-            >
-              Methodology
-            </Link>
-            <Link
-              to="/security"
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                location.pathname === '/security'
-                  ? 'text-primary font-bold bg-primary/10'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary'
-              }`}
-            >
-              Security
-            </Link>
-            <Link
-              to="/faq"
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                location.pathname === '/faq'
-                  ? 'text-primary font-bold bg-primary/10'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary'
-              }`}
-            >
-              FAQ
-            </Link>
-            <Link
-              to="/terms"
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors ${
-                location.pathname === '/terms'
-                  ? 'text-primary font-bold bg-primary/10'
-                  : 'text-content-secondary hover:text-content-primary hover:bg-surface-secondary'
-              }`}
-            >
-              Legal
-            </Link>
+          <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">
+            <Link to="/" className="rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary">Home</Link>
+            <div className="relative">
+              <button
+                type="button"
+                aria-expanded={platformsOpen}
+                aria-haspopup="true"
+                onClick={() => setPlatformsOpen((open) => !open)}
+                className="inline-flex items-center gap-1 rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                Platforms <ChevronDown className={`h-4 w-4 transition-transform ${platformsOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {platformsOpen && (
+                <div className="absolute left-0 top-full mt-3 w-72 rounded-2xl border border-border bg-surface p-2 shadow-pop" role="menu">
+                  {platformLinks.map(({ name, href, icon: Icon, description }) => (
+                    <Link key={href} to={href} role="menuitem" className="flex items-center gap-3 rounded-xl p-3 transition hover:bg-surface-secondary">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary"><Icon className="h-5 w-5" /></span>
+                      <span className="min-w-0"><span className="block text-sm font-bold text-content-primary">{name}</span><span className="block text-xs text-content-secondary">{description}</span></span>
+                      <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-content-muted" />
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+            <Link to="/methodology" className="rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary">How it works</Link>
+            <a href={REGISTRATION_URL} className="rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary">Pricing</a>
+            <Link to="/methodology" className="rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary">Docs</Link>
+            <Link to="/faq" className="rounded-lg px-4 py-2 text-sm font-semibold text-content-primary transition hover:bg-surface-secondary">FAQs</Link>
           </nav>
 
-          {/* Action Buttons & Theme Switcher */}
-          <div className="hidden md:flex items-center gap-3">
-            <button
-              onClick={toggleTheme}
-              title={`Switch to ${theme === 'dark' ? 'Light' : 'Dark'} Mode`}
-              aria-label="Toggle visual theme"
-              className="w-9 h-9 rounded-xl bg-surface-secondary hover:bg-surface border border-border text-content-secondary hover:text-content-primary flex items-center justify-center transition cursor-pointer shadow-2xs"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400 stroke-[2]" />
-              ) : (
-                <Moon className="w-4 h-4 text-content-primary stroke-[2]" />
-              )}
-            </button>
-
+          <div className="hidden items-center gap-3 lg:flex">
+            {themeButton}
             {user ? (
-              <Link
-                to="/dashboard"
-                className="py-1.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-xs flex items-center gap-1.5"
-              >
-                <LayoutDashboard className="w-3.5 h-3.5" />
-                <span>Dashboard</span>
+              <Link to="/dashboard" className="inline-flex h-10 items-center gap-2 rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">
+                <LayoutDashboard className="h-4 w-4" /> Dashboard
               </Link>
             ) : (
               <>
-                <Link
-                  to="/login"
-                  className="text-xs font-semibold text-content-secondary hover:text-content-primary transition px-3 py-1.5"
-                >
-                  Log In
-                </Link>
-                <Link
-                  to="/register"
-                  className="py-1.5 px-4 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold transition shadow-xs"
-                >
-                  Get Started
-                </Link>
+                <a href={REGISTRATION_URL} className="px-2 py-2 text-sm font-semibold text-content-secondary transition hover:text-content-primary">Log in</a>
+                <a href={REGISTRATION_URL} className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Get started</a>
               </>
             )}
           </div>
 
-          {/* Mobile Menu & Theme Controls */}
-          <div className="flex items-center gap-2 md:hidden">
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle visual theme"
-              className="w-9 h-9 rounded-xl bg-surface-secondary hover:bg-surface border border-border text-content-secondary hover:text-content-primary flex items-center justify-center transition-colors shadow-2xs"
-            >
-              {theme === 'dark' ? (
-                <Sun className="w-4 h-4 text-amber-400 stroke-[2]" />
-              ) : (
-                <Moon className="w-4 h-4 text-content-primary stroke-[2]" />
-              )}
-            </button>
-            <button
-              onClick={() => setMobileMenuOpen(true)}
-              aria-label="Open menu"
-              className="w-9 h-9 rounded-xl bg-surface-secondary hover:bg-surface border border-border text-content-primary flex items-center justify-center transition-colors shadow-2xs"
-            >
-              <Menu className="w-5 h-5 stroke-[2]" />
+          <div className="flex items-center gap-2 lg:hidden">
+            {themeButton}
+            <button type="button" onClick={() => setMobileMenuOpen(true)} aria-label="Open navigation" aria-expanded={mobileMenuOpen} className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface text-content-primary transition hover:bg-surface-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+              <Menu className="h-5 w-5" />
             </button>
           </div>
         </div>
       </header>
 
-      {/* ========================================================================= */}
-      {/* MOBILE SLIDE-OUT MENU SHEET                                               */}
-      {/* ========================================================================= */}
-      {mobileMenuOpen && (
-        <div
-          onClick={() => setMobileMenuOpen(false)}
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm md:hidden animate-in fade-in duration-200"
-          aria-hidden="true"
-        />
-      )}
-
-      <aside
-        role="dialog"
-        aria-modal={mobileMenuOpen}
-        aria-label="Navigation Menu"
-        className={`fixed top-0 bottom-0 right-0 z-50 w-full max-w-[320px] bg-surface border-l border-border flex flex-col transition-transform duration-300 ease-out md:hidden shadow-2xl ${
-          mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
-        }`}
-      >
-        {/* Sheet Header: Logo & Close */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-border bg-surface">
-          <Link to="/" onClick={() => setMobileMenuOpen(false)}>
-            <Logo size="sm" />
-          </Link>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="Close navigation"
-            className="w-9 h-9 rounded-xl bg-surface-secondary border border-border text-content-secondary hover:text-content-primary flex items-center justify-center transition"
-          >
-            <X className="w-5 h-5" />
-          </button>
+      {mobileMenuOpen && <button type="button" aria-label="Close navigation" className="fixed inset-0 z-40 bg-slate-950/35 backdrop-blur-sm lg:hidden" onClick={() => setMobileMenuOpen(false)} />}
+      <aside role="dialog" aria-modal={mobileMenuOpen} aria-hidden={!mobileMenuOpen} aria-label="Navigation menu" className={`fixed inset-y-0 right-0 z-50 flex w-[min(88vw,360px)] flex-col border-l border-border bg-surface shadow-2xl transition-transform duration-300 ease-out lg:hidden ${mobileMenuOpen ? 'translate-x-0 visible' : 'translate-x-full pointer-events-none invisible'}`}>
+        <div className="flex h-[72px] items-center justify-between border-b border-border px-5">
+          <Link to="/" aria-label="Institutional EA home"><InstitutionalBrand /></Link>
+          <button type="button" onClick={() => setMobileMenuOpen(false)} aria-label="Close navigation" className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface-secondary text-content-primary"><X className="h-5 w-5" /></button>
         </div>
-
-        {/* Sheet Content Scroll Area */}
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-6">
-          {/* Section: PRODUCTS */}
-          <div className="space-y-1">
-            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-content-muted">
-              PLATFORM &amp; TOOLS
-            </div>
-            <div className="divide-y divide-border/60">
-              {productLinks.map((prod) => {
-                const Icon = prod.icon;
-                return (
-                  <Link
-                    key={prod.name}
-                    to={prod.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between py-3 px-2 rounded-xl text-sm font-medium text-content-primary hover:bg-surface-secondary transition group"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="p-2 rounded-xl bg-primary/10 text-primary group-hover:bg-primary group-hover:text-white transition">
-                        <Icon className="w-4 h-4" />
-                      </span>
-                      <div>
-                        <div className="font-semibold text-xs text-content-primary">{prod.name}</div>
-                        <div className="text-[11px] text-content-muted">{prod.desc}</div>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-content-muted" />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Section: RESOURCES & COMPANY */}
-          <div className="space-y-1">
-            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider uppercase text-content-muted">
-              RESOURCES
-            </div>
-            <div className="divide-y divide-border/60">
-              <a
-                href="/#features"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between py-2.5 px-2 rounded-xl text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition"
-              >
-                <span>Features</span>
-                <ChevronRight className="w-4 h-4 text-content-muted" />
-              </a>
-              <a
-                href="/#pricing"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between py-2.5 px-2 rounded-xl text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition"
-              >
-                <span>Pricing Plans</span>
-                <ChevronRight className="w-4 h-4 text-content-muted" />
-              </a>
-              {resourceLinks.map((link) => {
-                const Icon = link.icon;
-                return (
-                  <Link
-                    key={link.name}
-                    to={link.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    className="flex items-center justify-between py-2.5 px-2 rounded-xl text-xs font-semibold text-content-secondary hover:text-content-primary hover:bg-surface-secondary transition"
-                  >
-                    <div className="flex items-center gap-3">
-                      <Icon className="w-4 h-4 text-content-muted" />
-                      <span>{link.name}</span>
-                    </div>
-                    <ChevronRight className="w-4 h-4 text-content-muted" />
-                  </Link>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        {/* Sheet Footer: Primary Actions */}
-        <div className="p-4 border-t border-border bg-surface-secondary/50 space-y-2">
-          {user ? (
-            <Link
-              to="/dashboard"
-              onClick={() => setMobileMenuOpen(false)}
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-xs"
-            >
-              <LayoutDashboard className="w-4 h-4" />
-              <span>Dashboard</span>
-            </Link>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <Link
-                to="/login"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full h-10 rounded-xl bg-surface border border-border text-content-primary hover:bg-surface-secondary font-semibold text-xs flex items-center justify-center transition shadow-2xs"
-              >
-                Log In
-              </Link>
-              <Link
-                to="/register"
-                onClick={() => setMobileMenuOpen(false)}
-                className="w-full h-10 rounded-xl bg-primary hover:bg-primary-hover text-white font-bold text-xs flex items-center justify-center transition shadow-xs"
-              >
-                Get Started
-              </Link>
-            </div>
-          )}
+        <nav aria-label="Mobile navigation" className="flex-1 overflow-y-auto px-4 py-5">
+          <div className="mb-3 px-2 text-[11px] font-bold uppercase tracking-[0.14em] text-content-muted">Navigation</div>
+          <Link to="/" className="mobile-nav-row">Home <ChevronRight className="h-4 w-4" /></Link>
+          <div className="mb-2 mt-6 px-2 text-[11px] font-bold uppercase tracking-[0.14em] text-content-muted">Platforms</div>
+          {platformLinks.map(({ name, href, icon: Icon }) => <Link key={href} to={href} className="mobile-nav-row"><span className="flex items-center gap-3"><Icon className="h-4 w-4 text-primary" />{name}</span><ChevronRight className="h-4 w-4" /></Link>)}
+          <div className="mb-2 mt-6 px-2 text-[11px] font-bold uppercase tracking-[0.14em] text-content-muted">Resources</div>
+          <Link to="/methodology" className="mobile-nav-row"><span className="flex items-center gap-3"><BookOpen className="h-4 w-4 text-primary" />How it works &amp; docs</span><ChevronRight className="h-4 w-4" /></Link>
+          <a href={REGISTRATION_URL} className="mobile-nav-row">Pricing <ChevronRight className="h-4 w-4" /></a>
+          <Link to="/faq" className="mobile-nav-row"><span className="flex items-center gap-3"><Shield className="h-4 w-4 text-primary" />FAQs</span><ChevronRight className="h-4 w-4" /></Link>
+        </nav>
+        <div className="grid grid-cols-2 gap-2 border-t border-border bg-surface-secondary/60 p-4">
+          {user ? <Link to="/dashboard" className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-white"><LayoutDashboard className="h-4 w-4" />Dashboard</Link> : <>
+            <a href={REGISTRATION_URL} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold text-content-primary">Log in</a>
+            <a href={REGISTRATION_URL} className="flex h-12 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">Get started</a>
+          </>}
         </div>
       </aside>
     </>

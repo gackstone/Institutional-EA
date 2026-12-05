@@ -40,6 +40,7 @@ import { SubscriptionPricing } from './components/payments/SubscriptionPricing';
 import { resolveSubscriptionSelection, subscriptionPath } from './utils/subscriptionSelection';
 import { SecTrackerPage } from './pages/SecTrackerPage';
 import { Logo } from './components/common/Logo';
+import { REGISTRATION_URL } from './config/appConfig';
 
 // PWA & Consent Components
 import { PwaInstallPrompt } from './components/pwa/PwaInstallPrompt';
@@ -79,7 +80,7 @@ const SubscriptionHandoff: React.FC = () => {
         <div className="rounded-2xl border border-border bg-surface p-8 shadow-card">
           <h1 className="text-xl font-extrabold text-content-primary">Package unavailable</h1>
           <p className="mt-2 text-sm text-content-secondary">{error || 'Please select a supported package.'}</p>
-          <a className="mt-5 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground" href="/#pricing">View pricing</a>
+          <a className="mt-5 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground" href={REGISTRATION_URL}>View pricing</a>
         </div>
       </main>
     );
@@ -106,6 +107,13 @@ const IntelligenceRedirect: React.FC = () => {
   return <Navigate to="/dashboard" replace />;
 };
 
+const RegistrationRedirect: React.FC = () => {
+  useEffect(() => {
+    window.location.replace(REGISTRATION_URL);
+  }, []);
+  return null;
+};
+
 export const App: React.FC = () => {
   const location = useLocation();
 
@@ -119,8 +127,8 @@ export const App: React.FC = () => {
       <Routes>
         {/* Public Routes */}
         <Route path="/" element={<LandingPage />} />
-        <Route path="/downloads" element={<Navigate to="/" replace />} />
-        <Route path="/pricing" element={<Navigate to="/register" replace />} />
+        <Route path="/downloads" element={<RegistrationRedirect />} />
+        <Route path="/pricing" element={<RegistrationRedirect />} />
         <Route path="/account/subscription" element={<SubscriptionHandoff />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />

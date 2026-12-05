@@ -1,35 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Check, CreditCard, Smartphone, Wallet } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
 import { resolveSubscriptionSelection } from '../../utils/subscriptionSelection';
-import { CloudSubscriptionCheckout } from './CloudSubscriptionCheckout';
 import { INSTITUTIONAL_EA_PRO_PLAN, INSTITUTIONAL_EA_ANNUAL_PLAN } from '@institutional-ea/cloud-contract';
+import { REGISTRATION_URL } from '../../config/appConfig';
 
 export const SubscriptionPricing: React.FC = () => {
-  const { user } = useAuth();
-  const navigate = useNavigate();
   const [params] = useSearchParams();
   const selectionResult = resolveSubscriptionSelection(params);
   const [interval, setInterval] = useState<'month' | 'year'>(selectionResult.selection?.interval ?? 'month');
-  const [checkoutOpen, setCheckoutOpen] = useState(Boolean(user && params.has('plan') && params.has('payment_method')));
   const monthlyPrice = INSTITUTIONAL_EA_PRO_PLAN.price;
   const annualPrice = INSTITUTIONAL_EA_ANNUAL_PLAN.price;
-  const planSlug = interval === 'year' ? 'institutional-ea-pro-annual' : 'institutional-ea-pro-monthly';
-
-  const checkout = () => {
-    if (selectionResult.error) return;
-    if (!user) {
-      const target = `/subscription?plan=${planSlug}&payment_method=usdt-trc20`;
-      navigate(`/register?plan=${planSlug}&payment_method=usdt-trc20&redirect=${encodeURIComponent(target)}`);
-      return;
-    }
-    setCheckoutOpen(true);
-  };
-
-  useEffect(() => {
-    if (user && params.has('plan') && params.has('payment_method')) setCheckoutOpen(true);
-  }, [user, params]);
+  const checkout = () => window.location.assign(REGISTRATION_URL);
 
   return (
     <>
@@ -78,7 +60,6 @@ export const SubscriptionPricing: React.FC = () => {
           Proceed to Secure Checkout <span aria-hidden="true">→</span>
         </button>
       </div>
-      {checkoutOpen && <CloudSubscriptionCheckout planSlug={planSlug} />}
     </>
   );
 };

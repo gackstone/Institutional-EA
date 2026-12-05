@@ -9,6 +9,7 @@ import {
   Settings
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { InstitutionalBrand } from '../common/InstitutionalBrand';
 import {
   PRIMARY_NAV_ITEMS,
   BOTTOM_NAV_ITEMS,
@@ -383,20 +384,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               }
             }}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-full flex items-center justify-center"
-            aria-label="Arcade Fx Dashboard"
+            aria-label="Institutional EA dashboard"
           >
-            <div className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-[var(--sidebar-bg)] border border-[var(--sidebar-logo-ring)] flex items-center justify-center shadow-xs hover:scale-105 transition-all duration-200">
-              <img
-                src="/brand/arcade-fx-badge.png"
-                alt="Arcade Fx"
-                width={26}
-                height={26}
-                className="w-6.5 h-6.5 object-contain"
-                onError={(e) => {
-                  e.currentTarget.src = '/assets/arcadefx-logo.svg';
-                }}
-              />
-            </div>
+            <InstitutionalBrand compact imageClassName="h-8 w-8" className="h-11 w-11 justify-center rounded-full bg-[var(--sidebar-bg)] shadow-xs transition-transform duration-200 hover:scale-105" />
           </NavLink>
         )}
 
@@ -492,24 +482,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             to="/dashboard"
             onClick={handleNavClick}
             className="flex items-center min-w-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg group"
-            aria-label="Arcade Fx Dashboard"
+            aria-label="Institutional EA dashboard"
           >
-            <div className="w-[48px] h-full flex items-center justify-center shrink-0">
-              <div className="w-9 h-9 min-w-[36px] min-h-[36px] rounded-lg bg-surface-secondary border border-border flex items-center justify-center overflow-hidden shrink-0 group-hover:scale-105 transition-transform duration-150">
-                <img
-                  src="/brand/arcade-fx-badge.png"
-                  alt="Arcade Fx"
-                  width={22}
-                  height={22}
-                  className="w-5.5 h-5.5 object-contain"
-                  onError={(e) => {
-                    e.currentTarget.src = '/assets/arcadefx-logo.svg';
-                  }}
-                />
-              </div>
-            </div>
+            <div className="w-[48px] h-full flex items-center justify-center shrink-0"><InstitutionalBrand compact imageClassName="h-7 w-7" className="h-9 w-9 justify-center rounded-lg bg-surface-secondary transition-transform duration-150 group-hover:scale-105" /></div>
             <span className="sidebar-label font-heading font-extrabold text-[15px] tracking-tight text-content-primary whitespace-nowrap overflow-hidden truncate pl-1">
-              Arcade Fx
+              <span className="block">Institutional EA</span>
+              <span className="block text-[10px] font-semibold text-content-muted">powered by arcade fx</span>
             </span>
           </NavLink>
         </div>
