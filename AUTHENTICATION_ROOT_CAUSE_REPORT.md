@@ -1,8 +1,14 @@
 # Authentication Root Cause Report
 
-## Confirmed finding
+## Current registration route finding
 
-The web frontend reads build-time settings from Vite. The earlier client implementation accessed settings by a runtime variable name (`import.meta.env[key]`). Vite's production replacement is designed around statically named properties such as `import.meta.env.VITE_SUPABASE_URL`; dynamic lookup can survive the build without the intended values and make the app report that Supabase is not configured. The current client uses statically named properties. The production build now completes and embeds the configured local production URL, public key, and site URL.
+The current portal router did not map `/register` to the existing signup page. It mapped `/auth/sign-up` and sent every unmatched path to the landing page. Vercel's SPA rewrite already serves `index.html` for direct paths, so this was an application route mapping defect rather than a missing Vercel rewrite. `/register` now renders the same `SignUpPage` as `/auth/sign-up`, preserving its existing validation, Supabase signup, verification, and `next` handling.
+
+The live browser tab could not be inspected through the available browser debugging connection, and Vercel deployment settings/logs were not available from this repository. Therefore the reported blank/flickering rendering itself, live bundle errors, and current production environment values remain unverified. The route defect explains why the requested registration interface was not selected by this app version; it does not establish a live runtime exception.
+
+## Previously corrected Vite configuration finding
+
+The web frontend reads build-time settings from Vite. An earlier client implementation accessed settings by a runtime variable name (`import.meta.env[key]`). Vite's production replacement is designed around statically named properties such as `import.meta.env.VITE_SUPABASE_URL`; dynamic lookup can survive the build without the intended values and make the app report that Supabase is not configured. The current client uses statically named properties. The production build completes and embeds the configured local production URL, public key, and site URL.
 
 The web configuration also validates that the URL belongs to the Institutional EA Supabase project and that the key is a public publishable/anon key. Missing settings and invalid settings produce a specific diagnostic. `VITE_PUBLIC_SITE_URL` is optional now; absent it, callbacks use the current browser origin.
 
