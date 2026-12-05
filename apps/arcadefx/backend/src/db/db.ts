@@ -1,11 +1,31 @@
 import fs from 'fs';
 import path from 'path';
+import { AsyncLocalStorage } from 'async_hooks';
+import { FINANCIAL_SCHEMA_SQL } from './financialSchema';
+
+class AsyncMutex {
+  private tail: Promise<void> = Promise.resolve();
+
+  async runExclusive<T>(work: () => Promise<T>): Promise<T> {
+    let release!: () => void;
+    const turn = new Promise<void>(resolve => { release = resolve; });
+    const previous = this.tail;
+    this.tail = previous.then(() => turn);
+    await previous;
+    try {
+      return await work();
+    } finally {
+      release();
+    }
+  }
+}
 
 export interface IDatabase {
   query<T = any>(sql: string, params?: any[]): Promise<T[]>;
   get<T = any>(sql: string, params?: any[]): Promise<T | undefined>;
   run(sql: string, params?: any[]): Promise<{ changes: number; lastInsertRowid?: number | bigint }>;
   exec(sql: string): Promise<void>;
+  transaction<T>(work: (database: IDatabase) => Promise<T>): Promise<T>;
   close(): Promise<void>;
 }
 
@@ -13,6 +33,8 @@ class SqlJsDatabaseWrapper implements IDatabase {
   private db: any;
   private filePath: string;
   private saveDebounceTimer: NodeJS.Timeout | null = null;
+  private readonly mutex = new AsyncMutex();
+  private readonly inTransaction = new AsyncLocalStorage<boolean>();
 
   constructor(db: any, filePath: string) {
     this.db = db;
@@ -47,16 +69,14 @@ class SqlJsDatabaseWrapper implements IDatabase {
   }
 
   async query<T = any>(sql: string, params: any[] = []): Promise<T[]> {
-    const stmt = this.db.prepare(sql);
-    const rows: T[] = [];
-    if (params.length > 0) {
-      stmt.bind(params);
-    }
-    while (stmt.step()) {
-      rows.push(stmt.getAsObject() as T);
-    }
-    stmt.free();
-    return rows;
+    return this.withLock(() => {
+      const stmt = this.db.prepare(sql);
+      const rows: T[] = [];
+      if (params.length > 0) stmt.bind(params);
+      while (stmt.step()) rows.push(stmt.getAsObject() as T);
+      stmt.free();
+      return rows;
+    });
   }
 
   async get<T = any>(sql: string, params: any[] = []): Promise<T | undefined> {
@@ -65,20 +85,41 @@ class SqlJsDatabaseWrapper implements IDatabase {
   }
 
   async run(sql: string, params: any[] = []): Promise<{ changes: number; lastInsertRowid?: number | bigint }> {
-    const stmt = this.db.prepare(sql);
-    if (params.length > 0) {
-      stmt.bind(params);
-    }
-    stmt.step();
-    stmt.free();
-    this.scheduleSave();
-    const rowsModified = this.db.getRowsModified();
-    return { changes: rowsModified };
+    return this.withLock(() => {
+      const stmt = this.db.prepare(sql);
+      if (params.length > 0) stmt.bind(params);
+      stmt.step();
+      stmt.free();
+      this.scheduleSave();
+      return { changes: this.db.getRowsModified() };
+    });
   }
 
   async exec(sql: string): Promise<void> {
-    this.db.exec(sql);
-    this.scheduleSave();
+    await this.withLock(() => {
+      this.db.exec(sql);
+      this.scheduleSave();
+    });
+  }
+
+  async transaction<T>(work: (database: IDatabase) => Promise<T>): Promise<T> {
+    return this.mutex.runExclusive(() => this.inTransaction.run(true, async () => {
+      this.db.exec('BEGIN IMMEDIATE');
+      try {
+        const result = await work(this);
+        this.db.exec('COMMIT');
+        this.scheduleSave();
+        return result;
+      } catch (error) {
+        this.db.exec('ROLLBACK');
+        throw error;
+      }
+    }));
+  }
+
+  private withLock<T>(work: () => T | Promise<T>): Promise<T> {
+    if (this.inTransaction.getStore()) return Promise.resolve(work());
+    return this.mutex.runExclusive(() => Promise.resolve(work()));
   }
 
   async close(): Promise<void> {
@@ -125,6 +166,37 @@ class PgDatabaseWrapper implements IDatabase {
 
   async exec(sql: string): Promise<void> {
     await this.pool.query(sql);
+  }
+
+  async transaction<T>(work: (database: IDatabase) => Promise<T>): Promise<T> {
+    const client = await this.pool.connect();
+    const transform = (sql: string) => this.transformSql(sql);
+    const session: IDatabase = {
+      query: async <R = any>(sql: string, params: any[] = []) => (await client.query(transform(sql), params)).rows as R[],
+      get: async <R = any>(sql: string, params: any[] = []) => {
+        const result = await client.query(transform(sql), params);
+        return result.rows[0] as R | undefined;
+      },
+      run: async (sql: string, params: any[] = []) => {
+        const result = await client.query(transform(sql), params);
+        return { changes: result.rowCount || 0 };
+      },
+      exec: async (sql: string) => { await client.query(sql); },
+      transaction: async () => { throw new Error('Nested database transactions are not supported.'); },
+      close: async () => { throw new Error('Cannot close a transaction-scoped database session.'); }
+    };
+
+    try {
+      await client.query('BEGIN');
+      const result = await work(session);
+      await client.query('COMMIT');
+      return result;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch { /* preserve original failure */ }
+      throw error;
+    } finally {
+      client.release();
+    }
   }
 
   async close(): Promise<void> {
@@ -319,6 +391,13 @@ export async function initDatabase(): Promise<IDatabase | null> {
     const db = await getDatabaseAsync();
     if (!db) return null;
     await db.exec(SCHEMA_SQL);
+    await db.exec(FINANCIAL_SCHEMA_SQL);
+    if (!(process.env.DATABASE_URL || process.env.SUPABASE_DB_URL) || process.env.NODE_ENV === 'test') {
+      await db.exec(`CREATE TRIGGER IF NOT EXISTS financial_ledger_no_update
+        BEFORE UPDATE ON financial_ledger_entries BEGIN SELECT RAISE(ABORT, 'Financial ledger entries are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS financial_ledger_no_delete
+        BEFORE DELETE ON financial_ledger_entries BEGIN SELECT RAISE(ABORT, 'Financial ledger entries are immutable'); END;`);
+    }
     const safeMigrations = [
       'ALTER TABLE raw_orders ADD COLUMN external_id TEXT',
       'ALTER TABLE reconstructed_positions ADD COLUMN current_price REAL',
@@ -353,6 +432,19 @@ export async function initDatabase(): Promise<IDatabase | null> {
         await db.exec(sql);
       } catch {
         // ignore if already exists
+      }
+    }
+    // Create zero-balance wallets for existing users without modifying any
+    // legacy account, transaction, subscription, or trade records.
+    const walletUsers = await db.query<{ id: string }>('SELECT id FROM users');
+    const { v4: uuidv4 } = require('uuid');
+    for (const walletUser of walletUsers) {
+      for (const currency of ['USD', 'KES']) {
+        await db.run(
+          `INSERT OR IGNORE INTO wallets (id, user_id, currency, balance_minor, reserved_minor, status)
+           VALUES (?, ?, ?, 0, 0, 'ACTIVE')`,
+          [uuidv4(), walletUser.id, currency]
+        );
       }
     }
     await seedInitialData(db);

@@ -7,17 +7,20 @@ import {
   Wallet, Workflow, type LucideIcon
 } from 'lucide-react';
 import { BottomSheet } from '../components/common/BottomSheet';
+import { WalletCenter } from '../components/dashboard/WalletCenter';
+import { DemoAccountCenter } from '../components/dashboard/DemoAccountCenter';
 import { useAccounts } from '../context/AccountContext';
 import { api } from '../services/api';
 import { ReconstructedTrade, TradingAccount } from '../types';
 
-type DashboardSection = 'overview' | 'accounts' | 'deposit' | 'withdraw' | 'transfer' | 'transactions' | 'platforms' | 'ea';
+type DashboardSection = 'overview' | 'accounts' | 'wallet' | 'deposit' | 'withdraw' | 'transfer' | 'transactions' | 'platforms' | 'ea';
 type AccountCategory = 'REAL' | 'DEMO' | 'EXTERNAL';
 type AccountAction = 'open' | 'details';
 
 const navigation: Array<{ id: DashboardSection; label: string; icon: LucideIcon }> = [
   { id: 'overview', label: 'Overview', icon: LayoutDashboard },
   { id: 'accounts', label: 'My accounts', icon: BriefcaseBusiness },
+  { id: 'wallet', label: 'Internal wallet', icon: Wallet },
   { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
   { id: 'withdraw', label: 'Withdraw', icon: ArrowUpRight },
   { id: 'transfer', label: 'Transfer', icon: ArrowLeftRight },
@@ -133,6 +136,7 @@ export const DashboardPage: React.FC = () => {
   const sectionCopy: Record<DashboardSection, { eyebrow: string; title: string; description: string }> = {
     overview: { eyebrow: 'Personal area', title: 'Overview', description: 'Manage your trading accounts, platforms, and Institutional EA services from one place.' },
     accounts: { eyebrow: 'Account management', title: 'My accounts', description: 'Keep real, demo, and externally linked MT5 accounts clearly separated.' },
+    wallet: { eyebrow: 'Internal funds', title: 'Wallets', description: 'Manage separate USD and KES internal wallet records, manual funding requests, and wallet transfers.' },
     deposit: { eyebrow: 'Account funding', title: 'Deposit', description: 'Deposit workflows will connect to the contracted broker and supported payment provider.' },
     withdraw: { eyebrow: 'Account funding', title: 'Withdraw', description: 'Review withdrawal eligibility and status after provider integration is available.' },
     transfer: { eyebrow: 'Move funds', title: 'Transfer between accounts', description: 'Transfers will be limited to verified accounts and broker-supported routes.' },
@@ -231,8 +235,11 @@ export const DashboardPage: React.FC = () => {
             {(['REAL', 'DEMO', 'EXTERNAL'] as const).map(kind => <button key={kind} role="tab" aria-selected={category === kind} onClick={() => setCategory(kind)} className={`rounded-lg px-3 py-2 text-xs font-bold transition ${category === kind ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'}`}>{kind === 'EXTERNAL' ? `External MT5 (${categorizedAccounts.EXTERNAL.length})` : `${kind} (${categorizedAccounts[kind].length})`}</button>)}
           </div>
         </div>
-        {category === 'EXTERNAL' ? <div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-foreground">Existing external connections</h2><p className="text-sm text-muted-foreground">This keeps current MT5 pairing compatible while broker-managed accounts are prepared.</p></div><Link to="/bridge" className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Connect MT5 <ExternalLink size={15} /></Link></div>{isLoadingAccounts && accounts.length === 0 ? <p className="rounded-xl bg-surface p-5 text-sm text-muted-foreground">Loading linked accounts…</p> : categorizedAccounts.EXTERNAL.length ? <><div className="flex justify-end"><button type="button" onClick={() => setShowNumbers(value => !value)} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-surface-elevated" aria-label={showNumbers ? 'Hide account numbers' : 'Show account numbers'}>{showNumbers ? <EyeOff size={16} /> : <Eye size={16} />}{showNumbers ? 'Hide numbers' : 'Show numbers'}</button></div>{renderExistingAccounts(categorizedAccounts.EXTERNAL)}</> : <div className="rounded-2xl border border-dashed border-border-strong p-7 text-center"><p className="font-bold text-foreground">No external MT5 accounts connected</p><p className="mt-1 text-sm text-muted-foreground">Connect an existing terminal to sync account details and trades.</p></div>}</div> : <div className="space-y-4">{scopedAccounts.length > 0 && renderExistingAccounts(scopedAccounts)}{scopedAccounts.length === 0 && <FutureAccountCard category={category} onOpen={() => openAction('open')} />}{category === 'DEMO' && scopedAccounts.length > 0 && <button onClick={() => openAction('open')} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground"><Plus size={16} />Open another demo</button>}<IntegrationStatus title={`${category === 'DEMO' ? 'Demo provisioning' : 'Real account provisioning'} is being prepared`} description={`${category === 'DEMO' ? 'Virtual balances must come from the broker sandbox/demo API or a separately designed, isolated simulator.' : 'Real accounts require broker-confirmed creation and verified customer eligibility.'} Existing external MT5 accounts are not automatically moved into this category.`} needed="provider account API and test environment" /></div>}
+        {category === 'DEMO' && <DemoAccountCenter />}
+        {category === 'EXTERNAL' ? <div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-foreground">Existing external connections</h2><p className="text-sm text-muted-foreground">This keeps current MT5 pairing compatible while broker-managed accounts are prepared.</p></div><Link to="/bridge" className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Connect MT5 <ExternalLink size={15} /></Link></div>{isLoadingAccounts && accounts.length === 0 ? <p className="rounded-xl bg-surface p-5 text-sm text-muted-foreground">Loading linked accounts…</p> : categorizedAccounts.EXTERNAL.length ? <><div className="flex justify-end"><button type="button" onClick={() => setShowNumbers(value => !value)} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-surface-elevated" aria-label={showNumbers ? 'Hide account numbers' : 'Show account numbers'}>{showNumbers ? <EyeOff size={16} /> : <Eye size={16} />}{showNumbers ? 'Hide numbers' : 'Show numbers'}</button></div>{renderExistingAccounts(categorizedAccounts.EXTERNAL)}</> : <div className="rounded-2xl border border-dashed border-border-strong p-7 text-center"><p className="font-bold text-foreground">No external MT5 accounts connected</p><p className="mt-1 text-sm text-muted-foreground">Connect an existing terminal to sync account details and trades.</p></div>}</div> : <div className="space-y-4">{scopedAccounts.length > 0 && renderExistingAccounts(scopedAccounts)}{category === 'REAL' && scopedAccounts.length === 0 && <FutureAccountCard category={category} onOpen={() => openAction('open')} />}{category === 'REAL' && <IntegrationStatus title="Real account provisioning is being prepared" description="Real accounts require broker-confirmed creation and verified customer eligibility. Existing external MT5 accounts are not automatically moved into this category." needed="provider account API and test environment" />}</div>}
       </div>}
+
+      {section === 'wallet' && <WalletCenter />}
 
       {(['deposit', 'withdraw', 'transfer'] as const).includes(section as 'deposit' | 'withdraw' | 'transfer') && <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
         <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">

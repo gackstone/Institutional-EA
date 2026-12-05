@@ -33,6 +33,8 @@ import complianceRoutes from './routes/compliance.routes';
 import downloadsRoutes from './routes/downloads.routes';
 import orderBookRoutes from './routes/orderbook.routes';
 import cryptoPaymentRoutes from './routes/cryptoPayment.routes';
+import financialRoutes from './routes/financial.routes';
+import demoAccountRoutes from './routes/demoAccounts.routes';
 
 const app = express();
 
@@ -181,6 +183,8 @@ const routePairs = [
   ['/downloads', downloadsRoutes],
   ['/orderbook', orderBookRoutes],
   ['/payments/crypto', cryptoPaymentRoutes],
+  ['/financial', financialRoutes],
+  ['/demo-accounts', demoAccountRoutes],
   ['/crypto-payments', cryptoPaymentRoutes]
 ] as const;
 

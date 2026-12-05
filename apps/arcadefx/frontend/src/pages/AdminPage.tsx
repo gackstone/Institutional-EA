@@ -22,9 +22,10 @@ import {
 } from 'lucide-react';
 import { APP_NAME, BOT_NAME } from '../config/appConfig';
 import { AdminCryptoPaymentsTab } from '../components/admin/AdminCryptoPaymentsTab';
+import { FinancialManagementTab } from '../components/admin/FinancialManagementTab';
 
 export const AdminPage: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'instances' | 'audit' | 'support' | 'crypto-payments'>('overview');
+  const [activeTab, setActiveTab] = useState<'overview' | 'users' | 'instances' | 'audit' | 'support' | 'crypto-payments' | 'financial'>('overview');
   const [adminData, setAdminData] = useState<any | null>(null);
   const [usersList, setUsersList] = useState<any[]>([]);
   const [auditLogs, setAuditLogs] = useState<any[]>([]);
@@ -170,6 +171,7 @@ export const AdminPage: React.FC = () => {
           { id: 'overview', label: 'Fleet Health & Metrics', icon: Activity },
           { id: 'users', label: 'Users & Subscriptions', icon: Users },
           { id: 'crypto-payments', label: 'Binance USDT Payments', icon: Wallet },
+          { id: 'financial', label: 'Wallet Operations', icon: Wallet },
           { id: 'audit', label: 'Searchable Audit Log', icon: FileText },
           { id: 'support', label: 'Support & Event Inspection', icon: Sliders }
         ].map(t => {
@@ -411,6 +413,7 @@ export const AdminPage: React.FC = () => {
 
       {/* TAB: BINANCE USDT (TRC20) PAYMENTS */}
       {activeTab === 'crypto-payments' && <AdminCryptoPaymentsTab />}
+      {activeTab === 'financial' && <FinancialManagementTab />}
 
       {/* GLOBAL KILL SWITCH CONFIRMATION MODAL */}
       {showGlobalKillModal && (

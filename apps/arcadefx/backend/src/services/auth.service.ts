@@ -94,6 +94,15 @@ export class AuthService {
       [userId, email, firstName, lastName, timezone, currency, tier, role]
     );
 
+    // New users receive distinct zero-balance wallets; no currency conversion occurs.
+    for (const walletCurrency of ['USD', 'KES']) {
+      await db.run(
+        `INSERT OR IGNORE INTO wallets (id, user_id, currency, balance_minor, reserved_minor, status)
+         VALUES (?, ?, ?, 0, 0, 'ACTIVE')`,
+        [uuidv4(), userId, walletCurrency]
+      );
+    }
+
     // Create user profile
     await db.run(
       `INSERT INTO user_profiles (id, user_id, bio, favorite_pairs, preferred_sessions, max_daily_risk_pct)

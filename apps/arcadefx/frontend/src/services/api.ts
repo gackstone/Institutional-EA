@@ -509,6 +509,44 @@ class ApiClient {
     return { accounts: (data as TradingAccount[]) || [] };
   }
 
+  async getWallets() {
+    return this.request<{ enabled: boolean; wallets: Array<{ id: string; currency: 'KES' | 'USD'; balance: string; available: string; reserved: string; status: string }> }>('/financial/wallets');
+  }
+
+  async getWalletPaymentMethods(kind: 'DEPOSIT' | 'WITHDRAWAL' = 'DEPOSIT') {
+    return this.request<{ methods: Array<{ id: string; code: string; label: string; instructions: string; currency: 'KES' | 'USD'; kind: string; minAmount: string; maxAmount: string | null }> }>(`/financial/payment-methods?kind=${kind}`);
+  }
+
+  async getWalletTransactions(params: Record<string, any> = {}) {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') search.set(key, String(value)); });
+    return this.request<{ transactions: any[]; pagination: any }>(`/financial/transactions?${search.toString()}`);
+  }
+
+  async submitWalletDeposit(payload: any, idempotencyKey: string) {
+    return this.request('/financial/deposits', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
+  async submitWalletWithdrawal(payload: any, idempotencyKey: string) {
+    return this.request('/financial/withdrawals', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
+  async transferWallets(payload: any, idempotencyKey: string) {
+    return this.request('/financial/transfers', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
+  async getFinancialAdminSummary() { return this.request('/financial/admin/summary'); }
+  async getFinancialAdminQueue() { return this.request('/financial/admin/queue'); }
+  async reviewFinancialDeposit(id: string, payload: any) { return this.request(`/financial/admin/deposits/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }); }
+  async reviewFinancialWithdrawal(id: string, payload: any) { return this.request(`/financial/admin/withdrawals/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }); }
+  async saveWalletPaymentMethod(payload: any) { return this.request('/financial/admin/payment-methods', { method: 'POST', body: JSON.stringify(payload) }); }
+
+  async getDemoAccounts() { return this.request<{ accounts: any[] }>('/demo-accounts'); }
+  async createDemoAccount(payload: any) { return this.request('/demo-accounts', { method: 'POST', body: JSON.stringify(payload) }); }
+  async renameDemoAccount(id: string, name: string) { return this.request(`/demo-accounts/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }); }
+  async resetDemoAccount(id: string) { return this.request(`/demo-accounts/${id}/reset`, { method: 'POST' }); }
+  async closeDemoAccount(id: string) { return this.request(`/demo-accounts/${id}`, { method: 'DELETE' }); }
+
   async updateAccount(id: string, body: any) {
     if (USE_CUSTOM_BACKEND) {
       return this.request(`/accounts/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
