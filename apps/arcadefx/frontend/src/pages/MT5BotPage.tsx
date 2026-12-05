@@ -25,7 +25,6 @@ import { api } from '../services/api';
 import { useAccounts } from '../context/AccountContext';
 import { ReconstructedTrade } from '../types';
 import { COMPANION_DOWNLOAD_CONFIG } from '../config/download';
-import { REGISTRATION_URL } from '../config/appConfig';
 import {
   formatSignedCurrency,
   getFinancialColorClass,
@@ -109,7 +108,31 @@ export const MT5BotPage: React.FC = () => {
     setTimeout(() => setCopiedSha(false), 2000);
   };
 
-  const handleDownloadInstaller = () => window.location.assign(REGISTRATION_URL);
+  const handleDownloadInstaller = async (e?: React.MouseEvent) => {
+    if (e) e.preventDefault();
+    setIsDownloading(true);
+    setDownloadError(null);
+    try {
+      const res = await fetch('/api/downloads/mt5-companion');
+      const data = await res.json();
+      if (!res.ok || !data.success || !data.downloadUrl) {
+        throw new Error(data?.error?.message || 'Installer download is temporarily unavailable.');
+      }
+      setReleaseInfo(data);
+      const link = document.createElement('a');
+      link.href = data.downloadUrl;
+      link.setAttribute('download', data.installerFilename || COMPANION_DOWNLOAD_CONFIG.installerFilename);
+      link.setAttribute('rel', 'noopener noreferrer');
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    } catch (err: any) {
+      console.error('Download execution error:', err);
+      setDownloadError(err.message || 'Download failed. Please try again.');
+    } finally {
+      setIsDownloading(false);
+    }
+  };
 
   // Fetch Instances
   const loadFleet = useCallback(async () => {

@@ -6,7 +6,7 @@
   "outputDirectory": "dist",
   "redirects": [
     { "source": "/downloads", "destination": "/", "permanent": false },
-    { "source": "/pricing", "destination": "/register", "permanent": false }
+    { "source": "/pricing", "destination": "/#pricing", "permanent": false }
   ],
   "rewrites": [
     {

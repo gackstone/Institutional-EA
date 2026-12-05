@@ -4,7 +4,6 @@ import { MetaHead } from '../components/common/MetaHead';
 import { PublicNavbar } from '../components/public/PublicNavbar';
 import { PublicFooter } from '../components/public/PublicFooter';
 import { ShieldAlert, Home, LogIn, LayoutDashboard, ArrowLeft } from 'lucide-react';
-import { REGISTRATION_URL } from '../config/appConfig';
 
 export const NotFoundPage: React.FC = () => {
   return (
@@ -51,13 +50,13 @@ export const NotFoundPage: React.FC = () => {
               <span>Return to Homepage</span>
             </Link>
 
-            <a
-              href={REGISTRATION_URL}
+            <Link
+              to="/login"
               className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-content-muted hover:text-content-primary text-xs font-semibold transition"
             >
               <LogIn className="w-4 h-4" aria-hidden="true" />
               <span>Sign In with Existing Account</span>
-            </a>
+            </Link>
           </div>
         </div>
       </main>

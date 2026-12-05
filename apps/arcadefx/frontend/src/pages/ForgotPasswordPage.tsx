@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { supabase } from '../lib/supabase';
 import { Mail, CheckCircle2, ArrowLeft, Loader2 } from 'lucide-react';
 import { AuthLayout } from '../components/auth/AuthLayout';
-import { REGISTRATION_URL } from '../config/appConfig';
 
 export const ForgotPasswordPage: React.FC = () => {
   const [email, setEmail] = useState<string>('');
@@ -139,12 +138,12 @@ export const ForgotPasswordPage: React.FC = () => {
               <span>Back to Log In</span>
             </Link>
 
-            <a
-              href={REGISTRATION_URL}
+            <Link
+              to="/register"
               className="text-content-muted hover:text-content-primary transition"
             >
               Need an account?
-            </a>
+            </Link>
           </div>
         </>
       )}

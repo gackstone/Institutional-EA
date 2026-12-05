@@ -1,7 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
-import { REGISTRATION_URL } from '../config/appConfig';
 import { PublicNavbar } from '../components/public/PublicNavbar';
 import { PublicFooter } from '../components/public/PublicFooter';
 import {
@@ -180,13 +179,13 @@ export const SecurityPage: React.FC = () => {
             Get started in seconds with complete peace of mind.
           </p>
           <div className="flex justify-center gap-3 pt-2">
-            <a
-              href={REGISTRATION_URL}
+            <Link
+              to="/register"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-xs shadow-md transition"
             >
               <span>Create Free Account</span>
               <ArrowRight className="w-4 h-4" />
-            </a>
+            </Link>
           </div>
         </div>
       </main>
