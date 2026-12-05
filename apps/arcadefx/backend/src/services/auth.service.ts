@@ -206,7 +206,11 @@ export class AuthService {
     } catch (err: any) {
       // Network/configuration error contacting Supabase — not a token invalidity
       if (process.env.NODE_ENV !== 'test') {
-        console.warn(`[Auth] Supabase verification exception — treating as SUPABASE_VERIFICATION_FAILED`);
+        const diagnostic = String(err?.message || err?.name || 'unknown verification error')
+          .replace(/Bearer\s+\S+/gi, 'Bearer [redacted]')
+          .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted token]')
+          .slice(0, 300);
+        console.error(`[Auth] Supabase verification exception — treating as SUPABASE_VERIFICATION_FAILED: ${diagnostic}`);
       }
       supabaseFailureReason = 'SUPABASE_VERIFICATION_FAILED';
     }

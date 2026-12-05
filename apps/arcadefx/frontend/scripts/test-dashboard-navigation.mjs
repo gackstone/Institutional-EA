@@ -5,22 +5,21 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const page = fs.readFileSync(path.join(root, 'src/pages/DashboardPage.tsx'), 'utf8');
-const wallet = fs.readFileSync(path.join(root, 'src/components/dashboard/WalletCenter.tsx'), 'utf8');
+const app = fs.readFileSync(path.join(root, 'src/App.tsx'), 'utf8');
 const css = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
-const expected = ['overview', 'accounts', 'wallet', 'deposit', 'withdraw', 'transfer', 'transactions', 'platforms', 'ea'];
+const expected = ['overview', 'accounts'];
 
 for (const id of expected) assert.match(page, new RegExp(`id: '${id}'`), `Missing navigation section ${id}`);
-assert.equal((page.match(/id: '(?:overview|accounts|wallet|deposit|withdraw|transfer|transactions|platforms|ea)'/g) || []).length, 9, 'Navigation must contain exactly nine section entries');
-assert.match(page, /onClick=\{\(\) => \{ pauseNavigationAfterInteraction\(\); setSection\(item\.id\); \}\}/, 'Navigation click must change to the selected section');
-assert.match(page, /document\.hidden/, 'Auto movement must pause while the page is hidden');
-assert.match(page, /prefers-reduced-motion: reduce/, 'Auto movement must honor reduced motion');
-assert.match(page, /onPointerEnter[\s\S]*onPointerLeave[\s\S]*onFocusCapture[\s\S]*onTouchStart[\s\S]*onTouchMove[\s\S]*onTouchEnd/, 'Pointer, keyboard and touch interactions must pause movement');
-for (const [section, panel] of [['deposit', 'deposit'], ['withdraw', 'withdraw'], ['transfer', 'transfer'], ['transactions', 'history']]) {
-  assert.match(page, new RegExp(`section === '${section}' \\? '${panel}'`), `Dashboard section ${section} must open the ${panel} wallet panel`);
+assert.equal((page.match(/id: '(?:overview|accounts)'/g) || []).length, 2, 'Navigation must retain only Overview and My accounts');
+for (const label of ['Trading Platform', 'Institutional EA', 'Internal wallet', 'Deposit', 'Transfers', 'Transactions']) {
+  assert.ok(!page.includes(`label: '${label}'`), `Removed dashboard tab ${label} must not remain`);
 }
-assert.match(wallet, /Filter by transaction type/);
-assert.match(wallet, /Filter by status/);
-assert.match(wallet, /Filter by currency/);
+assert.match(page, /Trading access/);
+assert.match(page, /provider setup placeholder/);
+for (const route of ['/wallet', '/deposit', '/withdraw', '/transfers', '/transactions', '/platforms', '/trading-platform', '/institutional-ea']) {
+  assert.match(app, new RegExp(`path="${route}" element=\{<Navigate to="/dashboard" replace \/>\}`), `Legacy route ${route} should redirect to the dashboard`);
+}
+assert.match(page, /accountsError[\s\S]*Retry/);
 assert.match(css, /\.dashboard-section-nav \{[^}]*scroll-behavior: smooth/s);
 assert.match(css, /@media \(prefers-reduced-motion: reduce\)[\s\S]*\.dashboard-section-nav \{ scroll-behavior: auto; \}/);
-console.log('Dashboard navigation contract passed: nine sections, wallet destinations, interaction pauses, overflow scrolling, and reduced motion.');
+console.log('Dashboard navigation contract passed: retained sections, retired-route redirects, Withdraw placeholder, account retry, and responsive nav styling.');
