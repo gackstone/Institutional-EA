@@ -152,6 +152,15 @@ export const App: React.FC = () => {
         >
           {/* Core Product Pillars */}
           <Route path="/dashboard" element={<DashboardPage />} />
+          {/* Retired dashboard workflow URLs return to the remaining overview. */}
+          <Route path="/wallet" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/deposit" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/withdraw" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/transfers" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/transactions" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/platforms" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/trading-platform" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/institutional-ea" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard/insights" element={<DashboardAnalyticsPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/intelligence" element={<IntelligenceRedirect />} />
