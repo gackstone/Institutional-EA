@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS wallet_payment_methods (
   instructions TEXT NOT NULL,
   currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
   kind TEXT NOT NULL DEFAULT 'DEPOSIT' CHECK (kind IN ('DEPOSIT', 'WITHDRAWAL', 'BOTH')),
-  is_active INTEGER NOT NULL DEFAULT 1,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
   min_amount_minor BIGINT NOT NULL DEFAULT 0,
   max_amount_minor BIGINT,
   created_by TEXT REFERENCES users(id) ON DELETE SET NULL,

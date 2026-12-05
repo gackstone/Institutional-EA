@@ -1,0 +1,21 @@
+-- NO AUTOMATIC ROLLBACK IS PROVIDED.
+-- Financial records and completed transactions must be preserved. Do not DROP,
+-- TRUNCATE, delete wallets, or reverse completed payouts/transfers as a rollback.
+--
+-- Immediate containment: set FINANCIAL_OPERATIONS_ENABLED=false in the backend
+-- deployment environment, then restart/redeploy the backend. This is an
+-- operator action, not a SQL mutation. Keep WALLET_PAYOUT_ENCRYPTION_KEY stable
+-- so pending payout details remain decryptable.
+--
+-- For a schema issue: stop financial writes; preserve a database backup; inspect
+-- 01 and 04; prepare a reviewed forward-fix migration. If a policy is unsafe,
+-- disable the affected client access policy with a narrowly scoped reviewed SQL
+-- change, retaining all rows. Restore application operation only after 05 and
+-- 04 verify cleanly.
+--
+-- For a bad approved credit or recorded payout, create a new reviewed,
+-- balanced correcting ledger transaction and audit entry. Never edit or delete
+-- the original ledger rows. Actual payouts must be reconciled with the external
+-- payment record before any correction.
+
+SELECT 'Rollback is intentionally manual and non-destructive. Keep financial operations disabled until reviewed recovery is complete.' AS operator_guidance;

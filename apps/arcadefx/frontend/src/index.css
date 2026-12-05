@@ -789,6 +789,18 @@ a.platform-download-card:hover { transform: translateY(-2px); background: #151a2
 }
 @media (prefers-reduced-motion: reduce) { .companion-laptop { animation: none; } }
 
+/* Auto-gliding dashboard tabs remain user-controlled and honor reduced motion. */
+.dashboard-section-nav { scrollbar-width: none; scroll-behavior: smooth; overscroll-behavior-x: contain; }
+.dashboard-section-nav::-webkit-scrollbar { display: none; }
+.dashboard-section-link { transition: color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
+.dashboard-section-link:hover { transform: translateY(-1px); }
+.dashboard-section-link:focus-visible { outline: 2px solid hsl(var(--primary)); outline-offset: 2px; }
+.dashboard-section-link[aria-current="page"] { box-shadow: 0 5px 18px rgb(37 99 235 / 18%); }
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-section-nav { scroll-behavior: auto; }
+  .dashboard-section-link, .dashboard-section-link:hover { transition: none; transform: none; }
+}
+
 /* Custom Scrollbar for Carousel & Lists */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

@@ -127,7 +127,7 @@ export class WalletService {
   static async getPaymentMethods(kind?: 'DEPOSIT' | 'WITHDRAWAL') {
     const db = await getDatabaseAsync();
     const rows = await db.query<any>(
-      `SELECT * FROM wallet_payment_methods WHERE is_active = 1 AND (kind = 'BOTH' OR kind = ?) ORDER BY currency, label`,
+      `SELECT * FROM wallet_payment_methods WHERE is_active = TRUE AND (kind = 'BOTH' OR kind = ?) ORDER BY currency, label`,
       [kind || 'DEPOSIT']
     );
     return rows.map(row => ({
@@ -148,7 +148,7 @@ export class WalletService {
       await ensureWallets(tx, userId);
       const wallet = await tx.get<any>('SELECT * FROM wallets WHERE user_id = ? AND currency = ?', [userId, input.currency]);
       if (!wallet || wallet.status !== 'ACTIVE') throw new WalletError('Wallet is unavailable.', 409, 'WALLET_NOT_ACTIVE');
-      const method = await tx.get<any>(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = 1 AND currency = ? AND kind IN ('DEPOSIT', 'BOTH')`, [input.methodId, input.currency]);
+      const method = await tx.get<any>(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = TRUE AND currency = ? AND kind IN ('DEPOSIT', 'BOTH')`, [input.methodId, input.currency]);
       if (!method) throw new WalletError('That deposit method is unavailable for this wallet currency.', 400, 'PAYMENT_METHOD_UNAVAILABLE');
       if (input.amountMinor < Number(method.min_amount_minor || 0) || (method.max_amount_minor != null && input.amountMinor > Number(method.max_amount_minor))) throw new WalletError('Amount is outside the configured deposit limits.');
       const id = uuidv4();
@@ -173,7 +173,7 @@ export class WalletService {
       await ensureWallets(tx, userId);
       const wallet = await tx.get<any>('SELECT * FROM wallets WHERE user_id = ? AND currency = ?', [userId, input.currency]);
       if (!wallet) throw new WalletError('Wallet is unavailable.', 409, 'WALLET_NOT_ACTIVE');
-      const method = await tx.get<any>(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = 1 AND currency = ? AND kind IN ('WITHDRAWAL', 'BOTH')`, [input.methodId, input.currency]);
+      const method = await tx.get<any>(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = TRUE AND currency = ? AND kind IN ('WITHDRAWAL', 'BOTH')`, [input.methodId, input.currency]);
       if (!method) throw new WalletError('That withdrawal method is unavailable for this wallet currency.', 400, 'PAYOUT_METHOD_UNAVAILABLE');
       if (input.amountMinor < Number(method.min_amount_minor || 0) || (method.max_amount_minor != null && input.amountMinor > Number(method.max_amount_minor))) throw new WalletError('Amount is outside the configured withdrawal limits.');
       const reserved = await tx.run(`UPDATE wallets SET reserved_minor = reserved_minor + ?, updated_at = CURRENT_TIMESTAMP
@@ -320,11 +320,11 @@ export class WalletService {
         const previous = await tx.get<any>('SELECT * FROM wallet_payment_methods WHERE id = ?', [input.id]);
         if (!previous) throw new WalletError('Payment method was not found.', 404, 'PAYMENT_METHOD_NOT_FOUND');
         await tx.run(`UPDATE wallet_payment_methods SET code = ?, label = ?, instructions = ?, currency = ?, kind = ?, is_active = ?, min_amount_minor = ?, max_amount_minor = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
-          [code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive === false ? 0 : 1, input.minAmountMinor, input.maxAmountMinor ?? null, id]);
+          [code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive !== false, input.minAmountMinor, input.maxAmountMinor ?? null, id]);
         await this.writeAdminAudit(tx, adminId, null, null, 'PAYMENT_METHOD_UPDATED', JSON.stringify({ code: previous.code, active: previous.is_active }), JSON.stringify({ code, active: input.isActive !== false }), 'Payment method configuration updated');
       } else {
         await tx.run(`INSERT INTO wallet_payment_methods (id, code, label, instructions, currency, kind, is_active, min_amount_minor, max_amount_minor, created_by)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive === false ? 0 : 1, input.minAmountMinor, input.maxAmountMinor ?? null, adminId]);
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive !== false, input.minAmountMinor, input.maxAmountMinor ?? null, adminId]);
         await this.writeAdminAudit(tx, adminId, null, null, 'PAYMENT_METHOD_CREATED', null, JSON.stringify({ code, currency: input.currency, kind: input.kind }), 'Payment method configuration created');
       }
     });

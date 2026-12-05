@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Activity, ArrowDownLeft, ArrowLeftRight, ArrowUpRight, BarChart3, BadgeCheck,
@@ -9,6 +9,7 @@ import {
 import { BottomSheet } from '../components/common/BottomSheet';
 import { WalletCenter } from '../components/dashboard/WalletCenter';
 import { DemoAccountCenter } from '../components/dashboard/DemoAccountCenter';
+import { DashboardFinancialSummary } from '../components/dashboard/DashboardFinancialSummary';
 import { useAccounts } from '../context/AccountContext';
 import { api } from '../services/api';
 import { ReconstructedTrade, TradingAccount } from '../types';
@@ -23,9 +24,9 @@ const navigation: Array<{ id: DashboardSection; label: string; icon: LucideIcon 
   { id: 'wallet', label: 'Internal wallet', icon: Wallet },
   { id: 'deposit', label: 'Deposit', icon: ArrowDownLeft },
   { id: 'withdraw', label: 'Withdraw', icon: ArrowUpRight },
-  { id: 'transfer', label: 'Transfer', icon: ArrowLeftRight },
+  { id: 'transfer', label: 'Transfers', icon: ArrowLeftRight },
   { id: 'transactions', label: 'Transactions', icon: FileClock },
-  { id: 'platforms', label: 'Trading platforms', icon: Monitor },
+  { id: 'platforms', label: 'Trading Platform', icon: Monitor },
   { id: 'ea', label: 'Institutional EA', icon: Workflow }
 ];
 
@@ -93,6 +94,45 @@ export const DashboardPage: React.FC = () => {
   const [trades, setTrades] = useState<ReconstructedTrade[]>([]);
   const [tradesLoading, setTradesLoading] = useState(true);
   const [tradeError, setTradeError] = useState(false);
+  const sectionNavRef = useRef<HTMLElement | null>(null);
+  const navigationPausedRef = useRef(false);
+  const resumeNavigationTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const nav = sectionNavRef.current;
+    if (!nav) return;
+    const timer = window.setInterval(() => {
+      if (document.hidden || navigationPausedRef.current || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const items = Array.from(nav.querySelectorAll<HTMLElement>('[data-nav-section]'));
+      const maxScroll = nav.scrollWidth - nav.clientWidth;
+      if (maxScroll < 8 || items.length < 2) return;
+      const current = nav.scrollLeft;
+      const navLeft = nav.getBoundingClientRect().left;
+      const positions = items.map(item => ({ item, left: item.getBoundingClientRect().left - navLeft + current }));
+      const next = positions.find(position => position.left > current + 28);
+      const previous = [...positions].reverse().find(position => position.left < current - 28);
+      const forwardTarget = next ? next.left : maxScroll;
+      const backwardTarget = previous ? previous.left : 0;
+      const goForward = current >= maxScroll - 8 ? false : current <= 8 ? true : (nav.dataset.slideDirection !== 'backward');
+      const target = goForward ? forwardTarget : backwardTarget;
+      nav.dataset.slideDirection = goForward && forwardTarget < maxScroll - 8 ? 'forward' : !goForward && backwardTarget > 8 ? 'backward' : goForward ? 'backward' : 'forward';
+      nav.scrollTo({ left: Math.max(0, Math.min(maxScroll, target)), behavior: 'smooth' });
+    }, 3600);
+    return () => {
+      window.clearInterval(timer);
+      if (resumeNavigationTimerRef.current !== null) window.clearTimeout(resumeNavigationTimerRef.current);
+    };
+  }, []);
+
+  const pauseNavigationAfterInteraction = () => {
+    navigationPausedRef.current = true;
+    if (resumeNavigationTimerRef.current !== null) window.clearTimeout(resumeNavigationTimerRef.current);
+    resumeNavigationTimerRef.current = window.setTimeout(() => { navigationPausedRef.current = false; }, 6000);
+  };
+  const resumeNavigationWhenPointerLeaves = () => {
+    if (sectionNavRef.current?.contains(document.activeElement)) return;
+    navigationPausedRef.current = false;
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -135,13 +175,13 @@ export const DashboardPage: React.FC = () => {
 
   const sectionCopy: Record<DashboardSection, { eyebrow: string; title: string; description: string }> = {
     overview: { eyebrow: 'Personal area', title: 'Overview', description: 'Manage your trading accounts, platforms, and Institutional EA services from one place.' },
-    accounts: { eyebrow: 'Account management', title: 'My accounts', description: 'Keep real, demo, and externally linked MT5 accounts clearly separated.' },
+    accounts: { eyebrow: 'Account management', title: 'My accounts', description: 'Manage virtual ArcadeFX demo accounts separately from real and externally linked MT5 accounts.' },
     wallet: { eyebrow: 'Internal funds', title: 'Wallets', description: 'Manage separate USD and KES internal wallet records, manual funding requests, and wallet transfers.' },
-    deposit: { eyebrow: 'Account funding', title: 'Deposit', description: 'Deposit workflows will connect to the contracted broker and supported payment provider.' },
-    withdraw: { eyebrow: 'Account funding', title: 'Withdraw', description: 'Review withdrawal eligibility and status after provider integration is available.' },
-    transfer: { eyebrow: 'Move funds', title: 'Transfer between accounts', description: 'Transfers will be limited to verified accounts and broker-supported routes.' },
-    transactions: { eyebrow: 'Activity', title: 'Transaction history', description: 'Funding transactions will appear here after the broker integration is connected.' },
-    platforms: { eyebrow: 'Trading access', title: 'Trading platforms', description: 'Connect your existing MT5 desktop terminal or use a supported broker platform.' },
+    deposit: { eyebrow: 'Internal wallet', title: 'Deposit', description: 'Submit a manual deposit request for independent administrator review.' },
+    withdraw: { eyebrow: 'Internal wallet', title: 'Withdraw', description: 'Request a withdrawal from available wallet funds; payout is processed manually after review.' },
+    transfer: { eyebrow: 'Internal wallet', title: 'Wallet transfers', description: 'Move funds only between eligible same-currency wallets owned by you.' },
+    transactions: { eyebrow: 'Internal wallet', title: 'Transaction history', description: 'Review internal wallet deposits, withdrawals, and transfers.' },
+    platforms: { eyebrow: 'Trading access', title: 'Trading Platform', description: 'Connect your existing MT5 desktop terminal or use a supported broker platform.' },
     ea: { eyebrow: 'Optional trading service', title: 'Institutional EA', description: 'Manage your EA service independently from your trading account ownership.' }
   };
   const current = sectionCopy[section];
@@ -195,14 +235,15 @@ export const DashboardPage: React.FC = () => {
         </div>
       </header>
 
-      <nav aria-label="Personal area" className="-mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 pb-2">
+      <nav ref={sectionNavRef} aria-label="Personal area" onPointerEnter={() => { navigationPausedRef.current = true; }} onPointerLeave={resumeNavigationWhenPointerLeaves} onFocusCapture={() => { navigationPausedRef.current = true; }} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) resumeNavigationWhenPointerLeaves(); }} onTouchStart={pauseNavigationAfterInteraction} onTouchMove={pauseNavigationAfterInteraction} onTouchEnd={pauseNavigationAfterInteraction} className="dashboard-section-nav -mx-1 flex gap-1 overflow-x-auto border-b border-border px-1 pb-2">
         {navigation.map(item => {
           const Icon = item.icon;
-          return <button key={item.id} onClick={() => setSection(item.id)} aria-current={section === item.id ? 'page' : undefined} className={`inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition ${section === item.id ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-surface-elevated hover:text-foreground'}`}><Icon size={16} />{item.label}</button>;
+          return <button key={item.id} data-nav-section onClick={() => { pauseNavigationAfterInteraction(); setSection(item.id); }} aria-current={section === item.id ? 'page' : undefined} className={`dashboard-section-link inline-flex shrink-0 items-center gap-2 rounded-xl px-3.5 py-2.5 text-sm font-semibold ${section === item.id ? 'bg-primary text-white' : 'text-muted-foreground hover:bg-surface-elevated hover:text-foreground'}`}><Icon size={16} />{item.label}</button>;
         })}
       </nav>
 
       {section === 'overview' && <div className="space-y-7">
+        <DashboardFinancialSummary />
         <section className="grid gap-4 md:grid-cols-3">
           {(['REAL', 'DEMO'] as const).map(kind => <article key={kind} className="rounded-2xl border border-border bg-surface p-5">
             <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{kind === 'REAL' ? 'Real accounts' : 'Demo accounts'}</span><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${kind === 'REAL' ? 'bg-emerald-500/10 text-emerald-600' : 'bg-blue-500/10 text-blue-600'}`}>{categorizedAccounts[kind].length} accounts</span></div>
@@ -239,26 +280,7 @@ export const DashboardPage: React.FC = () => {
         {category === 'EXTERNAL' ? <div className="space-y-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-foreground">Existing external connections</h2><p className="text-sm text-muted-foreground">This keeps current MT5 pairing compatible while broker-managed accounts are prepared.</p></div><Link to="/bridge" className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Connect MT5 <ExternalLink size={15} /></Link></div>{isLoadingAccounts && accounts.length === 0 ? <p className="rounded-xl bg-surface p-5 text-sm text-muted-foreground">Loading linked accounts…</p> : categorizedAccounts.EXTERNAL.length ? <><div className="flex justify-end"><button type="button" onClick={() => setShowNumbers(value => !value)} className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold text-muted-foreground hover:bg-surface-elevated" aria-label={showNumbers ? 'Hide account numbers' : 'Show account numbers'}>{showNumbers ? <EyeOff size={16} /> : <Eye size={16} />}{showNumbers ? 'Hide numbers' : 'Show numbers'}</button></div>{renderExistingAccounts(categorizedAccounts.EXTERNAL)}</> : <div className="rounded-2xl border border-dashed border-border-strong p-7 text-center"><p className="font-bold text-foreground">No external MT5 accounts connected</p><p className="mt-1 text-sm text-muted-foreground">Connect an existing terminal to sync account details and trades.</p></div>}</div> : <div className="space-y-4">{scopedAccounts.length > 0 && renderExistingAccounts(scopedAccounts)}{category === 'REAL' && scopedAccounts.length === 0 && <FutureAccountCard category={category} onOpen={() => openAction('open')} />}{category === 'REAL' && <IntegrationStatus title="Real account provisioning is being prepared" description="Real accounts require broker-confirmed creation and verified customer eligibility. Existing external MT5 accounts are not automatically moved into this category." needed="provider account API and test environment" />}</div>}
       </div>}
 
-      {section === 'wallet' && <WalletCenter />}
-
-      {(['deposit', 'withdraw', 'transfer'] as const).includes(section as 'deposit' | 'withdraw' | 'transfer') && <div className="grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(300px,0.85fr)]">
-        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-7">
-          <div className="mb-5 flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">{section === 'deposit' ? <ArrowDownLeft size={19} /> : section === 'withdraw' ? <ArrowUpRight size={19} /> : <ArrowLeftRight size={19} />}</span><div><h2 className="font-extrabold text-foreground">{section === 'deposit' ? 'Deposit to a real account' : section === 'withdraw' ? 'Withdraw from a real account' : 'Transfer between real accounts'}</h2><p className="mt-1 text-xs text-muted-foreground">Form structure prepared · submissions unavailable</p></div></div>
-          <div className="space-y-4 opacity-75">
-            {section === 'transfer' && <div className="grid gap-4 sm:grid-cols-2">{['From account', 'To account'].map(label => <label key={label} className="block text-xs font-semibold text-muted-foreground">{label}<select disabled className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground"><option>Broker connection required</option></select></label>)}</div>}
-            {section !== 'transfer' && <label className="block text-xs font-semibold text-muted-foreground">Trading account<select disabled className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground"><option>Select a verified real account after provider setup</option></select></label>}
-            <div className="grid gap-4 sm:grid-cols-2"><label className="block text-xs font-semibold text-muted-foreground">Amount<input disabled type="number" min="0" inputMode="decimal" placeholder="0.00" className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground" /></label><label className="block text-xs font-semibold text-muted-foreground">Currency<select disabled className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground"><option>Provided by broker account</option></select></label></div>
-            {section === 'deposit' && <label className="block text-xs font-semibold text-muted-foreground">Payment method<select disabled className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground"><option>Available methods appear after provider setup</option></select></label>}
-            {section === 'withdraw' && <label className="block text-xs font-semibold text-muted-foreground">Verified withdrawal destination<select disabled className="mt-1.5 w-full rounded-xl border border-border bg-surface-subtle px-3 py-3 text-sm text-muted-foreground"><option>Managed securely by the broker</option></select></label>}
-            <button disabled className="w-full cursor-not-allowed rounded-xl bg-primary px-4 py-3 text-sm font-bold text-white opacity-50">{section === 'deposit' ? 'Continue to payment' : section === 'withdraw' ? 'Submit withdrawal request' : 'Review transfer'}</button>
-          </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">This is a layout preview for the future workflow. No money movement is started, and subscription payments are not trading-account deposits.</p>
-        </section>
-        <aside className="space-y-4"><IntegrationStatus title="Financial operations are not connected" description="No broker funding, withdrawal, or internal transfer API is configured. ArcadeFX will only enable these forms after provider validation, ownership checks, payment settlement, and reconciliation are implemented." needed="broker funding APIs, approved payment rails, sandbox testing, and compliance sign-off" /><div className="rounded-2xl border border-border bg-surface p-5"><div className="flex items-center gap-2"><ShieldCheck size={18} className="text-emerald-500" /><h3 className="font-bold text-foreground">Demo funds are not withdrawable</h3></div><p className="mt-2 text-xs leading-5 text-muted-foreground">Demo balances are virtual and kept outside real deposit, withdrawal, transfer, and transaction records.</p></div></aside>
-      </div>}
-
-      {section === 'transactions' && <div className="space-y-5"><div className="grid gap-3 sm:grid-cols-3">{['Deposits', 'Withdrawals', 'Transfers'].map(label => <div key={label} className="rounded-xl border border-border bg-surface p-4"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-2 text-sm font-bold text-foreground">Waiting for provider integration</p></div>)}</div><div className="rounded-2xl border border-border bg-surface p-6 sm:p-8"><div className="flex flex-col items-center text-center"><FileClock size={26} className="text-primary" /><h2 className="mt-3 font-extrabold text-foreground">No funding transactions available</h2><p className="mt-1 max-w-lg text-sm leading-6 text-muted-foreground">This history will show provider-confirmed deposits, withdrawals, and transfers, including references and final status. Existing MT5 trades remain in the trading journal.</p><Link to="/journal" className="mt-4 text-sm font-bold text-primary">View trading activity <ChevronRight size={15} /></Link></div></div></div>}
-
+      {(['wallet', 'deposit', 'withdraw', 'transfer', 'transactions'] as const).includes(section as 'wallet' | 'deposit' | 'withdraw' | 'transfer' | 'transactions') && <WalletCenter key={section} initialPanel={section === 'deposit' ? 'deposit' : section === 'withdraw' ? 'withdraw' : section === 'transfer' ? 'transfer' : section === 'transactions' ? 'history' : 'wallet'} />}
       {section === 'platforms' && <div className="grid gap-4 lg:grid-cols-2"><article className="rounded-2xl border border-border bg-surface p-5 sm:p-6"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Monitor size={21} /></span><div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Existing platform connection</p><h2 className="font-extrabold text-foreground">MetaTrader 5 desktop</h2></div></div><p className="mt-4 text-sm leading-6 text-muted-foreground">Connect the MT5 terminal you already use to synchronize account information and trading activity with ArcadeFX.</p><Link to="/bridge" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Open MT5 bridge <ExternalLink size={15} /></Link></article><article className="rounded-2xl border border-border bg-surface p-5 sm:p-6"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-surface-subtle text-foreground"><Smartphone size={21} /></span><div><p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Provider-specific access</p><h2 className="font-extrabold text-foreground">Mobile and web trading</h2></div></div><p className="mt-4 text-sm leading-6 text-muted-foreground">Official app links and server sign-in instructions will be added after the contracted broker and supported platforms are confirmed.</p><div className="mt-5 rounded-xl bg-surface-subtle p-3 text-xs text-muted-foreground">No trading password is requested or stored by ArcadeFX.</div></article><article className="rounded-2xl border border-border bg-surface p-5 sm:p-6"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-600"><BadgeCheck size={21} /></span><h2 className="font-extrabold text-foreground">Current account connection</h2></div><p className="mt-3 text-sm text-muted-foreground">{accounts.length} external MT5 {accounts.length === 1 ? 'account' : 'accounts'} linked.</p><p className="mt-1 text-xs text-muted-foreground">No account environment is assumed unless returned by a verified provider.</p><button onClick={() => { setSection('accounts'); setCategory('EXTERNAL'); }} className="mt-4 text-sm font-bold text-primary">Manage connections <ChevronRight size={15} /></button></article></div>}
 
       {section === 'ea' && <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)]"><section className="rounded-2xl border border-border bg-surface p-5 sm:p-7"><div className="flex items-center gap-3"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary"><Workflow size={22} /></span><div><p className="text-xs font-bold uppercase tracking-wider text-primary">Optional service</p><h2 className="text-xl font-extrabold text-foreground">Institutional EA</h2></div></div><p className="mt-4 max-w-2xl text-sm leading-6 text-muted-foreground">Your trading account and EA subscription are separate. Existing EA authorization, local risk limits, bridge pairing, and bot controls remain in place while account provisioning is prepared.</p><div className="mt-5 flex flex-wrap gap-2"><Link to="/bot" className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-white">Open EA controls</Link><Link to="/subscription" className="rounded-xl border border-border px-4 py-2.5 text-sm font-bold text-foreground">Manage subscription</Link></div></section><IntegrationStatus title="New-account EA activation will follow broker setup" description="Future account activation can check EA subscription eligibility and provider compatibility without making an account subscription mandatory." needed="provider account identity and supported account compatibility rules" /></div>}
