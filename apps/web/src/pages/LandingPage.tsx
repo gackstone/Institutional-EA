@@ -572,9 +572,9 @@ export const LandingPage: React.FC = () => {
                   {downloadPending ? "Preparing secure download…" : `Download Windows Installer (v${release.version})`}
                 </button>
               ) : (
-                <Link to="/pricing" className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]">
+                <Link to={session ? "/account/subscription" : "/auth/sign-in?next=%2Fdownloads"} className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#3B82F6] px-6 py-3.5 text-sm font-semibold text-white transition hover:bg-[#2563EB]">
                   <Download className="h-4 w-4" />
-                  {session ? "Subscription required to download" : "Sign in to download"}
+                  {session ? "Activate subscription to download" : "Sign in to download"}
                 </Link>
               )}
               {downloadError && <p role="alert" className="text-center text-xs text-red-300">{downloadError}</p>}

@@ -40,9 +40,9 @@ export const SiteHeader: React.FC = () => {
   const navItems = [
     { label: "Home", to: "/" },
     { label: "Platform", to: "/#platform" },
-    { label: "Features", to: "/#features" },
     { label: "Architecture", to: "/#architecture" },
     { label: "Pricing", to: "/pricing" },
+    { label: "Downloads", to: "/downloads" },
     { label: "Docs", to: "/#documentation" },
   ];
 
@@ -89,14 +89,6 @@ export const SiteHeader: React.FC = () => {
         <div className="flex items-center gap-2">
           {/* Desktop Auth Actions */}
           <div className="hidden items-center gap-3 lg:flex">
-            <a
-              href="https://portal.arcadefx.live"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#3B82F6] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#2563EB] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-400"
-            >
-              ArcadeFX
-            </a>
           {session ? (
             <>
               {isAdmin && (
@@ -170,15 +162,6 @@ export const SiteHeader: React.FC = () => {
                 {item.label}
               </Link>
             ))}
-            <a
-              href="https://portal.arcadefx.live"
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#3B82F6] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[#2563EB]"
-            >
-              ArcadeFX
-            </a>
             <div className="my-2 border-t border-white/[0.07]" />
             {session ? (
               <>

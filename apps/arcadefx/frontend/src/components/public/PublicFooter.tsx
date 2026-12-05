@@ -1,8 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { InstitutionalBrand } from '../common/InstitutionalBrand';
-import { ShieldCheck, Lock, Activity, ArrowUpRight } from 'lucide-react';
-import { REGISTRATION_URL } from '../../config/appConfig';
+import { ShieldCheck, Lock, Activity } from 'lucide-react';
 
 export const PublicFooter: React.FC = () => {
   return (
@@ -53,11 +52,11 @@ export const PublicFooter: React.FC = () => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* Brand Column */}
           <div className="lg:col-span-2 space-y-4">
-            <Link to="/">
-            <InstitutionalBrand />
+            <Link to="/" aria-label="Institutional EA home">
+              <InstitutionalBrand />
             </Link>
             <p className="text-xs text-content-muted max-w-sm leading-relaxed">
-              Institutional EA runs on MetaTrader 5 and gives you a companion dashboard to monitor your bot activity and charts.
+              Institutional EA runs on MetaTrader 5 and pairs with the Arcade Fx companion portal for execution analytics, multi-account risk tracking, and chart review.
             </p>
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-secondary border border-border-subtle text-[11px] font-mono text-content-secondary">
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -65,36 +64,35 @@ export const PublicFooter: React.FC = () => {
             </div>
           </div>
 
-          {/* Product Modules */}
+          {/* Product Modules — distinct internal routes */}
           <div className="space-y-3">
             <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Product OS</h5>
             <ul className="space-y-2 text-xs text-content-muted">
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Performance Dashboard</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Trade Reconstruction</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Strategy Lab & Confluences</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Trader DNA Profile</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Risk Guardian</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Grounded AI Coach</a></li>
-              <li><a href={REGISTRATION_URL} className="hover:text-content-primary transition">Multi-Account Hub</a></li>
+              <li><Link to="/performance" className="hover:text-content-primary transition">Performance Analytics</Link></li>
+              <li><Link to="/journal" className="hover:text-content-primary transition">Trade Journal</Link></li>
+              <li><Link to="/charts" className="hover:text-content-primary transition">Interactive Charts</Link></li>
+              <li><Link to="/currency-strength" className="hover:text-content-primary transition">Currency Matrix</Link></li>
+              <li><Link to="/risk-guardian" className="hover:text-content-primary transition">Risk Guardian</Link></li>
+              <li><Link to="/ai-coach" className="hover:text-content-primary transition">Grounded AI Coach</Link></li>
+              <li><Link to="/bridge" className="hover:text-content-primary transition">Multi-Account Hub</Link></li>
             </ul>
           </div>
 
-          {/* Methodology & Architecture */}
+          {/* Architecture & Documentation — distinct routes without duplicate hash fragments */}
           <div className="space-y-3">
-            <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Methodology</h5>
+            <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Resources</h5>
             <ul className="space-y-2 text-xs text-content-muted">
               <li><Link to="/methodology" className="hover:text-content-primary transition">7-Stage Quantitative Engine</Link></li>
-              <li><Link to="/methodology#reconstruction" className="hover:text-content-primary transition">Lifecycle Reconstruction</Link></li>
-              <li><Link to="/methodology#sessions" className="hover:text-content-primary transition">Session Heatmaps</Link></li>
-              <li><Link to="/methodology#psychology" className="hover:text-content-primary transition">Mistake Taxonomy</Link></li>
               <li><Link to="/security" className="hover:text-content-primary transition">Security Architecture</Link></li>
-              <li><Link to="/faq" className="hover:text-content-primary transition">Frequently Asked Questions (FAQ)</Link></li>
+              <li><Link to="/sec-tracker" className="hover:text-content-primary transition">Institutional Disclosures</Link></li>
+              <li><Link to="/macro-calendar" className="hover:text-content-primary transition">Macroeconomic Calendar</Link></li>
+              <li><Link to="/faq" className="hover:text-content-primary transition">Frequently Asked Questions</Link></li>
             </ul>
           </div>
 
-          {/* Legal & Policies */}
+          {/* Legal & Policies — canonical legal links */}
           <div className="space-y-3">
-            <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Legal & Compliance</h5>
+            <h5 className="text-xs font-bold text-content-primary uppercase tracking-wider">Legal &amp; Compliance</h5>
             <ul className="space-y-2 text-xs text-content-muted">
               <li><Link to="/terms" className="hover:text-content-primary transition">Terms of Service</Link></li>
               <li><Link to="/privacy" className="hover:text-content-primary transition">Privacy Policy</Link></li>
@@ -114,29 +112,21 @@ export const PublicFooter: React.FC = () => {
         <div id="disclaimer" className="mt-12 pt-8 border-t border-border-subtle space-y-4">
           <div className="p-4 rounded-2xl bg-surface-secondary border border-border-subtle text-[11px] text-content-subtle leading-relaxed space-y-2">
             <p className="font-bold text-content-muted uppercase tracking-wider">
-              Important Financial & Analytical Disclaimer
+              Important Financial &amp; Analytical Disclaimer
             </p>
             <p>
-              Arcade Fx is a software tool developed solely for trade recording, historical analysis, mathematical performance metrics, risk awareness, and personal journaling. Arcade Fx does not provide personalized investment advice, trading recommendations, or financial brokerage services. Trading foreign exchange, commodities, indices, cryptocurrencies, and equities on margin carries high risk and may not be suitable for all investors. Past performance recorded in historical journals does not guarantee future results.
+              Institutional EA and Arcade Fx are software tools developed solely for trade recording, historical analysis, mathematical performance metrics, risk awareness, and companion monitoring. Neither Institutional EA nor Arcade Fx provides personalized investment advice, trading recommendations, or financial brokerage services. Trading foreign exchange, commodities, indices, cryptocurrencies, and equities on margin carries substantial risk of loss and may not be suitable for all investors. Past performance does not guarantee future results.
             </p>
           </div>
 
-          {/* Copyright & Entity Notice */}
+          {/* Copyright Notice */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-content-muted pt-4">
             <div className="flex items-center gap-2">
-              <span>&copy; 2026 Arcade Fx. All rights reserved.</span>
+              <span>&copy; 2026 Institutional EA · Powered by Arcade Fx. All rights reserved.</span>
               <span className="px-1.5 py-0.5 rounded text-[10px] font-mono bg-surface-secondary border border-border-subtle">v1.0.6</span>
             </div>
-            <div className="flex items-center gap-4 text-[11px]">
-              <span>Jurisdiction: [GOVERNING JURISDICTION]</span>
-              <span>•</span>
-              <Link to="/privacy" className="hover:text-content-primary transition">Privacy</Link>
-              <span>•</span>
-              <Link to="/terms" className="hover:text-content-primary transition">Terms</Link>
-              <span>•</span>
-              <Link to="/disclaimer" className="hover:text-content-primary transition">Risk Disclaimer</Link>
-              <span>•</span>
-              <Link to="/security" className="hover:text-content-primary transition">Security</Link>
+            <div className="text-[11px] font-mono text-content-muted">
+              MetaTrader 5 Companion • Zero-Password Local Bridge
             </div>
           </div>
         </div>
