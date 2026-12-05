@@ -66,7 +66,6 @@ export async function requireUserAuth(req: AuthenticatedRequest, res: Response, 
 
     if (isTransientAuthFailureReason(reason)) {
       console.error(`[AUTH 503] reqId=${reqId} ${req.method} ${req.originalUrl} - Transient auth verification failure: ${reason}`);
-      res.setHeader('Retry-After', '2');
       res.status(503).json({
         success: false,
         error: {
@@ -195,14 +194,7 @@ export async function requireBridgeOrUserAuth(req: AuthenticatedRequest, res: Re
 
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.split(' ')[1];
-    let authResult;
-    try {
-      authResult = await AuthService.verifyTokenDetailed(token);
-    } catch (error) {
-      console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.originalUrl} - Unexpected verification error`, error);
-      res.status(500).json({ success: false, error: { code: 'AUTH_VERIFICATION_FAILED', message: 'Unable to verify your session right now.' }, requestId: reqId });
-      return;
-    }
+    const authResult = await AuthService.verifyTokenDetailed(token);
     if (authResult.valid && authResult.user) {
       req.user = authResult.user;
       next();
@@ -211,7 +203,6 @@ export async function requireBridgeOrUserAuth(req: AuthenticatedRequest, res: Re
     const reason = authResult.failureReason || 'SUPABASE_TOKEN_INVALID';
     if (isTransientAuthFailureReason(reason)) {
       console.error(`[AUTH 503] reqId=${reqId} ${req.method} ${req.originalUrl} - Transient auth verification failure: ${reason}`);
-      res.setHeader('Retry-After', '2');
       res.status(503).json({
         success: false,
         error: {

@@ -27,38 +27,6 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 // variables in every environment, including production.
 const DEFAULT_SUPABASE_URL = 'https://itnxilvehaeokxvauujk.supabase.co';
 const DEFAULT_SUPABASE_ANON = 'sb_publishable_DWEu_IbVyJftOrS4cn1GQQ_R2Cuue2E';
-const TOKEN_VERIFY_TIMEOUT_MS = 3000;
-const TOKEN_VERIFY_RETRY_DELAY_MS = 150;
-
-function safeAuthDiagnostic(value: unknown): string {
-  return String(value || 'unknown verification error')
-    .replace(/Bearer\s+[^\s,]+/gi, 'Bearer [redacted]')
-    .replace(/eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+/g, '[redacted token]')
-    .replace(/(api[_ -]?key[=: ]+)[^\s,]+/gi, '$1[redacted]')
-    .slice(0, 300);
-}
-
-async function boundedTokenVerificationFetch(input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]): Promise<Awaited<ReturnType<typeof fetch>>> {
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    if (init?.signal?.aborted) throw new DOMException('The operation was aborted.', 'AbortError');
-    const controller = new AbortController();
-    const abortFromCaller = () => controller.abort();
-    init?.signal?.addEventListener('abort', abortFromCaller, { once: true });
-    const timeout = setTimeout(() => controller.abort(), TOKEN_VERIFY_TIMEOUT_MS);
-    try {
-      const response = await fetch(input, { ...init, signal: controller.signal });
-      if (attempt === 1 || (response.status < 500 && response.status !== 429)) return response;
-      await response.body?.cancel().catch(() => undefined);
-    } catch (error) {
-      if (attempt === 1 || init?.signal?.aborted) throw error;
-    } finally {
-      clearTimeout(timeout);
-      init?.signal?.removeEventListener('abort', abortFromCaller);
-    }
-    await new Promise(resolve => setTimeout(resolve, TOKEN_VERIFY_RETRY_DELAY_MS));
-  }
-  throw new Error('Supabase token verification did not complete.');
-}
 
 /**
  * Dynamically resolves the Supabase project URL preferring environment configuration.
@@ -156,7 +124,6 @@ export function createTokenVerificationClient(): SupabaseClient {
     throw new Error('Supabase public credentials (SUPABASE_URL or SUPABASE_ANON_KEY) not configured in environment variables');
   }
   return createClient(url, anonKey, {
-    global: { fetch: boundedTokenVerificationFetch },
     auth: {
       autoRefreshToken: false,
       persistSession: false,
@@ -234,7 +201,7 @@ export async function verifySupabaseTokenDetailed(token: string): Promise<{
         msg.includes('unable to find project') ||
         msg.includes('unauthorized to access project')
       ) {
-        console.error(`[Supabase] Backend rejected by Supabase Auth API — check the deployment's project URL and public Auth key: ${safeAuthDiagnostic(error.message)}`);
+        console.error(`[Supabase] Backend rejected by Supabase Auth API — check SUPABASE_URL / SUPABASE_ANON_KEY (or SUPABASE_PUBLISHABLE_KEY) in this deployment's environment variables. Raw error: ${error.message}`);
         return { valid: false, failureReason: 'SUPABASE_CONFIGURATION_ERROR' };
       }
       if (msg.includes('expired') || msg.includes('jwt expired')) {
@@ -258,19 +225,13 @@ export async function verifySupabaseTokenDetailed(token: string): Promise<{
       ) {
         return { valid: false, failureReason: 'SUPABASE_TOKEN_INVALID' };
       }
-      if (process.env.NODE_ENV !== 'test') {
-        console.error(`[Supabase] Auth verification returned status ${status ?? 'unknown'}: ${safeAuthDiagnostic(error.message)}`);
-      }
       return { valid: false, failureReason: 'SUPABASE_VERIFICATION_FAILED' };
     }
     if (!data || !data.user) {
       return { valid: false, failureReason: 'SUPABASE_USER_NOT_FOUND' };
     }
     return { valid: true, user: data.user };
-  } catch (error: any) {
-    if (process.env.NODE_ENV !== 'test') {
-      console.error(`[Supabase] Auth verification request failed: ${safeAuthDiagnostic(error?.message || error?.name)}`);
-    }
+  } catch {
     return { valid: false, failureReason: 'SUPABASE_VERIFICATION_FAILED' };
   }
 }

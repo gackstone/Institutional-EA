@@ -82,17 +82,6 @@ export function normalizeApiError(err: any): NormalizedApiError {
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api/v1';
 const USE_CUSTOM_BACKEND = Boolean(API_BASE_URL && API_BASE_URL.trim() !== '');
-const SERVICE_RECOVERY_CACHE_MS = 3000;
-
-function getApiHealthUrl(): string {
-  if (!/^https?:\/\//i.test(API_BASE_URL)) return '/api/health';
-  try { return `${new URL(API_BASE_URL).origin}/api/health`; }
-  catch { return '/api/health'; }
-}
-
-function wait(ms: number): Promise<void> {
-  return new Promise(resolve => window.setTimeout(resolve, ms));
-}
 
 // ─── Session-Invalid State Machine ────────────────────────────────────────────
 // A module-level flag that prevents ALL authenticated API requests and refresh
@@ -119,8 +108,6 @@ class ApiClient {
    * All concurrent callers share the same promise.
    */
   private refreshPromise: Promise<string | null> | null = null;
-  private serviceRecoveryPromise: Promise<boolean> | null = null;
-  private serviceRecoveryCache: { healthy: boolean; checkedAt: number } | null = null;
 
   /**
    * Timestamp of last refresh failure.
@@ -129,46 +116,6 @@ class ApiClient {
    */
   private lastRefreshFailedAt = 0;
   private static readonly REFRESH_COOLDOWN_MS = 30_000; // 30 s after 429
-
-  /**
-   * Share a bounded health probe across concurrent API calls after a 503.
-   * This lets the dashboard retry once without every card starting its own retry loop.
-   */
-  private recoverBackendService(retryAfterHeader: string | null): Promise<boolean> {
-    if (this.serviceRecoveryPromise) return this.serviceRecoveryPromise;
-    if (this.serviceRecoveryCache && Date.now() - this.serviceRecoveryCache.checkedAt < SERVICE_RECOVERY_CACHE_MS) {
-      return Promise.resolve(this.serviceRecoveryCache.healthy);
-    }
-
-    this.serviceRecoveryPromise = (async () => {
-      const requestedDelay = Number(retryAfterHeader);
-      if (Number.isFinite(requestedDelay) && requestedDelay > 0) {
-        await wait(Math.min(requestedDelay * 1000, 2000));
-      }
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        if (attempt > 0) await wait(250 * (2 ** (attempt - 1)));
-        const controller = new AbortController();
-        const timeout = window.setTimeout(() => controller.abort(), 2500);
-        try {
-          const response = await fetch(getApiHealthUrl(), { method: 'GET', headers: { Accept: 'application/json' }, signal: controller.signal, cache: 'no-store' });
-          if (response.ok) {
-            const health = await response.json().catch(() => null);
-            if (health?.success === true && health?.databaseConnection !== 'unreachable') return true;
-          }
-        } catch {
-          // Probe again with bounded exponential backoff. Never clear the user's session here.
-        } finally {
-          window.clearTimeout(timeout);
-        }
-      }
-      return false;
-    })().then(healthy => {
-      this.serviceRecoveryCache = { healthy, checkedAt: Date.now() };
-      return healthy;
-    }).finally(() => { this.serviceRecoveryPromise = null; });
-
-    return this.serviceRecoveryPromise;
-  }
 
   /**
    * Retrieves the current Supabase session access token.
@@ -325,11 +272,6 @@ class ApiClient {
       headers,
     });
 
-    if (response.status === 503 && !isRetry) {
-      const recovered = await this.recoverBackendService(response.headers.get('Retry-After'));
-      if (recovered) return this.request<T>(endpoint, options, true);
-    }
-
     // 2. On 401: attempt a single refresh, then retry ONCE.
     //    Only do this when:
     //    - token was present in the original request
@@ -355,7 +297,6 @@ class ApiClient {
 
     if (response.status === 401 && isRetry) {
       console.warn(`[Auth] Retry with refreshed token still returned 401 for ${endpoint}.`);
-      await this.clearSession();
     }
 
     let data: any = null;
@@ -387,12 +328,10 @@ class ApiClient {
 
     if (!response.ok) {
       const errObj = data?.error;
-      const msg = response.status === 503
-        ? 'The service is temporarily unavailable. Your session is preserved; please try again shortly.'
-        : typeof errObj === 'string'
+      const msg = typeof errObj === 'string'
         ? errObj
         : (errObj?.message || data?.message || response.statusText || 'An unexpected error occurred.');
-      const code = response.status === 503 ? 'SERVICE_UNAVAILABLE' : (typeof errObj === 'object' && errObj?.code) || data?.code || `HTTP_${response.status}`;
+      const code = (typeof errObj === 'object' && errObj?.code) || data?.code || `HTTP_${response.status}`;
       const reqId = data?.requestId || response.headers.get('x-request-id') || undefined;
 
       throw new AppApiError({
@@ -570,11 +509,43 @@ class ApiClient {
     return { accounts: (data as TradingAccount[]) || [] };
   }
 
+  async getWallets() {
+    return this.request<{ enabled: boolean; wallets: Array<{ id: string; currency: 'KES' | 'USD'; balance: string; available: string; reserved: string; status: string }> }>('/financial/wallets');
+  }
+
+  async getWalletPaymentMethods(kind: 'DEPOSIT' | 'WITHDRAWAL' = 'DEPOSIT') {
+    return this.request<{ methods: Array<{ id: string; code: string; label: string; instructions: string; currency: 'KES' | 'USD'; kind: string; minAmount: string; maxAmount: string | null }> }>(`/financial/payment-methods?kind=${kind}`);
+  }
+
+  async getWalletTransactions(params: Record<string, any> = {}) {
+    const search = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => { if (value !== undefined && value !== null && value !== '') search.set(key, String(value)); });
+    return this.request<{ transactions: any[]; pagination: any }>(`/financial/transactions?${search.toString()}`);
+  }
+
+  async submitWalletDeposit(payload: any, idempotencyKey: string) {
+    return this.request('/financial/deposits', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
+  async submitWalletWithdrawal(payload: any, idempotencyKey: string) {
+    return this.request('/financial/withdrawals', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
+  async transferWallets(payload: any, idempotencyKey: string) {
+    return this.request('/financial/transfers', { method: 'POST', headers: { 'Idempotency-Key': idempotencyKey }, body: JSON.stringify(payload) });
+  }
+
   async getFinancialAdminSummary() { return this.request('/financial/admin/summary'); }
   async getFinancialAdminQueue() { return this.request('/financial/admin/queue'); }
   async reviewFinancialDeposit(id: string, payload: any) { return this.request(`/financial/admin/deposits/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }); }
   async reviewFinancialWithdrawal(id: string, payload: any) { return this.request(`/financial/admin/withdrawals/${id}/review`, { method: 'POST', body: JSON.stringify(payload) }); }
   async saveWalletPaymentMethod(payload: any) { return this.request('/financial/admin/payment-methods', { method: 'POST', body: JSON.stringify(payload) }); }
+
+  async getDemoAccounts() { return this.request<{ accounts: any[] }>('/demo-accounts'); }
+  async createDemoAccount(payload: any) { return this.request('/demo-accounts', { method: 'POST', body: JSON.stringify(payload) }); }
+  async renameDemoAccount(id: string, name: string) { return this.request(`/demo-accounts/${id}`, { method: 'PATCH', body: JSON.stringify({ name }) }); }
+  async resetDemoAccount(id: string) { return this.request(`/demo-accounts/${id}/reset`, { method: 'POST' }); }
+  async closeDemoAccount(id: string) { return this.request(`/demo-accounts/${id}`, { method: 'DELETE' }); }
 
   async updateAccount(id: string, body: any) {
     if (USE_CUSTOM_BACKEND) {
