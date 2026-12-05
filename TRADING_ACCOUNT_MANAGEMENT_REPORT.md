@@ -13,3 +13,7 @@ The backend has no provider account-provisioning API, trusted real/demo field, p
 ## Required next step
 
 Use broker-provided product metadata and provisioning APIs through a server-side adapter. Store provider-issued IDs and environment classification, support `UNKNOWN` for legacy account records, and keep account ownership independent from EA entitlement. Do not collect broker master passwords in ArcadeFX.
+
+## Dashboard preparation
+
+The Personal Area now has dedicated Real, Demo, and External MT5 categories. Explicit provider environment values are required for Real/Demo classification; existing sync records remain unclassified. Account-opening controls are layout-only and do not submit provisioning requests.

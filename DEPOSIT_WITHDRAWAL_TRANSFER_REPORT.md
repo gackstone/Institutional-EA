@@ -13,3 +13,5 @@ Do not repurpose subscription payment routes or invoices for trading-account dep
 ## Required before implementation
 
 Broker and payment provider docs/sandbox, fund-flow and settlement model, supported currencies/fees/limits, KYC/AML ownership, idempotent transfer/debit/credit references, signed event verification, reconciliation process, exception/refund handling, and legal sign-off. Implement an append-only transaction ledger and provider-authoritative balance refresh only after these are supplied.
+
+The dashboard now contains preview layouts for deposit, withdrawal, transfer, and transaction history. Controls remain disabled and create no request, ledger row, payment, or balance change until those prerequisites are implemented.

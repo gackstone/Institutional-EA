@@ -75,4 +75,4 @@ Expose real/demo account tabs only from provider-confirmed environment values. S
 
 ## Current task disposition
 
-This change records the architecture assessment and safe migration plan only. No application code, database schema, user account, subscription, payment, or production configuration was changed. Implementation of live broker capabilities is blocked on the external inputs above; a generic mock would violate the requested no-fabrication rule.
+The initial architecture assessment and safe migration plan were completed before the layout work. The following UI-preparation phase restructures the dashboard only: it adds separate real/demo/external account areas and draft funding/transaction/platform/EA sections. Provider-dependent account provisioning and money movement remain disabled pending the external inputs above; a generic mock would violate the no-fabrication rule. No database schema, user account, subscription, payment, or production configuration was changed, and nothing was deployed.

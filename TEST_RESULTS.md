@@ -52,3 +52,13 @@ Dashboard and route changes were validated by the frontend production build. Bro
 | Production deployment | Not performed. |
 
 The inspected code has no broker account-provisioning, demo-account, broker funding, withdrawal, or transfer API. Existing crypto payments apply to ArcadeFX subscriptions only. See `ARCADEFx_BROKER_PLATFORM_ARCHITECTURE.md` and companion reports for phased migration, external dependencies, and rollout gates.
+
+## Personal Area layout preparation (2026-12-05)
+
+| Command/check | Result |
+| --- | --- |
+| `npm run build` in `apps/arcadefx/frontend` | Passed: build preflight, TypeScript, and Vite production build completed without reported errors. |
+| `node frontend/scripts/test-dashboard-enhancements.mjs` from `apps/arcadefx` | Passed: 13 checks for account categories, navigation, disabled provider workflows, currency-safe external summaries, and preserved insights. |
+| `git diff --check` | Passed before report updates. |
+
+Provider-dependent account creation and real-money forms remain disabled. No API, database, financial, or production deployment change was made.

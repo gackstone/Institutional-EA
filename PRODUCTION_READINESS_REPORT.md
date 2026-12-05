@@ -22,6 +22,10 @@
 
 No production deploy, live account trade, or production data mutation was performed as part of this audit.
 
+## Dashboard layout preparation (2026-12-05)
+
+The authenticated dashboard has separate Real, Demo, and unclassified External MT5 areas plus layout sections for opening accounts, deposits, withdrawals, transfers, transaction history, platform access, and Institutional EA. Provider-dependent forms are disabled. This UI preparation is not a broker integration and does not change the production-readiness verdict above.
+
 
 ## Broker-style platform transformation review (2026-12-05)
 
