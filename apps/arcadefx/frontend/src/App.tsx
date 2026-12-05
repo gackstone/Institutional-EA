@@ -23,6 +23,7 @@ import { NotFoundPage } from './pages/NotFoundPage';
 
 // Protected Application Pages
 import { DashboardPage } from './pages/DashboardPage';
+import { DashboardAnalyticsPage } from './pages/DashboardAnalyticsPage';
 import { JournalPage } from './pages/JournalPage';
 import { PerformancePage } from './pages/PerformancePage';
 import { RiskGuardianPage } from './pages/RiskGuardianPage';
@@ -151,6 +152,7 @@ export const App: React.FC = () => {
         >
           {/* Core Product Pillars */}
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/dashboard/insights" element={<DashboardAnalyticsPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/intelligence" element={<IntelligenceRedirect />} />
           <Route path="/charts" element={<ChartsPage />} />

@@ -32,3 +32,13 @@
 
 The repository-wide Python run is not a passing release gate. Test-generated tracked report files were restored after execution. The run used simulation and mocks; no live broker order was sent.
 
+
+## ArcadeFX account dashboard redesign (2026-12-05)
+
+| Command/check | Result |
+| --- | --- |
+| `npm run build` in `apps/arcadefx/frontend` | Passed: environment preflight, TypeScript, and Vite production bundle completed without reported errors. |
+| Dashboard contract verification (`node frontend/scripts/test-dashboard-enhancements.mjs` from `apps/arcadefx`) | Passed: 10 checks covering live account data, currency-safe totals, masked account identifiers, account selection, MT5 linking, safe funding messaging, and preserved insights route. |
+| `git diff --check` | Passed before report creation. |
+
+Dashboard and route changes were validated by the frontend production build. Broker provisioning, funding, and funding transaction-history workflows remain unavailable because no corresponding broker APIs are configured; see `ACCOUNT_MANAGEMENT_IMPLEMENTATION.md` and `FINANCIAL_TRANSACTIONS_AUDIT.md`. No production deployment or financial transaction was performed.
