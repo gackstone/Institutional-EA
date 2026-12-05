@@ -11,6 +11,9 @@ function fail(res: Response, error: any) {
 router.get('/', requireUserAuth, async (req: AuthenticatedRequest, res: Response) => {
   try { res.json({ success: true, accounts: await DemoAccountService.list(req.user!.userId) }); } catch (e) { fail(res, e); }
 });
+router.get('/:id', requireUserAuth, async (req: AuthenticatedRequest, res: Response) => {
+  try { res.json({ success: true, account: await DemoAccountService.getById(req.user!.userId, req.params.id) }); } catch (e) { fail(res, e); }
+});
 router.post('/', requireUserAuth, async (req: AuthenticatedRequest, res: Response) => {
   try {
     const account = await DemoAccountService.create(req.user!.userId, { name: String(req.body?.name || ''), currency: String(req.body?.currency || ''), startingBalance: req.body?.startingBalance, leverage: Number(req.body?.leverage), accountType: String(req.body?.accountType || 'STANDARD'), description: String(req.body?.description || '') });

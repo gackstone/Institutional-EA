@@ -1,18 +1,16 @@
-# Final test results
+# Final Test Results
 
-## Automated checks
+## Checks requested
 
-- Backend suite: **16 suites passed, 181 tests passed**.
-- Wallet/demo focused suite: **1 suite passed, 4 tests passed** after virtual account provisioning and ledger immutability checks were added.
-- Frontend static navigation contract test passed after navigation changes (`npm run test:dashboard-nav`).
-- Frontend production build and TypeScript compilation passed after navigation changes (`npm run build`).
-- Backend TypeScript compilation passed. The API esbuild bundling step could not complete in this workspace because esbuild attempted to resolve/read paths outside the permitted workspace; this is a sandbox access error, not a TypeScript diagnostic.
-- Manual SQL was reviewed against the existing migration by splitting that exact migration into schema and RLS files. It has not been run against Supabase by design.
+- Backend Jest: **17 suites passed, 184 tests passed** (including authenticated demo account route, owner isolation, and USD/KES wallet retrieval coverage).
+- Backend TypeScript: **passed** (`tsc --noEmit`).
+- Full production build: **passed** (API bundle, backend compilation, frontend TypeScript/Vite/PWA build).
+- Frontend build emitted a chunk-size advisory for the 1.62 MB main JavaScript chunk; output was generated successfully.
+- Read-only live database schema check: **not run**; no authorized production DB session/connection is available. A catalog-only SQL verification script was added.
 
-## Browser coverage
+## Live production checks
 
-The dashboard navigation contract is checked by a new repository script for nine section entries, wallet panel destinations, touch/focus/hover pause hooks, hidden-tab suspension, and reduced-motion handling. No browser-driven viewport or interaction suite is configured for this dashboard in the repository; visual motion and touch behavior were not independently exercised in a browser here.
-
-## Not tested against production
-
-Live Supabase policies/migration history, production secret configuration, deposits, withdrawals, and any external payout were not tested. Do not enable financial operations based only on local tests.
+- `GET /api/health`: API responds, but reports the production database unreachable and non-persistent.
+- `GET /api/v1/demo-accounts`: JSON 404 `ROUTE_NOT_FOUND` on the active older build.
+- `GET /api/v1/financial/wallets`: JSON 404 `ROUTE_NOT_FOUND` on the active older build.
+- Authenticated route behavior and actual schema were not testable against production without a user token or authorized database access.

@@ -3,7 +3,6 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar';
 import { Sidebar } from './Sidebar';
 import { MobileBottomNav } from './MobileBottomNav';
-import { InstallPrompt } from './InstallPrompt';
 import { NotificationPermissionPrompt } from '../notifications/NotificationPermissionPrompt';
 
 export const AppLayout: React.FC = () => {
@@ -48,7 +47,6 @@ export const AppLayout: React.FC = () => {
       <MobileBottomNav onMore={handleToggleSidebar} />
 
       {/* PWA Install prompt */}
-      <InstallPrompt />
 
       {/* Web Push Notification Permission Prompt */}
       <NotificationPermissionPrompt />

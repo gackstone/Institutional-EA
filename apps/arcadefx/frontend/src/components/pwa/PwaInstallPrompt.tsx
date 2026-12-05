@@ -2,12 +2,12 @@ import React, { useState, useEffect } from 'react';
 import { pwa } from '../../services/pwa';
 import { InstitutionalBrand } from '../common/InstitutionalBrand';
 import { Download, Share, X, PlusSquare } from 'lucide-react';
-import { REGISTRATION_URL } from '../../config/appConfig';
 
 export const PwaInstallPrompt: React.FC = () => {
   const [isVisible, setIsVisible] = useState<boolean>(false);
   const [isIOS, setIsIOS] = useState<boolean>(false);
   const [canInstall, setCanInstall] = useState<boolean>(false);
+  const [installFallback, setInstallFallback] = useState(false);
 
   useEffect(() => {
     const updateStatus = () => {
@@ -19,7 +19,7 @@ export const PwaInstallPrompt: React.FC = () => {
       setIsIOS(ios);
       setCanInstall(installable);
 
-      if (!standalone && !dismissed && (installable || ios)) {
+      if (!standalone && !dismissed && (installable || ios || installFallback)) {
         setIsVisible(true);
       } else {
         setIsVisible(false);
@@ -29,9 +29,13 @@ export const PwaInstallPrompt: React.FC = () => {
     updateStatus();
     const unsubscribe = pwa.subscribe(updateStatus);
     return () => unsubscribe();
-  }, []);
+  }, [installFallback]);
 
-  const handleInstallClick = () => window.location.assign(REGISTRATION_URL);
+  const handleInstallClick = async () => {
+    const result = await pwa.promptInstall();
+    if (result === 'unavailable') setInstallFallback(true);
+    else if (result === 'accepted' || result === 'dismissed') setIsVisible(false);
+  };
 
   const handleDismiss = () => {
     pwa.setDismissed();
@@ -72,6 +76,11 @@ export const PwaInstallPrompt: React.FC = () => {
 
       {/* Body Content */}
       <div className="mt-3 pt-3 border-t border-border-subtle">
+        {installFallback && !isIOS && (
+          <p role="status" className="mb-3 text-[11px] text-content-secondary">
+            Installation is not available right now. Use your browser menu and choose “Install app” or “Add to Home screen”.
+          </p>
+        )}
         {isIOS && !canInstall ? (
           /* iOS / iPadOS Safari Specific Guidance */
           <div className="space-y-2.5">
@@ -105,7 +114,7 @@ export const PwaInstallPrompt: React.FC = () => {
               Maybe Later
             </button>
             <button
-              onClick={handleInstallClick}
+              onClick={() => void handleInstallClick()}
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-brand-600 hover:bg-brand-500 active:bg-brand-700 text-white rounded-xl font-bold shadow-md shadow-sky-500/20 transition active:scale-95"
             >
               <Download className="w-3.5 h-3.5" />

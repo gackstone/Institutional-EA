@@ -14,6 +14,17 @@ export class DemoAccountService {
       WHERE a.user_id = ? GROUP BY a.id ORDER BY a.created_at DESC`, [userId]);
   }
 
+  static async getById(userId: string, accountId: string) {
+    const db = await getDatabaseAsync();
+    const account = await db.get<any>(`SELECT a.*,
+        COUNT(p.id) AS trade_count,
+        COALESCE(SUM(CASE WHEN p.status = 'OPEN' THEN 1 ELSE 0 END), 0) AS open_positions
+      FROM demo_accounts a LEFT JOIN demo_positions p ON p.account_id = a.id
+      WHERE a.id = ? AND a.user_id = ? GROUP BY a.id`, [accountId, userId]);
+    if (!account) throw new WalletError('Demo account was not found.', 404, 'DEMO_ACCOUNT_NOT_FOUND');
+    return account;
+  }
+
   static async create(userId: string, input: { name: string; currency: string; startingBalance: unknown; leverage: number; accountType: string; description?: string }) {
     const name = input.name.trim().slice(0, 64);
     if (!name) throw new WalletError('Enter a name for the demo account.');

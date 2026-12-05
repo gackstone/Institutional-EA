@@ -1,0 +1,7 @@
+# Supabase Database Verification Report
+
+The workspace does not have an authorized live database connection or Supabase project console session, so the production schema and exact database project cannot be queried here. The production API health response confirms `supabaseConfigured: true`, a PostgreSQL provider selection, but `databasePersistent: false` and `databaseConnection: unreachable`. It does not reveal the project URL or prove that the connection targets the project where setup SQL was run. It also does not distinguish a missing/invalid database URL from network or Postgres connection failure.
+
+The repository migration is `apps/arcadefx/supabase/migrations/20261205000001_wallet_financial_and_demo.sql`. It defines USD/KES zero-balance wallets, financial transaction/deposit/withdrawal/ledger/audit tables, virtual demo accounts and positions, RLS policies, indexes, constraints, and an immutable-ledger trigger function. It seeds wallet rows at zero only. This report does not claim those objects exist in production.
+
+Use `apps/arcadefx/supabase/verification/read_only_account_financial_schema.sql` in the intended production project's SQL Editor after checking the project reference. It reads schema metadata only, with no balances, user IDs, or writes. Do not rerun the setup migration based on the current evidence. Compare its output to the migration before proposing an additive SQL change.

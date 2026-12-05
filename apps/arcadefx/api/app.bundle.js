@@ -18086,17 +18086,17 @@ var require_router = __commonJS({
     var toString = Object.prototype.toString;
     var proto = module2.exports = function(options) {
       var opts = options || {};
-      function router27(req, res, next) {
-        router27.handle(req, res, next);
+      function router29(req, res, next) {
+        router29.handle(req, res, next);
       }
-      setPrototypeOf(router27, proto);
-      router27.params = {};
-      router27._params = [];
-      router27.caseSensitive = opts.caseSensitive;
-      router27.mergeParams = opts.mergeParams;
-      router27.strict = opts.strict;
-      router27.stack = [];
-      return router27;
+      setPrototypeOf(router29, proto);
+      router29.params = {};
+      router29._params = [];
+      router29.caseSensitive = opts.caseSensitive;
+      router29.mergeParams = opts.mergeParams;
+      router29.strict = opts.strict;
+      router29.stack = [];
+      return router29;
     };
     proto.param = function param(name, fn) {
       if (typeof name === "function") {
@@ -20705,7 +20705,7 @@ var require_application = __commonJS({
   "node_modules/express/lib/application.js"(exports2, module2) {
     "use strict";
     var finalhandler = require_finalhandler();
-    var Router27 = require_router();
+    var Router29 = require_router();
     var methods = require_methods();
     var middleware = require_init();
     var query = require_query();
@@ -20770,7 +20770,7 @@ var require_application = __commonJS({
     };
     app2.lazyrouter = function lazyrouter() {
       if (!this._router) {
-        this._router = new Router27({
+        this._router = new Router29({
           caseSensitive: this.enabled("case sensitive routing"),
           strict: this.enabled("strict routing")
         });
@@ -20779,17 +20779,17 @@ var require_application = __commonJS({
       }
     };
     app2.handle = function handle(req, res, callback) {
-      var router27 = this._router;
+      var router29 = this._router;
       var done = callback || finalhandler(req, res, {
         env: this.get("env"),
         onerror: logerror.bind(this)
       });
-      if (!router27) {
+      if (!router29) {
         debug2("no routes defined on app");
         done();
         return;
       }
-      router27.handle(req, res, done);
+      router29.handle(req, res, done);
     };
     app2.use = function use(fn) {
       var offset = 0;
@@ -20809,15 +20809,15 @@ var require_application = __commonJS({
         throw new TypeError("app.use() requires a middleware function");
       }
       this.lazyrouter();
-      var router27 = this._router;
+      var router29 = this._router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router27.use(path6, fn2);
+          return router29.use(path6, fn2);
         }
         debug2(".use app under %s", path6);
         fn2.mountpath = path6;
         fn2.parent = this;
-        router27.use(path6, function mounted_app(req, res, next) {
+        router29.use(path6, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             setPrototypeOf(req, orig.request);
@@ -22634,7 +22634,7 @@ var require_express = __commonJS({
     var mixin = require_merge_descriptors();
     var proto = require_application();
     var Route = require_route();
-    var Router27 = require_router();
+    var Router29 = require_router();
     var req = require_request();
     var res = require_response();
     exports2 = module2.exports = createApplication;
@@ -22657,7 +22657,7 @@ var require_express = __commonJS({
     exports2.request = req;
     exports2.response = res;
     exports2.Route = Route;
-    exports2.Router = Router27;
+    exports2.Router = Router29;
     exports2.json = bodyParser.json;
     exports2.query = require_query();
     exports2.raw = bodyParser.raw;
@@ -27396,6 +27396,170 @@ var require_jsonwebtoken = __commonJS({
   }
 });
 
+// src/db/financialSchema.ts
+var FINANCIAL_SCHEMA_SQL;
+var init_financialSchema = __esm({
+  "src/db/financialSchema.ts"() {
+    "use strict";
+    FINANCIAL_SCHEMA_SQL = `
+CREATE TABLE IF NOT EXISTS wallets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
+  balance_minor BIGINT NOT NULL DEFAULT 0 CHECK (balance_minor >= 0),
+  reserved_minor BIGINT NOT NULL DEFAULT 0 CHECK (reserved_minor >= 0 AND reserved_minor <= balance_minor),
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id, currency)
+);
+CREATE INDEX IF NOT EXISTS idx_wallets_user ON wallets(user_id, currency);
+
+CREATE TABLE IF NOT EXISTS wallet_payment_methods (
+  id TEXT PRIMARY KEY,
+  code TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL,
+  instructions TEXT NOT NULL,
+  currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
+  kind TEXT NOT NULL DEFAULT 'DEPOSIT' CHECK (kind IN ('DEPOSIT', 'WITHDRAWAL', 'BOTH')),
+  is_active BOOLEAN NOT NULL DEFAULT TRUE,
+  min_amount_minor BIGINT NOT NULL DEFAULT 0,
+  max_amount_minor BIGINT,
+  created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS financial_transactions (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL CHECK (kind IN ('DEPOSIT', 'WITHDRAWAL', 'TRANSFER')),
+  status TEXT NOT NULL CHECK (status IN ('PENDING', 'UNDER_REVIEW', 'APPROVED', 'PROCESSING', 'PAID', 'REJECTED', 'CANCELLED', 'FAILED', 'COMPLETED')),
+  currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  source_wallet_id TEXT REFERENCES wallets(id) ON DELETE RESTRICT,
+  destination_wallet_id TEXT REFERENCES wallets(id) ON DELETE RESTRICT,
+  idempotency_key TEXT NOT NULL,
+  description TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(user_id, idempotency_key)
+);
+CREATE INDEX IF NOT EXISTS idx_financial_transactions_user ON financial_transactions(user_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_financial_transactions_status ON financial_transactions(status, created_at);
+
+CREATE TABLE IF NOT EXISTS wallet_deposits (
+  id TEXT PRIMARY KEY,
+  transaction_id TEXT NOT NULL UNIQUE REFERENCES financial_transactions(id) ON DELETE RESTRICT,
+  payment_method_id TEXT NOT NULL REFERENCES wallet_payment_methods(id) ON DELETE RESTRICT,
+  sender_name TEXT NOT NULL,
+  payment_reference TEXT NOT NULL,
+  payment_date TEXT NOT NULL,
+  admin_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  admin_note TEXT,
+  reviewed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(payment_method_id, payment_reference)
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_deposits_review ON wallet_deposits(created_at);
+
+CREATE TABLE IF NOT EXISTS wallet_withdrawals (
+  id TEXT PRIMARY KEY,
+  transaction_id TEXT NOT NULL UNIQUE REFERENCES financial_transactions(id) ON DELETE RESTRICT,
+  payment_method_id TEXT NOT NULL REFERENCES wallet_payment_methods(id) ON DELETE RESTRICT,
+  payout_details TEXT NOT NULL,
+  payout_reference TEXT UNIQUE,
+  admin_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  admin_note TEXT,
+  reviewed_at TEXT,
+  processed_at TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_withdrawals_review ON wallet_withdrawals(created_at);
+
+CREATE TABLE IF NOT EXISTS financial_ledger_entries (
+  id TEXT PRIMARY KEY,
+  reference TEXT NOT NULL,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  wallet_id TEXT REFERENCES wallets(id) ON DELETE RESTRICT,
+  currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
+  side TEXT NOT NULL CHECK (side IN ('DEBIT', 'CREDIT')),
+  amount_minor BIGINT NOT NULL CHECK (amount_minor > 0),
+  account_code TEXT NOT NULL,
+  memo TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_reference ON financial_ledger_entries(reference);
+CREATE INDEX IF NOT EXISTS idx_financial_ledger_user ON financial_ledger_entries(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS financial_audit_logs (
+  id TEXT PRIMARY KEY,
+  admin_id TEXT NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+  affected_user_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+  transaction_id TEXT REFERENCES financial_transactions(id) ON DELETE SET NULL,
+  action TEXT NOT NULL,
+  previous_state TEXT,
+  new_state TEXT,
+  reason TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_financial_audit_created ON financial_audit_logs(created_at);
+
+CREATE TABLE IF NOT EXISTS demo_accounts (
+  id TEXT PRIMARY KEY,
+  account_number TEXT NOT NULL UNIQUE,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  account_type TEXT NOT NULL DEFAULT 'STANDARD' CHECK (account_type IN ('STANDARD', 'SCALPING', 'SWING', 'STRATEGY_TESTING')),
+  currency TEXT NOT NULL CHECK (currency IN ('KES', 'USD')),
+  starting_balance_minor BIGINT NOT NULL CHECK (starting_balance_minor > 0),
+  balance_minor BIGINT NOT NULL CHECK (balance_minor >= 0),
+  equity_minor BIGINT NOT NULL CHECK (equity_minor >= 0),
+  leverage INTEGER NOT NULL CHECK (leverage BETWEEN 1 AND 1000),
+  description TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE', 'CLOSED')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  last_activity_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_demo_accounts_user ON demo_accounts(user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS demo_positions (
+  id TEXT PRIMARY KEY,
+  account_id TEXT NOT NULL REFERENCES demo_accounts(id) ON DELETE CASCADE,
+  symbol TEXT NOT NULL,
+  direction TEXT NOT NULL CHECK (direction IN ('BUY', 'SELL')),
+  volume_lots NUMERIC NOT NULL CHECK (volume_lots > 0),
+  entry_price NUMERIC NOT NULL CHECK (entry_price > 0),
+  stop_loss NUMERIC,
+  take_profit NUMERIC,
+  status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'CLOSED')),
+  opened_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  closed_at TEXT,
+  exit_price NUMERIC,
+  realized_pnl_minor BIGINT,
+  costs_minor BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_demo_positions_account ON demo_positions(account_id, status, opened_at);
+
+CREATE TABLE IF NOT EXISTS historical_data_imports (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  symbol TEXT NOT NULL,
+  timeframe TEXT NOT NULL,
+  source_label TEXT NOT NULL,
+  row_count INTEGER NOT NULL,
+  start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('IMPORTED', 'FAILED')),
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_historical_import_user ON historical_data_imports(user_id, created_at);
+`;
+  }
+});
+
 // src/db/wasm.ts
 var SQL_WASM_BASE64;
 var init_wasm = __esm({
@@ -28701,7 +28865,7 @@ function __addDisposableResource(env, value, async) {
   return value;
 }
 function __disposeResources(env) {
-  function fail(e) {
+  function fail3(e) {
     env.error = env.hasError ? new _SuppressedError(e, env.error, "An error was suppressed during disposal.") : e;
     env.hasError = true;
   }
@@ -28713,12 +28877,12 @@ function __disposeResources(env) {
         if (r.dispose) {
           var result = r.dispose.call(r.value);
           if (r.async) return s |= 2, Promise.resolve(result).then(next, function(e) {
-            fail(e);
+            fail3(e);
             return next();
           });
         } else s |= 1;
       } catch (e) {
-        fail(e);
+        fail3(e);
       }
     }
     if (s === 1) return env.hasError ? Promise.reject(env.error) : Promise.resolve();
@@ -50867,6 +51031,595 @@ var init_supabase = __esm({
   }
 });
 
+// node_modules/uuid/dist/cjs/max.js
+var require_max2 = __commonJS({
+  "node_modules/uuid/dist/cjs/max.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.default = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+  }
+});
+
+// node_modules/uuid/dist/cjs/nil.js
+var require_nil = __commonJS({
+  "node_modules/uuid/dist/cjs/nil.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.default = "00000000-0000-0000-0000-000000000000";
+  }
+});
+
+// node_modules/uuid/dist/cjs/regex.js
+var require_regex = __commonJS({
+  "node_modules/uuid/dist/cjs/regex.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.default = /^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$/i;
+  }
+});
+
+// node_modules/uuid/dist/cjs/validate.js
+var require_validate = __commonJS({
+  "node_modules/uuid/dist/cjs/validate.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var regex_js_1 = require_regex();
+    function validate(uuid) {
+      return typeof uuid === "string" && regex_js_1.default.test(uuid);
+    }
+    exports2.default = validate;
+  }
+});
+
+// node_modules/uuid/dist/cjs/parse.js
+var require_parse3 = __commonJS({
+  "node_modules/uuid/dist/cjs/parse.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var validate_js_1 = require_validate();
+    function parse(uuid) {
+      if (!(0, validate_js_1.default)(uuid)) {
+        throw TypeError("Invalid UUID");
+      }
+      let v;
+      return Uint8Array.of((v = parseInt(uuid.slice(0, 8), 16)) >>> 24, v >>> 16 & 255, v >>> 8 & 255, v & 255, (v = parseInt(uuid.slice(9, 13), 16)) >>> 8, v & 255, (v = parseInt(uuid.slice(14, 18), 16)) >>> 8, v & 255, (v = parseInt(uuid.slice(19, 23), 16)) >>> 8, v & 255, (v = parseInt(uuid.slice(24, 36), 16)) / 1099511627776 & 255, v / 4294967296 & 255, v >>> 24 & 255, v >>> 16 & 255, v >>> 8 & 255, v & 255);
+    }
+    exports2.default = parse;
+  }
+});
+
+// node_modules/uuid/dist/cjs/stringify.js
+var require_stringify2 = __commonJS({
+  "node_modules/uuid/dist/cjs/stringify.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.unsafeStringify = void 0;
+    var validate_js_1 = require_validate();
+    var byteToHex2 = [];
+    for (let i = 0; i < 256; ++i) {
+      byteToHex2.push((i + 256).toString(16).slice(1));
+    }
+    function unsafeStringify2(arr, offset = 0) {
+      return (byteToHex2[arr[offset + 0]] + byteToHex2[arr[offset + 1]] + byteToHex2[arr[offset + 2]] + byteToHex2[arr[offset + 3]] + "-" + byteToHex2[arr[offset + 4]] + byteToHex2[arr[offset + 5]] + "-" + byteToHex2[arr[offset + 6]] + byteToHex2[arr[offset + 7]] + "-" + byteToHex2[arr[offset + 8]] + byteToHex2[arr[offset + 9]] + "-" + byteToHex2[arr[offset + 10]] + byteToHex2[arr[offset + 11]] + byteToHex2[arr[offset + 12]] + byteToHex2[arr[offset + 13]] + byteToHex2[arr[offset + 14]] + byteToHex2[arr[offset + 15]]).toLowerCase();
+    }
+    exports2.unsafeStringify = unsafeStringify2;
+    function stringify(arr, offset = 0) {
+      const uuid = unsafeStringify2(arr, offset);
+      if (!(0, validate_js_1.default)(uuid)) {
+        throw TypeError("Stringified UUID is invalid");
+      }
+      return uuid;
+    }
+    exports2.default = stringify;
+  }
+});
+
+// node_modules/uuid/dist/cjs/rng.js
+var require_rng = __commonJS({
+  "node_modules/uuid/dist/cjs/rng.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var crypto_1 = require("crypto");
+    var rnds8Pool2 = new Uint8Array(256);
+    var poolPtr2 = rnds8Pool2.length;
+    function rng2() {
+      if (poolPtr2 > rnds8Pool2.length - 16) {
+        (0, crypto_1.randomFillSync)(rnds8Pool2);
+        poolPtr2 = 0;
+      }
+      return rnds8Pool2.slice(poolPtr2, poolPtr2 += 16);
+    }
+    exports2.default = rng2;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v1.js
+var require_v1 = __commonJS({
+  "node_modules/uuid/dist/cjs/v1.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.updateV1State = void 0;
+    var rng_js_1 = require_rng();
+    var stringify_js_1 = require_stringify2();
+    var _state = {};
+    function v1(options, buf, offset) {
+      let bytes2;
+      const isV6 = options?._v6 ?? false;
+      if (options) {
+        const optionsKeys = Object.keys(options);
+        if (optionsKeys.length === 1 && optionsKeys[0] === "_v6") {
+          options = void 0;
+        }
+      }
+      if (options) {
+        bytes2 = v1Bytes(options.random ?? options.rng?.() ?? (0, rng_js_1.default)(), options.msecs, options.nsecs, options.clockseq, options.node, buf, offset);
+      } else {
+        const now = Date.now();
+        const rnds = (0, rng_js_1.default)();
+        updateV1State(_state, now, rnds);
+        bytes2 = v1Bytes(rnds, _state.msecs, _state.nsecs, isV6 ? void 0 : _state.clockseq, isV6 ? void 0 : _state.node, buf, offset);
+      }
+      return buf ?? (0, stringify_js_1.unsafeStringify)(bytes2);
+    }
+    function updateV1State(state, now, rnds) {
+      state.msecs ??= -Infinity;
+      state.nsecs ??= 0;
+      if (now === state.msecs) {
+        state.nsecs++;
+        if (state.nsecs >= 1e4) {
+          state.node = void 0;
+          state.nsecs = 0;
+        }
+      } else if (now > state.msecs) {
+        state.nsecs = 0;
+      } else if (now < state.msecs) {
+        state.node = void 0;
+      }
+      if (!state.node) {
+        state.node = rnds.slice(10, 16);
+        state.node[0] |= 1;
+        state.clockseq = (rnds[8] << 8 | rnds[9]) & 16383;
+      }
+      state.msecs = now;
+      return state;
+    }
+    exports2.updateV1State = updateV1State;
+    function v1Bytes(rnds, msecs, nsecs, clockseq, node, buf, offset = 0) {
+      if (rnds.length < 16) {
+        throw new Error("Random bytes length must be >= 16");
+      }
+      if (!buf) {
+        buf = new Uint8Array(16);
+        offset = 0;
+      } else {
+        if (offset < 0 || offset + 16 > buf.length) {
+          throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+        }
+      }
+      msecs ??= Date.now();
+      nsecs ??= 0;
+      clockseq ??= (rnds[8] << 8 | rnds[9]) & 16383;
+      node ??= rnds.slice(10, 16);
+      msecs += 122192928e5;
+      const tl = ((msecs & 268435455) * 1e4 + nsecs) % 4294967296;
+      buf[offset++] = tl >>> 24 & 255;
+      buf[offset++] = tl >>> 16 & 255;
+      buf[offset++] = tl >>> 8 & 255;
+      buf[offset++] = tl & 255;
+      const tmh = msecs / 4294967296 * 1e4 & 268435455;
+      buf[offset++] = tmh >>> 8 & 255;
+      buf[offset++] = tmh & 255;
+      buf[offset++] = tmh >>> 24 & 15 | 16;
+      buf[offset++] = tmh >>> 16 & 255;
+      buf[offset++] = clockseq >>> 8 | 128;
+      buf[offset++] = clockseq & 255;
+      for (let n = 0; n < 6; ++n) {
+        buf[offset++] = node[n];
+      }
+      return buf;
+    }
+    exports2.default = v1;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v1ToV6.js
+var require_v1ToV6 = __commonJS({
+  "node_modules/uuid/dist/cjs/v1ToV6.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var parse_js_1 = require_parse3();
+    var stringify_js_1 = require_stringify2();
+    function v1ToV6(uuid) {
+      const v1Bytes = typeof uuid === "string" ? (0, parse_js_1.default)(uuid) : uuid;
+      const v6Bytes = _v1ToV6(v1Bytes);
+      return typeof uuid === "string" ? (0, stringify_js_1.unsafeStringify)(v6Bytes) : v6Bytes;
+    }
+    exports2.default = v1ToV6;
+    function _v1ToV6(v1Bytes) {
+      return Uint8Array.of((v1Bytes[6] & 15) << 4 | v1Bytes[7] >> 4 & 15, (v1Bytes[7] & 15) << 4 | (v1Bytes[4] & 240) >> 4, (v1Bytes[4] & 15) << 4 | (v1Bytes[5] & 240) >> 4, (v1Bytes[5] & 15) << 4 | (v1Bytes[0] & 240) >> 4, (v1Bytes[0] & 15) << 4 | (v1Bytes[1] & 240) >> 4, (v1Bytes[1] & 15) << 4 | (v1Bytes[2] & 240) >> 4, 96 | v1Bytes[2] & 15, v1Bytes[3], v1Bytes[8], v1Bytes[9], v1Bytes[10], v1Bytes[11], v1Bytes[12], v1Bytes[13], v1Bytes[14], v1Bytes[15]);
+    }
+  }
+});
+
+// node_modules/uuid/dist/cjs/md5.js
+var require_md5 = __commonJS({
+  "node_modules/uuid/dist/cjs/md5.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var crypto_1 = require("crypto");
+    function md5(bytes2) {
+      if (Array.isArray(bytes2)) {
+        bytes2 = Buffer.from(bytes2);
+      } else if (typeof bytes2 === "string") {
+        bytes2 = Buffer.from(bytes2, "utf8");
+      }
+      return (0, crypto_1.createHash)("md5").update(bytes2).digest();
+    }
+    exports2.default = md5;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v35.js
+var require_v35 = __commonJS({
+  "node_modules/uuid/dist/cjs/v35.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.URL = exports2.DNS = exports2.stringToBytes = void 0;
+    var parse_js_1 = require_parse3();
+    var stringify_js_1 = require_stringify2();
+    function stringToBytes(str) {
+      str = unescape(encodeURIComponent(str));
+      const bytes2 = new Uint8Array(str.length);
+      for (let i = 0; i < str.length; ++i) {
+        bytes2[i] = str.charCodeAt(i);
+      }
+      return bytes2;
+    }
+    exports2.stringToBytes = stringToBytes;
+    exports2.DNS = "6ba7b810-9dad-11d1-80b4-00c04fd430c8";
+    exports2.URL = "6ba7b811-9dad-11d1-80b4-00c04fd430c8";
+    function v35(version3, hash, value, namespace, buf, offset) {
+      const valueBytes = typeof value === "string" ? stringToBytes(value) : value;
+      const namespaceBytes = typeof namespace === "string" ? (0, parse_js_1.default)(namespace) : namespace;
+      if (typeof namespace === "string") {
+        namespace = (0, parse_js_1.default)(namespace);
+      }
+      if (namespace?.length !== 16) {
+        throw TypeError("Namespace must be array-like (16 iterable integer values, 0-255)");
+      }
+      let bytes2 = new Uint8Array(16 + valueBytes.length);
+      bytes2.set(namespaceBytes);
+      bytes2.set(valueBytes, namespaceBytes.length);
+      bytes2 = hash(bytes2);
+      bytes2[6] = bytes2[6] & 15 | version3;
+      bytes2[8] = bytes2[8] & 63 | 128;
+      if (buf) {
+        offset = offset || 0;
+        if (offset < 0 || offset + 16 > buf.length) {
+          throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+        }
+        for (let i = 0; i < 16; ++i) {
+          buf[offset + i] = bytes2[i];
+        }
+        return buf;
+      }
+      return (0, stringify_js_1.unsafeStringify)(bytes2);
+    }
+    exports2.default = v35;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v3.js
+var require_v3 = __commonJS({
+  "node_modules/uuid/dist/cjs/v3.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.URL = exports2.DNS = void 0;
+    var md5_js_1 = require_md5();
+    var v35_js_1 = require_v35();
+    var v35_js_2 = require_v35();
+    Object.defineProperty(exports2, "DNS", { enumerable: true, get: function() {
+      return v35_js_2.DNS;
+    } });
+    Object.defineProperty(exports2, "URL", { enumerable: true, get: function() {
+      return v35_js_2.URL;
+    } });
+    function v3(value, namespace, buf, offset) {
+      return (0, v35_js_1.default)(48, md5_js_1.default, value, namespace, buf, offset);
+    }
+    v3.DNS = v35_js_1.DNS;
+    v3.URL = v35_js_1.URL;
+    exports2.default = v3;
+  }
+});
+
+// node_modules/uuid/dist/cjs/native.js
+var require_native = __commonJS({
+  "node_modules/uuid/dist/cjs/native.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var crypto_1 = require("crypto");
+    exports2.default = { randomUUID: crypto_1.randomUUID };
+  }
+});
+
+// node_modules/uuid/dist/cjs/v4.js
+var require_v4 = __commonJS({
+  "node_modules/uuid/dist/cjs/v4.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var native_js_1 = require_native();
+    var rng_js_1 = require_rng();
+    var stringify_js_1 = require_stringify2();
+    function v42(options, buf, offset) {
+      if (native_js_1.default.randomUUID && !buf && !options) {
+        return native_js_1.default.randomUUID();
+      }
+      options = options || {};
+      const rnds = options.random ?? options.rng?.() ?? (0, rng_js_1.default)();
+      if (rnds.length < 16) {
+        throw new Error("Random bytes length must be >= 16");
+      }
+      rnds[6] = rnds[6] & 15 | 64;
+      rnds[8] = rnds[8] & 63 | 128;
+      if (buf) {
+        offset = offset || 0;
+        if (offset < 0 || offset + 16 > buf.length) {
+          throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+        }
+        for (let i = 0; i < 16; ++i) {
+          buf[offset + i] = rnds[i];
+        }
+        return buf;
+      }
+      return (0, stringify_js_1.unsafeStringify)(rnds);
+    }
+    exports2.default = v42;
+  }
+});
+
+// node_modules/uuid/dist/cjs/sha1.js
+var require_sha1 = __commonJS({
+  "node_modules/uuid/dist/cjs/sha1.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var crypto_1 = require("crypto");
+    function sha1(bytes2) {
+      if (Array.isArray(bytes2)) {
+        bytes2 = Buffer.from(bytes2);
+      } else if (typeof bytes2 === "string") {
+        bytes2 = Buffer.from(bytes2, "utf8");
+      }
+      return (0, crypto_1.createHash)("sha1").update(bytes2).digest();
+    }
+    exports2.default = sha1;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v5.js
+var require_v5 = __commonJS({
+  "node_modules/uuid/dist/cjs/v5.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.URL = exports2.DNS = void 0;
+    var sha1_js_1 = require_sha1();
+    var v35_js_1 = require_v35();
+    var v35_js_2 = require_v35();
+    Object.defineProperty(exports2, "DNS", { enumerable: true, get: function() {
+      return v35_js_2.DNS;
+    } });
+    Object.defineProperty(exports2, "URL", { enumerable: true, get: function() {
+      return v35_js_2.URL;
+    } });
+    function v5(value, namespace, buf, offset) {
+      return (0, v35_js_1.default)(80, sha1_js_1.default, value, namespace, buf, offset);
+    }
+    v5.DNS = v35_js_1.DNS;
+    v5.URL = v35_js_1.URL;
+    exports2.default = v5;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v6.js
+var require_v6 = __commonJS({
+  "node_modules/uuid/dist/cjs/v6.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var stringify_js_1 = require_stringify2();
+    var v1_js_1 = require_v1();
+    var v1ToV6_js_1 = require_v1ToV6();
+    function v6(options, buf, offset) {
+      options ??= {};
+      offset ??= 0;
+      let bytes2 = (0, v1_js_1.default)({ ...options, _v6: true }, new Uint8Array(16));
+      bytes2 = (0, v1ToV6_js_1.default)(bytes2);
+      if (buf) {
+        if (offset < 0 || offset + 16 > buf.length) {
+          throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+        }
+        for (let i = 0; i < 16; i++) {
+          buf[offset + i] = bytes2[i];
+        }
+        return buf;
+      }
+      return (0, stringify_js_1.unsafeStringify)(bytes2);
+    }
+    exports2.default = v6;
+  }
+});
+
+// node_modules/uuid/dist/cjs/v6ToV1.js
+var require_v6ToV1 = __commonJS({
+  "node_modules/uuid/dist/cjs/v6ToV1.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var parse_js_1 = require_parse3();
+    var stringify_js_1 = require_stringify2();
+    function v6ToV1(uuid) {
+      const v6Bytes = typeof uuid === "string" ? (0, parse_js_1.default)(uuid) : uuid;
+      const v1Bytes = _v6ToV1(v6Bytes);
+      return typeof uuid === "string" ? (0, stringify_js_1.unsafeStringify)(v1Bytes) : v1Bytes;
+    }
+    exports2.default = v6ToV1;
+    function _v6ToV1(v6Bytes) {
+      return Uint8Array.of((v6Bytes[3] & 15) << 4 | v6Bytes[4] >> 4 & 15, (v6Bytes[4] & 15) << 4 | (v6Bytes[5] & 240) >> 4, (v6Bytes[5] & 15) << 4 | v6Bytes[6] & 15, v6Bytes[7], (v6Bytes[1] & 15) << 4 | (v6Bytes[2] & 240) >> 4, (v6Bytes[2] & 15) << 4 | (v6Bytes[3] & 240) >> 4, 16 | (v6Bytes[0] & 240) >> 4, (v6Bytes[0] & 15) << 4 | (v6Bytes[1] & 240) >> 4, v6Bytes[8], v6Bytes[9], v6Bytes[10], v6Bytes[11], v6Bytes[12], v6Bytes[13], v6Bytes[14], v6Bytes[15]);
+    }
+  }
+});
+
+// node_modules/uuid/dist/cjs/v7.js
+var require_v7 = __commonJS({
+  "node_modules/uuid/dist/cjs/v7.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.updateV7State = void 0;
+    var rng_js_1 = require_rng();
+    var stringify_js_1 = require_stringify2();
+    var _state = {};
+    function v7(options, buf, offset) {
+      let bytes2;
+      if (options) {
+        bytes2 = v7Bytes(options.random ?? options.rng?.() ?? (0, rng_js_1.default)(), options.msecs, options.seq, buf, offset);
+      } else {
+        const now = Date.now();
+        const rnds = (0, rng_js_1.default)();
+        updateV7State(_state, now, rnds);
+        bytes2 = v7Bytes(rnds, _state.msecs, _state.seq, buf, offset);
+      }
+      return buf ?? (0, stringify_js_1.unsafeStringify)(bytes2);
+    }
+    function updateV7State(state, now, rnds) {
+      state.msecs ??= -Infinity;
+      state.seq ??= 0;
+      if (now > state.msecs) {
+        state.seq = rnds[6] << 23 | rnds[7] << 16 | rnds[8] << 8 | rnds[9];
+        state.msecs = now;
+      } else {
+        state.seq = state.seq + 1 | 0;
+        if (state.seq === 0) {
+          state.msecs++;
+        }
+      }
+      return state;
+    }
+    exports2.updateV7State = updateV7State;
+    function v7Bytes(rnds, msecs, seq, buf, offset = 0) {
+      if (rnds.length < 16) {
+        throw new Error("Random bytes length must be >= 16");
+      }
+      if (!buf) {
+        buf = new Uint8Array(16);
+        offset = 0;
+      } else {
+        if (offset < 0 || offset + 16 > buf.length) {
+          throw new RangeError(`UUID byte range ${offset}:${offset + 15} is out of buffer bounds`);
+        }
+      }
+      msecs ??= Date.now();
+      seq ??= rnds[6] * 127 << 24 | rnds[7] << 16 | rnds[8] << 8 | rnds[9];
+      buf[offset++] = msecs / 1099511627776 & 255;
+      buf[offset++] = msecs / 4294967296 & 255;
+      buf[offset++] = msecs / 16777216 & 255;
+      buf[offset++] = msecs / 65536 & 255;
+      buf[offset++] = msecs / 256 & 255;
+      buf[offset++] = msecs & 255;
+      buf[offset++] = 112 | seq >>> 28 & 15;
+      buf[offset++] = seq >>> 20 & 255;
+      buf[offset++] = 128 | seq >>> 14 & 63;
+      buf[offset++] = seq >>> 6 & 255;
+      buf[offset++] = seq << 2 & 255 | rnds[10] & 3;
+      buf[offset++] = rnds[11];
+      buf[offset++] = rnds[12];
+      buf[offset++] = rnds[13];
+      buf[offset++] = rnds[14];
+      buf[offset++] = rnds[15];
+      return buf;
+    }
+    exports2.default = v7;
+  }
+});
+
+// node_modules/uuid/dist/cjs/version.js
+var require_version3 = __commonJS({
+  "node_modules/uuid/dist/cjs/version.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    var validate_js_1 = require_validate();
+    function version3(uuid) {
+      if (!(0, validate_js_1.default)(uuid)) {
+        throw TypeError("Invalid UUID");
+      }
+      return parseInt(uuid.slice(14, 15), 16);
+    }
+    exports2.default = version3;
+  }
+});
+
+// node_modules/uuid/dist/cjs/index.js
+var require_cjs = __commonJS({
+  "node_modules/uuid/dist/cjs/index.js"(exports2) {
+    "use strict";
+    Object.defineProperty(exports2, "__esModule", { value: true });
+    exports2.version = exports2.validate = exports2.v7 = exports2.v6ToV1 = exports2.v6 = exports2.v5 = exports2.v4 = exports2.v3 = exports2.v1ToV6 = exports2.v1 = exports2.stringify = exports2.parse = exports2.NIL = exports2.MAX = void 0;
+    var max_js_1 = require_max2();
+    Object.defineProperty(exports2, "MAX", { enumerable: true, get: function() {
+      return max_js_1.default;
+    } });
+    var nil_js_1 = require_nil();
+    Object.defineProperty(exports2, "NIL", { enumerable: true, get: function() {
+      return nil_js_1.default;
+    } });
+    var parse_js_1 = require_parse3();
+    Object.defineProperty(exports2, "parse", { enumerable: true, get: function() {
+      return parse_js_1.default;
+    } });
+    var stringify_js_1 = require_stringify2();
+    Object.defineProperty(exports2, "stringify", { enumerable: true, get: function() {
+      return stringify_js_1.default;
+    } });
+    var v1_js_1 = require_v1();
+    Object.defineProperty(exports2, "v1", { enumerable: true, get: function() {
+      return v1_js_1.default;
+    } });
+    var v1ToV6_js_1 = require_v1ToV6();
+    Object.defineProperty(exports2, "v1ToV6", { enumerable: true, get: function() {
+      return v1ToV6_js_1.default;
+    } });
+    var v3_js_1 = require_v3();
+    Object.defineProperty(exports2, "v3", { enumerable: true, get: function() {
+      return v3_js_1.default;
+    } });
+    var v4_js_1 = require_v4();
+    Object.defineProperty(exports2, "v4", { enumerable: true, get: function() {
+      return v4_js_1.default;
+    } });
+    var v5_js_1 = require_v5();
+    Object.defineProperty(exports2, "v5", { enumerable: true, get: function() {
+      return v5_js_1.default;
+    } });
+    var v6_js_1 = require_v6();
+    Object.defineProperty(exports2, "v6", { enumerable: true, get: function() {
+      return v6_js_1.default;
+    } });
+    var v6ToV1_js_1 = require_v6ToV1();
+    Object.defineProperty(exports2, "v6ToV1", { enumerable: true, get: function() {
+      return v6ToV1_js_1.default;
+    } });
+    var v7_js_1 = require_v7();
+    Object.defineProperty(exports2, "v7", { enumerable: true, get: function() {
+      return v7_js_1.default;
+    } });
+    var validate_js_1 = require_validate();
+    Object.defineProperty(exports2, "validate", { enumerable: true, get: function() {
+      return validate_js_1.default;
+    } });
+    var version_js_1 = require_version3();
+    Object.defineProperty(exports2, "version", { enumerable: true, get: function() {
+      return version_js_1.default;
+    } });
+  }
+});
+
 // src/db/db.ts
 async function getDatabaseAsync() {
   if (dbInstance) return dbInstance;
@@ -51015,6 +51768,13 @@ async function initDatabase() {
     const db = await getDatabaseAsync();
     if (!db) return null;
     await db.exec(SCHEMA_SQL);
+    await db.exec(FINANCIAL_SCHEMA_SQL);
+    if (!(process.env.DATABASE_URL || process.env.SUPABASE_DB_URL) || process.env.NODE_ENV === "test") {
+      await db.exec(`CREATE TRIGGER IF NOT EXISTS financial_ledger_no_update
+        BEFORE UPDATE ON financial_ledger_entries BEGIN SELECT RAISE(ABORT, 'Financial ledger entries are immutable'); END;
+        CREATE TRIGGER IF NOT EXISTS financial_ledger_no_delete
+        BEFORE DELETE ON financial_ledger_entries BEGIN SELECT RAISE(ABORT, 'Financial ledger entries are immutable'); END;`);
+    }
     const safeMigrations = [
       "ALTER TABLE raw_orders ADD COLUMN external_id TEXT",
       "ALTER TABLE reconstructed_positions ADD COLUMN current_price REAL",
@@ -51048,6 +51808,17 @@ async function initDatabase() {
       try {
         await db.exec(sql);
       } catch {
+      }
+    }
+    const walletUsers = await db.query("SELECT id FROM users");
+    const { v4: uuidv4 } = require_cjs();
+    for (const walletUser of walletUsers) {
+      for (const currency of ["USD", "KES"]) {
+        await db.run(
+          `INSERT OR IGNORE INTO wallets (id, user_id, currency, balance_minor, reserved_minor, status)
+           VALUES (?, ?, ?, 0, 0, 'ACTIVE')`,
+          [uuidv4(), walletUser.id, currency]
+        );
       }
     }
     await seedInitialData(db);
@@ -51096,18 +51867,39 @@ async function seedInitialData(db) {
     }
   }
 }
-var import_fs, import_path2, SqlJsDatabaseWrapper, PgDatabaseWrapper, dbInstance, dbInstancePromise;
+var import_fs, import_path2, import_async_hooks, AsyncMutex, SqlJsDatabaseWrapper, PgDatabaseWrapper, dbInstance, dbInstancePromise;
 var init_db = __esm({
   "src/db/db.ts"() {
     "use strict";
     import_fs = __toESM(require("fs"));
     import_path2 = __toESM(require("path"));
+    import_async_hooks = require("async_hooks");
+    init_financialSchema();
     init_wasm();
     init_schema();
+    AsyncMutex = class {
+      tail = Promise.resolve();
+      async runExclusive(work) {
+        let release;
+        const turn = new Promise((resolve) => {
+          release = resolve;
+        });
+        const previous = this.tail;
+        this.tail = previous.then(() => turn);
+        await previous;
+        try {
+          return await work();
+        } finally {
+          release();
+        }
+      }
+    };
     SqlJsDatabaseWrapper = class {
       db;
       filePath;
       saveDebounceTimer = null;
+      mutex = new AsyncMutex();
+      inTransaction = new import_async_hooks.AsyncLocalStorage();
       constructor(db, filePath) {
         this.db = db;
         this.filePath = filePath;
@@ -51138,35 +51930,52 @@ var init_db = __esm({
         }
       }
       async query(sql, params = []) {
-        const stmt = this.db.prepare(sql);
-        const rows = [];
-        if (params.length > 0) {
-          stmt.bind(params);
-        }
-        while (stmt.step()) {
-          rows.push(stmt.getAsObject());
-        }
-        stmt.free();
-        return rows;
+        return this.withLock(() => {
+          const stmt = this.db.prepare(sql);
+          const rows = [];
+          if (params.length > 0) stmt.bind(params);
+          while (stmt.step()) rows.push(stmt.getAsObject());
+          stmt.free();
+          return rows;
+        });
       }
       async get(sql, params = []) {
         const rows = await this.query(sql, params);
         return rows.length > 0 ? rows[0] : void 0;
       }
       async run(sql, params = []) {
-        const stmt = this.db.prepare(sql);
-        if (params.length > 0) {
-          stmt.bind(params);
-        }
-        stmt.step();
-        stmt.free();
-        this.scheduleSave();
-        const rowsModified = this.db.getRowsModified();
-        return { changes: rowsModified };
+        return this.withLock(() => {
+          const stmt = this.db.prepare(sql);
+          if (params.length > 0) stmt.bind(params);
+          stmt.step();
+          stmt.free();
+          this.scheduleSave();
+          return { changes: this.db.getRowsModified() };
+        });
       }
       async exec(sql) {
-        this.db.exec(sql);
-        this.scheduleSave();
+        await this.withLock(() => {
+          this.db.exec(sql);
+          this.scheduleSave();
+        });
+      }
+      async transaction(work) {
+        return this.mutex.runExclusive(() => this.inTransaction.run(true, async () => {
+          this.db.exec("BEGIN IMMEDIATE");
+          try {
+            const result = await work(this);
+            this.db.exec("COMMIT");
+            this.scheduleSave();
+            return result;
+          } catch (error) {
+            this.db.exec("ROLLBACK");
+            throw error;
+          }
+        }));
+      }
+      withLock(work) {
+        if (this.inTransaction.getStore()) return Promise.resolve(work());
+        return this.mutex.runExclusive(() => Promise.resolve(work()));
       }
       async close() {
         this.flushSync();
@@ -51205,6 +52014,44 @@ var init_db = __esm({
       }
       async exec(sql) {
         await this.pool.query(sql);
+      }
+      async transaction(work) {
+        const client = await this.pool.connect();
+        const transform = (sql) => this.transformSql(sql);
+        const session = {
+          query: async (sql, params = []) => (await client.query(transform(sql), params)).rows,
+          get: async (sql, params = []) => {
+            const result = await client.query(transform(sql), params);
+            return result.rows[0];
+          },
+          run: async (sql, params = []) => {
+            const result = await client.query(transform(sql), params);
+            return { changes: result.rowCount || 0 };
+          },
+          exec: async (sql) => {
+            await client.query(sql);
+          },
+          transaction: async () => {
+            throw new Error("Nested database transactions are not supported.");
+          },
+          close: async () => {
+            throw new Error("Cannot close a transaction-scoped database session.");
+          }
+        };
+        try {
+          await client.query("BEGIN");
+          const result = await work(session);
+          await client.query("COMMIT");
+          return result;
+        } catch (error) {
+          try {
+            await client.query("ROLLBACK");
+          } catch {
+          }
+          throw error;
+        } finally {
+          client.release();
+        }
       }
       async close() {
         await this.pool.end();
@@ -51289,6 +52136,13 @@ var init_auth_service = __esm({
        VALUES (?, ?, 'SUPABASE_AUTH', ?, ?, ?, ?, ?, ?, 1)`,
           [userId, email, firstName, lastName, timezone, currency, tier, role]
         );
+        for (const walletCurrency of ["USD", "KES"]) {
+          await db.run(
+            `INSERT OR IGNORE INTO wallets (id, user_id, currency, balance_minor, reserved_minor, status)
+         VALUES (?, ?, ?, 0, 0, 'ACTIVE')`,
+            [v4_default(), userId, walletCurrency]
+          );
+        }
         await db.run(
           `INSERT INTO user_profiles (id, user_id, bio, favorite_pairs, preferred_sessions, max_daily_risk_pct)
        VALUES (?, ?, 'Disciplined Price Action Trader', 'XAUUSD,EURUSD,BTCUSD,NAS100', 'London,New York', 2.0)`,
@@ -52018,7 +52872,18 @@ async function requireUserAuth(req, res, next) {
     return;
   }
   const token = authHeader.split(" ")[1];
-  const authResult = await AuthService.verifyTokenDetailed(token);
+  let authResult;
+  try {
+    authResult = await AuthService.verifyTokenDetailed(token);
+  } catch (error) {
+    console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.originalUrl} - Unexpected verification error`, error);
+    res.status(500).json({
+      success: false,
+      error: { code: "AUTH_VERIFICATION_FAILED", message: "Unable to verify your session right now." },
+      requestId: reqId
+    });
+    return;
+  }
   if (!authResult.valid || !authResult.user) {
     const reason = authResult.failureReason || "SUPABASE_TOKEN_INVALID";
     if (isTransientAuthFailureReason(reason)) {
@@ -52198,10 +53063,10 @@ var init_plans_config = __esm({
         code: "pro",
         name: "Pro",
         description: "Advanced multi-account trading with Telegram notifications and deep telemetry.",
-        priceMonthlyCents: 9900,
-        // $99.00 / month
-        priceAnnualCents: 95e3,
-        // $950.00 / year ($79.16/mo)
+        priceMonthlyCents: 5e3,
+        // $50.00 / month
+        priceAnnualCents: 3e4,
+        // $300.00 / year
         currency: "USD",
         maxInstances: 3,
         maxAccounts: 3,
@@ -52988,7 +53853,7 @@ var require_bcrypt = __commonJS({
           }
         };
         utfx2.decodeUTF8 = function(src, dst) {
-          var a, b, c, d, fail = function(b2) {
+          var a, b, c, d, fail3 = function(b2) {
             b2 = b2.slice(0, b2.indexOf(null));
             var err = Error(b2.toString());
             err.name = "TruncatedError";
@@ -52999,11 +53864,11 @@ var require_bcrypt = __commonJS({
             if ((a & 128) === 0)
               dst(a);
             else if ((a & 224) === 192)
-              (b = src()) === null && fail([a, b]), dst((a & 31) << 6 | b & 63);
+              (b = src()) === null && fail3([a, b]), dst((a & 31) << 6 | b & 63);
             else if ((a & 240) === 224)
-              ((b = src()) === null || (c = src()) === null) && fail([a, b, c]), dst((a & 15) << 12 | (b & 63) << 6 | c & 63);
+              ((b = src()) === null || (c = src()) === null) && fail3([a, b, c]), dst((a & 15) << 12 | (b & 63) << 6 | c & 63);
             else if ((a & 248) === 240)
-              ((b = src()) === null || (c = src()) === null || (d = src()) === null) && fail([a, b, c, d]), dst((a & 7) << 18 | (b & 63) << 12 | (c & 63) << 6 | d & 63);
+              ((b = src()) === null || (c = src()) === null || (d = src()) === null) && fail3([a, b, c, d]), dst((a & 7) << 18 | (b & 63) << 12 | (c & 63) << 6 | d & 63);
             else throw RangeError("Illegal starting byte: " + a);
           }
         };
@@ -54398,7 +55263,7 @@ var require_is_buffer = __commonJS({
 });
 
 // node_modules/@vercel/oidc/dist/version.js
-var require_version3 = __commonJS({
+var require_version4 = __commonJS({
   "node_modules/@vercel/oidc/dist/version.js"(exports2, module2) {
     "use strict";
     var __defProp2 = Object.defineProperty;
@@ -54453,7 +55318,7 @@ var require_exchange_vercel_oidc_token = __commonJS({
       exchangeVercelOidcToken: () => exchangeVercelOidcToken2
     });
     module2.exports = __toCommonJS2(exchange_vercel_oidc_token_exports);
-    var import_version = require_version3();
+    var import_version = require_version4();
     var TokenCache = class {
       constructor(maxEntries) {
         this.maxEntries = maxEntries;
@@ -55197,7 +56062,7 @@ var require_readShebang = __commonJS({
 });
 
 // node_modules/cross-spawn/lib/parse.js
-var require_parse3 = __commonJS({
+var require_parse4 = __commonJS({
   "node_modules/cross-spawn/lib/parse.js"(exports2, module2) {
     "use strict";
     var path6 = require("path");
@@ -55313,7 +56178,7 @@ var require_cross_spawn = __commonJS({
   "node_modules/cross-spawn/index.js"(exports2, module2) {
     "use strict";
     var cp = require("child_process");
-    var parse = require_parse3();
+    var parse = require_parse4();
     var enoent = require_enoent();
     function spawn(command, args, options) {
       const parsed = parse(command, args, options);
@@ -64685,7 +65550,7 @@ var require_runtime2 = __commonJS({
 });
 
 // node_modules/jose/dist/node/cjs/index.js
-var require_cjs = __commonJS({
+var require_cjs2 = __commonJS({
   "node_modules/jose/dist/node/cjs/index.js"(exports2) {
     "use strict";
     Object.defineProperty(exports2, "__esModule", { value: true });
@@ -64857,7 +65722,7 @@ var require_verify_vercel_oidc_token = __commonJS({
       verifyVercelOidcToken: () => verifyVercelOidcToken2
     });
     module2.exports = __toCommonJS2(verify_vercel_oidc_token_exports);
-    var import_jose = require_cjs();
+    var import_jose = require_cjs2();
     var VERCEL_OIDC_ISSUER = "https://oidc.vercel.com";
     var VERCEL_OIDC_JWKS_URL = new URL(
       "https://oidc.vercel.com/.well-known/jwks"
@@ -77399,7 +78264,7 @@ var require_response2 = __commonJS({
     var assert = require("node:assert");
     var { types } = require("node:util");
     var textEncoder = new TextEncoder("utf-8");
-    var Response9 = class _Response {
+    var Response11 = class _Response {
       // Creates network error Response.
       static error() {
         const responseObject = fromInnerResponse(makeNetworkError(), "immutable");
@@ -77542,8 +78407,8 @@ var require_response2 = __commonJS({
         return `Response ${nodeUtil.formatWithOptions(options, properties)}`;
       }
     };
-    mixinBody(Response9);
-    Object.defineProperties(Response9.prototype, {
+    mixinBody(Response11);
+    Object.defineProperties(Response11.prototype, {
       type: kEnumerableProperty,
       url: kEnumerableProperty,
       status: kEnumerableProperty,
@@ -77559,7 +78424,7 @@ var require_response2 = __commonJS({
         configurable: true
       }
     });
-    Object.defineProperties(Response9, {
+    Object.defineProperties(Response11, {
       json: kEnumerableProperty,
       redirect: kEnumerableProperty,
       error: kEnumerableProperty
@@ -77692,7 +78557,7 @@ var require_response2 = __commonJS({
       }
     }
     function fromInnerResponse(innerResponse, guard) {
-      const response = new Response9(kConstruct);
+      const response = new Response11(kConstruct);
       response[kState] = innerResponse;
       response[kHeaders] = new Headers2(kConstruct);
       setHeadersList(response[kHeaders], innerResponse.headersList);
@@ -77760,7 +78625,7 @@ var require_response2 = __commonJS({
       makeResponse,
       makeAppropriateNetworkError,
       filterResponse,
-      Response: Response9,
+      Response: Response11,
       cloneResponse,
       fromInnerResponse
     };
@@ -80430,7 +81295,7 @@ var require_cache = __commonJS({
     var { urlEquals, getFieldValues } = require_util5();
     var { kEnumerableProperty, isDisturbed } = require_util();
     var { webidl } = require_webidl();
-    var { Response: Response9, cloneResponse, fromInnerResponse } = require_response2();
+    var { Response: Response11, cloneResponse, fromInnerResponse } = require_response2();
     var { Request: Request8, fromInnerRequest } = require_request3();
     var { kState } = require_symbols2();
     var { fetching } = require_fetch2();
@@ -80957,7 +81822,7 @@ var require_cache = __commonJS({
         converter: webidl.converters.DOMString
       }
     ]);
-    webidl.converters.Response = webidl.interfaceConverter(Response9);
+    webidl.converters.Response = webidl.interfaceConverter(Response11);
     webidl.converters["sequence<RequestInfo>"] = webidl.sequenceConverter(
       webidl.converters.RequestInfo
     );
@@ -81299,7 +82164,7 @@ var require_util6 = __commonJS({
 });
 
 // node_modules/@vercel/blob/node_modules/undici/lib/web/cookies/parse.js
-var require_parse4 = __commonJS({
+var require_parse5 = __commonJS({
   "node_modules/@vercel/blob/node_modules/undici/lib/web/cookies/parse.js"(exports2, module2) {
     "use strict";
     var { maxNameValuePairSize, maxAttributeValueSize } = require_constants7();
@@ -81438,7 +82303,7 @@ var require_parse4 = __commonJS({
 var require_cookies = __commonJS({
   "node_modules/@vercel/blob/node_modules/undici/lib/web/cookies/index.js"(exports2, module2) {
     "use strict";
-    var { parseSetCookie } = require_parse4();
+    var { parseSetCookie } = require_parse5();
     var { stringify } = require_util6();
     var { webidl } = require_webidl();
     var { Headers: Headers2 } = require_headers();
@@ -84184,7 +85049,7 @@ __export(app_exports, {
   default: () => app_default
 });
 module.exports = __toCommonJS(app_exports);
-var import_express27 = __toESM(require_express2());
+var import_express29 = __toESM(require_express2());
 var import_fs4 = __toESM(require("fs"));
 var import_path5 = __toESM(require("path"));
 var import_cors = __toESM(require_lib3());
@@ -88724,8 +89589,8 @@ var SyncService = class {
 // src/buildInfo.ts
 var BUILD_INFO = {
   version: "1.0.6",
-  gitCommit: "34da7bbe651ab6771d2de1ae1d8c69942864909e",
-  buildTimestamp: "2026-11-26T08:32:51.879Z",
+  gitCommit: "9aca2bab9999e958a087cbcc0111a1a99673f278",
+  buildTimestamp: "2026-12-05T13:32:16.111Z",
   environment: process.env.NODE_ENV || "production",
   sourceOrigin: "backend/src"
 };
@@ -107411,8 +108276,8 @@ router22.post("/checkout", requireUserAuth, async (req, res) => {
       userEmail: req.user.email,
       planCode: plan.code,
       interval: interval === "year" ? "year" : "month",
-      successUrl: returnUrl || "https://arcadefx.live/bot?billing=success",
-      cancelUrl: returnUrl || "https://arcadefx.live/bot?billing=cancel"
+      successUrl: returnUrl || `${process.env.PUBLIC_SITE_URL || "https://portal.arcadefx.live"}/bot?billing=success`,
+      cancelUrl: returnUrl || `${process.env.PUBLIC_SITE_URL || "https://portal.arcadefx.live"}/bot?billing=cancel`
     });
     res.json({ success: true, ...session });
   } catch (err) {
@@ -107425,7 +108290,7 @@ router22.post("/portal", requireUserAuth, async (req, res) => {
     const session = await stripeAdapter.createPortalSession({
       userId: req.user.userId,
       customerId: "cus_test_" + req.user.userId,
-      returnUrl: returnUrl || "https://arcadefx.live/settings"
+      returnUrl: returnUrl || `${process.env.PUBLIC_SITE_URL || "https://portal.arcadefx.live"}/settings`
     });
     res.json({ success: true, ...session });
   } catch (err) {
@@ -111486,6 +112351,703 @@ router26.post("/admin/invoices/:id/reconcile", requireUserAuth, requireAdmin, as
 });
 var cryptoPayment_routes_default = router26;
 
+// src/routes/financial.routes.ts
+var import_crypto16 = require("crypto");
+var import_express27 = __toESM(require_express2());
+init_auth_middleware();
+
+// src/services/wallet.service.ts
+var import_crypto15 = require("crypto");
+init_esm();
+init_db();
+var WalletError = class extends Error {
+  constructor(message, status = 400, code = "WALLET_REQUEST_INVALID") {
+    super(message);
+    this.status = status;
+    this.code = code;
+    this.name = "WalletError";
+  }
+};
+function parseAmountMinor(value) {
+  const text = String(value ?? "").trim();
+  if (!/^\d{1,12}(?:\.\d{1,2})?$/.test(text)) throw new WalletError("Enter a positive amount with no more than two decimal places.");
+  const [whole, fraction = ""] = text.split(".");
+  const minor = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  if (minor <= 0n || minor > BigInt(Number.MAX_SAFE_INTEGER)) throw new WalletError("Amount is outside the supported range.");
+  return Number(minor);
+}
+function formatAmountMinor(value) {
+  const minor = Number(value);
+  if (!Number.isSafeInteger(minor)) return "0.00";
+  return `${Math.floor(minor / 100)}.${String(minor % 100).padStart(2, "0")}`;
+}
+function validateCurrency(value) {
+  if (value !== "USD" && value !== "KES") throw new WalletError("Wallet currency must be USD or KES.");
+  return value;
+}
+function reference(prefix) {
+  return `${prefix}-${Date.now().toString(36).toUpperCase()}-${(0, import_crypto15.randomBytes)(5).toString("hex").toUpperCase()}`;
+}
+async function requireWallet(db, userId, walletId, currency) {
+  const wallet = await db.get("SELECT * FROM wallets WHERE id = ? AND user_id = ?", [walletId, userId]);
+  if (!wallet) throw new WalletError("Wallet was not found for this user.", 404, "WALLET_NOT_FOUND");
+  if (wallet.status !== "ACTIVE") throw new WalletError("This wallet is not available for transactions.", 409, "WALLET_NOT_ACTIVE");
+  if (currency && wallet.currency !== currency) throw new WalletError("Wallet currency does not match the transaction currency.", 409, "CURRENCY_MISMATCH");
+  return wallet;
+}
+async function ensureWallets(db, userId) {
+  for (const currency of ["USD", "KES"]) {
+    await db.run(
+      `INSERT OR IGNORE INTO wallets (id, user_id, currency, balance_minor, reserved_minor, status)
+       VALUES (?, ?, ?, 0, 0, 'ACTIVE')`,
+      [v4_default(), userId, currency]
+    );
+  }
+}
+async function insertNotification(db, userId, title, message, link = "/dashboard") {
+  await db.run(
+    `INSERT INTO notifications (id, user_id, title, message, type, category, priority, is_read, link, created_at)
+     VALUES (?, ?, ?, ?, 'SYSTEM', 'FINANCIAL', 'NORMAL', 0, ?, CURRENT_TIMESTAMP)`,
+    [v4_default(), userId, title, message, link]
+  );
+}
+async function addLedgerPair(db, args) {
+  const counterSide = args.walletSide === "CREDIT" ? "DEBIT" : "CREDIT";
+  await db.run(
+    `INSERT INTO financial_ledger_entries (id, reference, user_id, wallet_id, currency, side, amount_minor, account_code, memo)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 'USER_WALLET', ?)`,
+    [v4_default(), args.reference, args.userId, args.walletId || null, args.currency, args.walletSide, args.amountMinor, args.memo]
+  );
+  await db.run(
+    `INSERT INTO financial_ledger_entries (id, reference, user_id, wallet_id, currency, side, amount_minor, account_code, memo)
+     VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+    [v4_default(), args.reference, args.userId, args.currency, counterSide, args.amountMinor, args.walletSide === "CREDIT" ? "MANUAL_DEPOSIT_CLEARING" : "MANUAL_PAYOUT_CLEARING", args.memo]
+  );
+}
+var WalletService = class {
+  static async getWallets(userId) {
+    const db = await getDatabaseAsync();
+    await ensureWallets(db, userId);
+    const wallets = await db.query("SELECT * FROM wallets WHERE user_id = ? ORDER BY currency", [userId]);
+    return wallets.map((wallet) => ({
+      id: wallet.id,
+      currency: wallet.currency,
+      balance: formatAmountMinor(wallet.balance_minor),
+      available: formatAmountMinor(Number(wallet.balance_minor) - Number(wallet.reserved_minor)),
+      reserved: formatAmountMinor(wallet.reserved_minor),
+      status: wallet.status,
+      createdAt: wallet.created_at,
+      updatedAt: wallet.updated_at
+    }));
+  }
+  static async getTransactions(userId, filters) {
+    const db = await getDatabaseAsync();
+    const clauses = ["t.user_id = ?"];
+    const params = [userId];
+    if (filters.kind && ["DEPOSIT", "WITHDRAWAL", "TRANSFER"].includes(filters.kind)) {
+      clauses.push("t.kind = ?");
+      params.push(filters.kind);
+    }
+    if (filters.status && ["PENDING", "UNDER_REVIEW", "APPROVED", "PROCESSING", "PAID", "REJECTED", "CANCELLED", "FAILED", "COMPLETED"].includes(filters.status)) {
+      clauses.push("t.status = ?");
+      params.push(filters.status);
+    }
+    if (filters.currency && ["USD", "KES"].includes(filters.currency)) {
+      clauses.push("t.currency = ?");
+      params.push(filters.currency);
+    }
+    if (filters.from && !Number.isNaN(Date.parse(filters.from))) {
+      clauses.push("t.created_at >= ?");
+      params.push(filters.from);
+    }
+    if (filters.to && !Number.isNaN(Date.parse(filters.to))) {
+      clauses.push("t.created_at <= ?");
+      params.push(filters.to);
+    }
+    const page = Math.max(1, Math.floor(filters.page || 1));
+    const limit = Math.min(100, Math.max(1, Math.floor(filters.limit || 25)));
+    const where = clauses.join(" AND ");
+    const total = Number((await db.get(`SELECT COUNT(*) AS count FROM financial_transactions t WHERE ${where}`, params))?.count || 0);
+    const rows = await db.query(
+      `SELECT t.*, sw.currency AS source_currency, dw.currency AS destination_currency
+       FROM financial_transactions t
+       LEFT JOIN wallets sw ON sw.id = t.source_wallet_id
+       LEFT JOIN wallets dw ON dw.id = t.destination_wallet_id
+       WHERE ${where} ORDER BY t.created_at DESC LIMIT ? OFFSET ?`,
+      [...params, limit, (page - 1) * limit]
+    );
+    return {
+      transactions: rows.map((row) => ({
+        id: row.id,
+        reference: row.reference,
+        kind: row.kind,
+        status: row.status,
+        currency: row.currency,
+        amount: formatAmountMinor(row.amount_minor),
+        sourceCurrency: row.source_currency,
+        destinationCurrency: row.destination_currency,
+        description: row.description,
+        createdAt: row.created_at,
+        updatedAt: row.updated_at
+      })),
+      pagination: { total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) }
+    };
+  }
+  static async getPaymentMethods(kind) {
+    const db = await getDatabaseAsync();
+    const rows = await db.query(
+      `SELECT * FROM wallet_payment_methods WHERE is_active = TRUE AND (kind = 'BOTH' OR kind = ?) ORDER BY currency, label`,
+      [kind || "DEPOSIT"]
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      code: row.code,
+      label: row.label,
+      instructions: row.instructions,
+      currency: row.currency,
+      kind: row.kind,
+      minAmount: formatAmountMinor(row.min_amount_minor),
+      maxAmount: row.max_amount_minor == null ? null : formatAmountMinor(row.max_amount_minor)
+    }));
+  }
+  static async submitDeposit(userId, input) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const previous = await tx.get("SELECT * FROM financial_transactions WHERE user_id = ? AND idempotency_key = ?", [userId, input.idempotencyKey]);
+      if (previous) {
+        if (previous.kind !== "DEPOSIT" || previous.currency !== input.currency || Number(previous.amount_minor) !== input.amountMinor) throw new WalletError("Idempotency key was already used for a different request.", 409, "IDEMPOTENCY_CONFLICT");
+        return { transaction: previous, duplicate: true };
+      }
+      await ensureWallets(tx, userId);
+      const wallet = await tx.get("SELECT * FROM wallets WHERE user_id = ? AND currency = ?", [userId, input.currency]);
+      if (!wallet || wallet.status !== "ACTIVE") throw new WalletError("Wallet is unavailable.", 409, "WALLET_NOT_ACTIVE");
+      const method = await tx.get(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = TRUE AND currency = ? AND kind IN ('DEPOSIT', 'BOTH')`, [input.methodId, input.currency]);
+      if (!method) throw new WalletError("That deposit method is unavailable for this wallet currency.", 400, "PAYMENT_METHOD_UNAVAILABLE");
+      if (input.amountMinor < Number(method.min_amount_minor || 0) || method.max_amount_minor != null && input.amountMinor > Number(method.max_amount_minor)) throw new WalletError("Amount is outside the configured deposit limits.");
+      const id = v4_default();
+      const ref = reference("DEP");
+      await tx.run(`INSERT INTO financial_transactions (id, reference, user_id, kind, status, currency, amount_minor, destination_wallet_id, idempotency_key, description)
+        VALUES (?, ?, ?, 'DEPOSIT', 'PENDING', ?, ?, ?, ?, 'Manual deposit request')`, [id, ref, userId, input.currency, input.amountMinor, wallet.id, input.idempotencyKey]);
+      await tx.run(`INSERT INTO wallet_deposits (id, transaction_id, payment_method_id, sender_name, payment_reference, payment_date)
+        VALUES (?, ?, ?, ?, ?, ?)`, [v4_default(), id, input.methodId, input.senderName, input.paymentReference, input.paymentDate]);
+      await insertNotification(tx, userId, "Deposit submitted", `Deposit request ${ref} is pending manual review.`, "/dashboard");
+      return { transaction: { id, reference: ref, kind: "DEPOSIT", status: "PENDING", currency: input.currency, amount_minor: input.amountMinor }, duplicate: false };
+    });
+  }
+  static async submitWithdrawal(userId, input) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const previous = await tx.get("SELECT * FROM financial_transactions WHERE user_id = ? AND idempotency_key = ?", [userId, input.idempotencyKey]);
+      if (previous) {
+        if (previous.kind !== "WITHDRAWAL" || previous.currency !== input.currency || Number(previous.amount_minor) !== input.amountMinor) throw new WalletError("Idempotency key was already used for a different request.", 409, "IDEMPOTENCY_CONFLICT");
+        return { transaction: previous, duplicate: true };
+      }
+      await ensureWallets(tx, userId);
+      const wallet = await tx.get("SELECT * FROM wallets WHERE user_id = ? AND currency = ?", [userId, input.currency]);
+      if (!wallet) throw new WalletError("Wallet is unavailable.", 409, "WALLET_NOT_ACTIVE");
+      const method = await tx.get(`SELECT * FROM wallet_payment_methods WHERE id = ? AND is_active = TRUE AND currency = ? AND kind IN ('WITHDRAWAL', 'BOTH')`, [input.methodId, input.currency]);
+      if (!method) throw new WalletError("That withdrawal method is unavailable for this wallet currency.", 400, "PAYOUT_METHOD_UNAVAILABLE");
+      if (input.amountMinor < Number(method.min_amount_minor || 0) || method.max_amount_minor != null && input.amountMinor > Number(method.max_amount_minor)) throw new WalletError("Amount is outside the configured withdrawal limits.");
+      const reserved = await tx.run(`UPDATE wallets SET reserved_minor = reserved_minor + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND user_id = ? AND status = 'ACTIVE' AND balance_minor - reserved_minor >= ?`, [input.amountMinor, wallet.id, userId, input.amountMinor]);
+      if (reserved.changes !== 1) throw new WalletError("Insufficient available wallet balance.", 409, "INSUFFICIENT_FUNDS");
+      const id = v4_default();
+      const ref = reference("WDR");
+      await tx.run(`INSERT INTO financial_transactions (id, reference, user_id, kind, status, currency, amount_minor, source_wallet_id, idempotency_key, description)
+        VALUES (?, ?, ?, 'WITHDRAWAL', 'PENDING', ?, ?, ?, ?, 'Manual withdrawal request')`, [id, ref, userId, input.currency, input.amountMinor, wallet.id, input.idempotencyKey]);
+      await tx.run(`INSERT INTO wallet_withdrawals (id, transaction_id, payment_method_id, payout_details)
+        VALUES (?, ?, ?, ?)`, [v4_default(), id, input.methodId, input.payoutDetailsEncrypted]);
+      await insertNotification(tx, userId, "Withdrawal submitted", `Withdrawal request ${ref} is pending manual review.`, "/dashboard");
+      return { transaction: { id, reference: ref, kind: "WITHDRAWAL", status: "PENDING", currency: input.currency, amount_minor: input.amountMinor }, duplicate: false };
+    });
+  }
+  static async transfer(userId, input) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const previous = await tx.get("SELECT * FROM financial_transactions WHERE user_id = ? AND idempotency_key = ?", [userId, input.idempotencyKey]);
+      if (previous) {
+        if (previous.kind !== "TRANSFER" || previous.source_wallet_id !== input.sourceWalletId || previous.destination_wallet_id !== input.destinationWalletId || Number(previous.amount_minor) !== input.amountMinor) throw new WalletError("Idempotency key was already used for a different request.", 409, "IDEMPOTENCY_CONFLICT");
+        return { transaction: previous, duplicate: true };
+      }
+      if (input.sourceWalletId === input.destinationWalletId) throw new WalletError("Choose two different wallets for this transfer.");
+      const source = await requireWallet(tx, userId, input.sourceWalletId);
+      const destination = await requireWallet(tx, userId, input.destinationWalletId);
+      if (source.currency !== destination.currency) throw new WalletError("Transfers between different currencies are not supported.", 409, "CURRENCY_MISMATCH");
+      const debit = await tx.run(`UPDATE wallets SET balance_minor = balance_minor - ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND user_id = ? AND status = 'ACTIVE' AND balance_minor - reserved_minor >= ?`, [input.amountMinor, source.id, userId, input.amountMinor]);
+      if (debit.changes !== 1) throw new WalletError("Insufficient available wallet balance.", 409, "INSUFFICIENT_FUNDS");
+      const credit = await tx.run(`UPDATE wallets SET balance_minor = balance_minor + ?, updated_at = CURRENT_TIMESTAMP
+        WHERE id = ? AND user_id = ? AND status = 'ACTIVE'`, [input.amountMinor, destination.id, userId]);
+      if (credit.changes !== 1) throw new WalletError("Destination wallet is unavailable.", 409, "WALLET_NOT_ACTIVE");
+      const id = v4_default();
+      const ref = reference("TRF");
+      await tx.run(`INSERT INTO financial_transactions (id, reference, user_id, kind, status, currency, amount_minor, source_wallet_id, destination_wallet_id, idempotency_key, description)
+        VALUES (?, ?, ?, 'TRANSFER', 'COMPLETED', ?, ?, ?, ?, ?, 'Internal wallet transfer')`, [id, ref, userId, source.currency, input.amountMinor, source.id, destination.id, input.idempotencyKey]);
+      await tx.run(`INSERT INTO financial_ledger_entries (id, reference, user_id, wallet_id, currency, side, amount_minor, account_code, memo) VALUES (?, ?, ?, ?, ?, 'DEBIT', ?, 'USER_WALLET', 'Internal wallet transfer')`, [v4_default(), ref, userId, source.id, source.currency, input.amountMinor]);
+      await tx.run(`INSERT INTO financial_ledger_entries (id, reference, user_id, wallet_id, currency, side, amount_minor, account_code, memo) VALUES (?, ?, ?, ?, ?, 'CREDIT', ?, 'USER_WALLET', 'Internal wallet transfer')`, [v4_default(), ref, userId, destination.id, destination.currency, input.amountMinor]);
+      await insertNotification(tx, userId, "Transfer completed", `Internal transfer ${ref} was completed.`, "/dashboard");
+      return { transaction: { id, reference: ref, kind: "TRANSFER", status: "COMPLETED", currency: source.currency, amount_minor: input.amountMinor }, duplicate: false };
+    });
+  }
+  static async adminQueue() {
+    const db = await getDatabaseAsync();
+    return db.query(`SELECT t.*, u.email, u.first_name, u.last_name, d.sender_name, d.payment_reference, d.payment_date,
+        d.admin_note, w.payout_details, w.payout_reference
+      FROM financial_transactions t JOIN users u ON u.id = t.user_id
+      LEFT JOIN wallet_deposits d ON d.transaction_id = t.id
+      LEFT JOIN wallet_withdrawals w ON w.transaction_id = t.id
+      WHERE t.kind IN ('DEPOSIT', 'WITHDRAWAL') ORDER BY t.created_at DESC LIMIT 500`);
+  }
+  static async adminSummary() {
+    const db = await getDatabaseAsync();
+    const wallets = await db.query(`SELECT currency, COUNT(*) AS wallet_count, SUM(balance_minor) AS balance_minor, SUM(reserved_minor) AS reserved_minor
+      FROM wallets GROUP BY currency ORDER BY currency`);
+    const pending = await db.query(`SELECT kind, status, currency, COUNT(*) AS count, SUM(amount_minor) AS amount_minor
+      FROM financial_transactions WHERE kind IN ('DEPOSIT','WITHDRAWAL') GROUP BY kind, status, currency ORDER BY kind, status, currency`);
+    const totals = await db.get("SELECT COUNT(*) AS count FROM demo_accounts WHERE status = 'ACTIVE'");
+    return { wallets, pending, activeDemoAccounts: Number(totals?.count || 0) };
+  }
+  static async reviewDeposit(adminId, transactionId, input) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const transaction = await tx.get("SELECT * FROM financial_transactions WHERE id = ? AND kind = 'DEPOSIT'", [transactionId]);
+      if (!transaction) throw new WalletError("Deposit request was not found.", 404, "TRANSACTION_NOT_FOUND");
+      if (transaction.user_id === adminId) throw new WalletError("Administrators cannot approve their own deposit requests.", 403, "SELF_APPROVAL_FORBIDDEN");
+      if (input.decision === "UNDER_REVIEW") {
+        if (!["PENDING", "UNDER_REVIEW"].includes(transaction.status)) throw new WalletError("This deposit can no longer be reviewed.", 409, "INVALID_TRANSACTION_STATE");
+        await tx.run(`UPDATE financial_transactions SET status = 'UNDER_REVIEW', updated_at = CURRENT_TIMESTAMP WHERE id = ?`, [transactionId]);
+        await tx.run(`UPDATE wallet_deposits SET admin_id = ?, admin_note = ?, reviewed_at = CURRENT_TIMESTAMP WHERE transaction_id = ?`, [adminId, input.reason || null, transactionId]);
+        await this.writeAdminAudit(tx, adminId, transaction.user_id, transactionId, "DEPOSIT_UNDER_REVIEW", transaction.status, "UNDER_REVIEW", input.reason);
+        return { status: "UNDER_REVIEW" };
+      }
+      if (!["PENDING", "UNDER_REVIEW"].includes(transaction.status)) throw new WalletError("This deposit has already been resolved.", 409, "INVALID_TRANSACTION_STATE");
+      const nextStatus = input.decision === "APPROVE" ? "APPROVED" : "REJECTED";
+      const changed = await tx.run(`UPDATE financial_transactions SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status IN ('PENDING','UNDER_REVIEW')`, [nextStatus, transactionId]);
+      if (changed.changes !== 1) throw new WalletError("Deposit was updated by another administrator. Refresh and try again.", 409, "CONCURRENT_REVIEW");
+      await tx.run(`UPDATE wallet_deposits SET admin_id = ?, admin_note = ?, reviewed_at = CURRENT_TIMESTAMP WHERE transaction_id = ?`, [adminId, input.reason || null, transactionId]);
+      if (input.decision === "APPROVE") {
+        const updated = await tx.run(`UPDATE wallets SET balance_minor = balance_minor + ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'ACTIVE'`, [Number(transaction.amount_minor), transaction.destination_wallet_id, transaction.user_id]);
+        if (updated.changes !== 1) throw new WalletError("Destination wallet is unavailable.", 409, "WALLET_NOT_ACTIVE");
+        await addLedgerPair(tx, { reference: transaction.reference, userId: transaction.user_id, walletId: transaction.destination_wallet_id, currency: transaction.currency, amountMinor: Number(transaction.amount_minor), walletSide: "CREDIT", memo: "Approved manual deposit" });
+        await insertNotification(tx, transaction.user_id, "Deposit approved", `Deposit ${transaction.reference} was approved and credited to your internal wallet.`);
+      } else {
+        await insertNotification(tx, transaction.user_id, "Deposit rejected", `Deposit ${transaction.reference} was rejected. ${input.reason || "Contact support for details."}`);
+      }
+      await this.writeAdminAudit(tx, adminId, transaction.user_id, transactionId, `DEPOSIT_${input.decision}`, transaction.status, nextStatus, input.reason);
+      return { status: nextStatus };
+    });
+  }
+  static async reviewWithdrawal(adminId, transactionId, input) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const transaction = await tx.get("SELECT * FROM financial_transactions WHERE id = ? AND kind = 'WITHDRAWAL'", [transactionId]);
+      if (!transaction) throw new WalletError("Withdrawal request was not found.", 404, "TRANSACTION_NOT_FOUND");
+      if (transaction.user_id === adminId) throw new WalletError("Administrators cannot process their own withdrawal requests.", 403, "SELF_APPROVAL_FORBIDDEN");
+      const details = await tx.get("SELECT * FROM wallet_withdrawals WHERE transaction_id = ?", [transactionId]);
+      if (!details) throw new WalletError("Withdrawal details were not found.", 404, "TRANSACTION_DETAILS_NOT_FOUND");
+      const allowed = {
+        APPROVE: ["PENDING", "UNDER_REVIEW"],
+        REJECT: ["PENDING", "UNDER_REVIEW", "APPROVED"],
+        PROCESSING: ["APPROVED"],
+        PAID: ["APPROVED", "PROCESSING"],
+        FAILED: ["APPROVED", "PROCESSING"]
+      };
+      if (!allowed[input.decision]?.includes(transaction.status)) throw new WalletError("This withdrawal cannot make that status transition.", 409, "INVALID_TRANSACTION_STATE");
+      if (input.decision === "PAID" && !input.payoutReference?.trim()) throw new WalletError("Enter the external payout reference before marking a withdrawal paid.");
+      const nextStatus = input.decision === "APPROVE" ? "APPROVED" : input.decision === "REJECT" ? "REJECTED" : input.decision;
+      const changed = await tx.run("UPDATE financial_transactions SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND status = ?", [nextStatus, transactionId, transaction.status]);
+      if (changed.changes !== 1) throw new WalletError("Withdrawal was updated by another administrator. Refresh and try again.", 409, "CONCURRENT_REVIEW");
+      await tx.run(
+        `UPDATE wallet_withdrawals SET admin_id = ?, admin_note = ?, payout_reference = COALESCE(?, payout_reference),
+        reviewed_at = CURRENT_TIMESTAMP, processed_at = CASE WHEN ? IN ('PAID','FAILED') THEN CURRENT_TIMESTAMP ELSE processed_at END WHERE transaction_id = ?`,
+        [adminId, input.reason || null, input.payoutReference?.trim() || null, nextStatus, transactionId]
+      );
+      if (input.decision === "REJECT" || input.decision === "FAILED") {
+        const released = await tx.run(`UPDATE wallets SET reserved_minor = reserved_minor - ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND user_id = ? AND reserved_minor >= ?`, [Number(transaction.amount_minor), transaction.source_wallet_id, transaction.user_id, Number(transaction.amount_minor)]);
+        if (released.changes !== 1) throw new WalletError("Reserved funds could not be reconciled.", 409, "RESERVATION_MISMATCH");
+      }
+      if (input.decision === "PAID") {
+        const paid = await tx.run(`UPDATE wallets SET balance_minor = balance_minor - ?, reserved_minor = reserved_minor - ?, updated_at = CURRENT_TIMESTAMP
+          WHERE id = ? AND user_id = ? AND balance_minor >= ? AND reserved_minor >= ?`, [Number(transaction.amount_minor), Number(transaction.amount_minor), transaction.source_wallet_id, transaction.user_id, Number(transaction.amount_minor), Number(transaction.amount_minor)]);
+        if (paid.changes !== 1) throw new WalletError("Wallet reservation could not be reconciled.", 409, "RESERVATION_MISMATCH");
+        await addLedgerPair(tx, { reference: transaction.reference, userId: transaction.user_id, walletId: transaction.source_wallet_id, currency: transaction.currency, amountMinor: Number(transaction.amount_minor), walletSide: "DEBIT", memo: "Manually processed withdrawal" });
+      }
+      const notification = input.decision === "PAID" ? "Withdrawal marked paid" : input.decision === "REJECT" ? "Withdrawal rejected" : input.decision === "FAILED" ? "Withdrawal failed" : `Withdrawal ${nextStatus.toLowerCase()}`;
+      await insertNotification(tx, transaction.user_id, notification, `Withdrawal ${transaction.reference}: ${nextStatus.toLowerCase()}. ${input.reason || ""}`.trim());
+      await this.writeAdminAudit(tx, adminId, transaction.user_id, transactionId, `WITHDRAWAL_${input.decision}`, transaction.status, nextStatus, input.reason || input.payoutReference);
+      return { status: nextStatus };
+    });
+  }
+  static async savePaymentMethod(adminId, input) {
+    const db = await getDatabaseAsync();
+    const code = input.code.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 40);
+    if (!code || !input.label.trim() || !input.instructions.trim()) throw new WalletError("Method code, display name, and payment instructions are required.");
+    if (!["DEPOSIT", "WITHDRAWAL", "BOTH"].includes(input.kind)) throw new WalletError("Select a supported payment method type.");
+    if (input.minAmountMinor < 0 || input.maxAmountMinor != null && input.maxAmountMinor < input.minAmountMinor) throw new WalletError("Payment limits are invalid.");
+    const id = input.id || v4_default();
+    await db.transaction(async (tx) => {
+      if (input.id) {
+        const previous = await tx.get("SELECT * FROM wallet_payment_methods WHERE id = ?", [input.id]);
+        if (!previous) throw new WalletError("Payment method was not found.", 404, "PAYMENT_METHOD_NOT_FOUND");
+        await tx.run(
+          `UPDATE wallet_payment_methods SET code = ?, label = ?, instructions = ?, currency = ?, kind = ?, is_active = ?, min_amount_minor = ?, max_amount_minor = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+          [code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive !== false, input.minAmountMinor, input.maxAmountMinor ?? null, id]
+        );
+        await this.writeAdminAudit(tx, adminId, null, null, "PAYMENT_METHOD_UPDATED", JSON.stringify({ code: previous.code, active: previous.is_active }), JSON.stringify({ code, active: input.isActive !== false }), "Payment method configuration updated");
+      } else {
+        await tx.run(`INSERT INTO wallet_payment_methods (id, code, label, instructions, currency, kind, is_active, min_amount_minor, max_amount_minor, created_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, code, input.label.trim(), input.instructions.trim(), input.currency, input.kind, input.isActive !== false, input.minAmountMinor, input.maxAmountMinor ?? null, adminId]);
+        await this.writeAdminAudit(tx, adminId, null, null, "PAYMENT_METHOD_CREATED", null, JSON.stringify({ code, currency: input.currency, kind: input.kind }), "Payment method configuration created");
+      }
+    });
+    return { id, code };
+  }
+  static async writeAdminAudit(db, adminId, affectedUserId, transactionId, action, previousState, newState, reason) {
+    await db.run(`INSERT INTO financial_audit_logs (id, admin_id, affected_user_id, transaction_id, action, previous_state, new_state, reason)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, [v4_default(), adminId, affectedUserId, transactionId, action, previousState || null, newState || null, reason || null]);
+  }
+};
+
+// src/routes/financial.routes.ts
+var router27 = (0, import_express27.Router)();
+var operationsEnabled = () => process.env.NODE_ENV === "test" || process.env.FINANCIAL_OPERATIONS_ENABLED === "true";
+function fail(res, error) {
+  const status = error instanceof WalletError ? error.status : /unique|duplicate/i.test(String(error?.message)) ? 409 : 500;
+  const code = error instanceof WalletError ? error.code : status === 409 ? "DUPLICATE_FINANCIAL_REQUEST" : "FINANCIAL_REQUEST_FAILED";
+  res.status(status).json({ success: false, error: { code, message: status === 500 ? "Unable to complete the financial request." : error.message } });
+}
+function requestKey(req) {
+  const key = String(req.header("Idempotency-Key") || req.body?.idempotencyKey || "").trim();
+  if (!/^[A-Za-z0-9._:-]{8,128}$/.test(key)) throw new WalletError("A unique Idempotency-Key header is required.", 400, "IDEMPOTENCY_KEY_REQUIRED");
+  return key;
+}
+function secureKey() {
+  const secret = process.env.WALLET_PAYOUT_ENCRYPTION_KEY;
+  if (!secret || secret.length < 32) throw new WalletError("Withdrawal processing is not configured securely yet.", 503, "PAYOUT_ENCRYPTION_NOT_CONFIGURED");
+  return (0, import_crypto16.createHash)("sha256").update(secret).digest();
+}
+function encryptPayoutDetails(value) {
+  const key = secureKey();
+  const iv = (0, import_crypto16.randomBytes)(12);
+  const cipher = (0, import_crypto16.createCipheriv)("aes-256-gcm", key, iv);
+  const ciphertext = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  return `v1:${iv.toString("base64")}:${cipher.getAuthTag().toString("base64")}:${ciphertext.toString("base64")}`;
+}
+function decryptPayoutDetails(value) {
+  try {
+    const [version3, ivText, tagText, cipherText] = value.split(":");
+    if (version3 !== "v1") throw new Error("Unsupported payout data format");
+    const decipher = (0, import_crypto16.createDecipheriv)("aes-256-gcm", secureKey(), Buffer.from(ivText, "base64"));
+    decipher.setAuthTag(Buffer.from(tagText, "base64"));
+    return Buffer.concat([decipher.update(Buffer.from(cipherText, "base64")), decipher.final()]).toString("utf8");
+  } catch {
+    throw new WalletError("Payout details cannot be decrypted; verify the configured encryption key.", 503, "PAYOUT_DETAILS_UNAVAILABLE");
+  }
+}
+function requireEnabled(res) {
+  if (operationsEnabled()) return true;
+  res.status(503).json({ success: false, error: { code: "FINANCIAL_OPERATIONS_DISABLED", message: "Wallet transactions are disabled until the operator enables the approved financial workflow." } });
+  return false;
+}
+router27.get("/wallets", requireUserAuth, async (req, res) => {
+  try {
+    res.json({ success: true, enabled: operationsEnabled(), wallets: await WalletService.getWallets(req.user.userId) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.get("/payment-methods", requireUserAuth, async (req, res) => {
+  try {
+    const kind = req.query.kind === "WITHDRAWAL" ? "WITHDRAWAL" : "DEPOSIT";
+    res.json({ success: true, methods: await WalletService.getPaymentMethods(kind) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.get("/transactions", requireUserAuth, async (req, res) => {
+  try {
+    const result = await WalletService.getTransactions(req.user.userId, {
+      kind: String(req.query.kind || ""),
+      status: String(req.query.status || ""),
+      currency: String(req.query.currency || ""),
+      from: String(req.query.from || ""),
+      to: String(req.query.to || ""),
+      page: Number(req.query.page),
+      limit: Number(req.query.limit)
+    });
+    res.json({ success: true, ...result });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/deposits", requireUserAuth, async (req, res) => {
+  if (!requireEnabled(res)) return;
+  try {
+    const currency = validateCurrency(req.body?.currency);
+    const amountMinor = parseAmountMinor(req.body?.amount);
+    const senderName = String(req.body?.senderName || "").trim().slice(0, 120);
+    const paymentReference = String(req.body?.paymentReference || "").trim().slice(0, 120);
+    const paymentDate = String(req.body?.paymentDate || "").trim();
+    if (!senderName || !paymentReference || !/^\d{4}-\d{2}-\d{2}$/.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))) throw new WalletError("Sender name, payment reference, and payment date are required.");
+    const result = await WalletService.submitDeposit(req.user.userId, {
+      currency,
+      amountMinor,
+      methodId: String(req.body?.methodId || ""),
+      senderName,
+      paymentReference,
+      paymentDate,
+      idempotencyKey: requestKey(req)
+    });
+    res.status(result.duplicate ? 200 : 201).json({ success: true, duplicate: result.duplicate, transaction: result.transaction });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/withdrawals", requireUserAuth, async (req, res) => {
+  if (!requireEnabled(res)) return;
+  try {
+    const currency = validateCurrency(req.body?.currency);
+    const amountMinor = parseAmountMinor(req.body?.amount);
+    const payoutDetails = req.body?.payoutDetails;
+    if (!payoutDetails || typeof payoutDetails !== "object" || Array.isArray(payoutDetails) || JSON.stringify(payoutDetails).length > 2e3) throw new WalletError("Enter valid payout destination details.");
+    const result = await WalletService.submitWithdrawal(req.user.userId, {
+      currency,
+      amountMinor,
+      methodId: String(req.body?.methodId || ""),
+      payoutDetailsEncrypted: encryptPayoutDetails(payoutDetails),
+      idempotencyKey: requestKey(req)
+    });
+    res.status(result.duplicate ? 200 : 201).json({ success: true, duplicate: result.duplicate, transaction: result.transaction });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/transfers", requireUserAuth, async (req, res) => {
+  if (!requireEnabled(res)) return;
+  try {
+    const result = await WalletService.transfer(req.user.userId, {
+      sourceWalletId: String(req.body?.sourceWalletId || ""),
+      destinationWalletId: String(req.body?.destinationWalletId || ""),
+      amountMinor: parseAmountMinor(req.body?.amount),
+      idempotencyKey: requestKey(req)
+    });
+    res.status(result.duplicate ? 200 : 201).json({ success: true, duplicate: result.duplicate, transaction: result.transaction });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.get("/admin/summary", requireUserAuth, requireAdmin, async (_req, res) => {
+  try {
+    res.json({ success: true, enabled: operationsEnabled(), ...await WalletService.adminSummary() });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.get("/admin/queue", requireUserAuth, requireAdmin, async (_req, res) => {
+  try {
+    const rows = await WalletService.adminQueue();
+    res.json({ success: true, requests: rows.map((row) => ({
+      id: row.id,
+      transactionId: row.id,
+      reference: row.reference,
+      userId: row.user_id,
+      userName: `${row.first_name || ""} ${row.last_name || ""}`.trim(),
+      email: row.email,
+      kind: row.kind,
+      status: row.status,
+      currency: row.currency,
+      amount: formatAmountMinor(row.amount_minor),
+      senderName: row.sender_name,
+      paymentReference: row.payment_reference,
+      paymentDate: row.payment_date,
+      payoutDetails: row.payout_details ? decryptPayoutDetails(row.payout_details) : null,
+      payoutReference: row.payout_reference,
+      adminNote: row.admin_note,
+      createdAt: row.created_at
+    })) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/admin/deposits/:id/review", requireUserAuth, requireAdmin, async (req, res) => {
+  if (!requireEnabled(res)) return;
+  try {
+    const decision = String(req.body?.decision || "").toUpperCase();
+    if (!["UNDER_REVIEW", "APPROVE", "REJECT"].includes(decision)) throw new WalletError("Select UNDER_REVIEW, APPROVE, or REJECT.");
+    if (decision === "REJECT" && !String(req.body?.reason || "").trim()) throw new WalletError("A rejection reason is required.");
+    res.json({ success: true, ...await WalletService.reviewDeposit(req.user.userId, req.params.id, { decision, reason: String(req.body?.reason || "").trim() }) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/admin/withdrawals/:id/review", requireUserAuth, requireAdmin, async (req, res) => {
+  if (!requireEnabled(res)) return;
+  try {
+    const decision = String(req.body?.decision || "").toUpperCase();
+    if (!["APPROVE", "REJECT", "PROCESSING", "PAID", "FAILED"].includes(decision)) throw new WalletError("Select a supported withdrawal action.");
+    if (["REJECT", "FAILED"].includes(decision) && !String(req.body?.reason || "").trim()) throw new WalletError("A reason is required for rejected or failed withdrawals.");
+    res.json({ success: true, ...await WalletService.reviewWithdrawal(req.user.userId, req.params.id, {
+      decision,
+      payoutReference: String(req.body?.payoutReference || "").trim(),
+      reason: String(req.body?.reason || "").trim()
+    }) });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+router27.post("/admin/payment-methods", requireUserAuth, requireAdmin, async (req, res) => {
+  try {
+    const currency = validateCurrency(req.body?.currency);
+    const minAmountMinor = parseAmountMinor(req.body?.minAmount ?? "0.01");
+    const maxAmountMinor = req.body?.maxAmount ? parseAmountMinor(req.body.maxAmount) : null;
+    const result = await WalletService.savePaymentMethod(req.user.userId, {
+      id: req.body?.id ? String(req.body.id) : void 0,
+      code: String(req.body?.code || ""),
+      label: String(req.body?.label || ""),
+      instructions: String(req.body?.instructions || ""),
+      currency,
+      kind: String(req.body?.kind || "DEPOSIT").toUpperCase(),
+      minAmountMinor,
+      maxAmountMinor,
+      isActive: req.body?.isActive !== false
+    });
+    res.status(req.body?.id ? 200 : 201).json({ success: true, ...result });
+  } catch (error) {
+    fail(res, error);
+  }
+});
+var financial_routes_default = router27;
+
+// src/routes/demoAccounts.routes.ts
+var import_express28 = __toESM(require_express2());
+init_auth_middleware();
+
+// src/services/demoAccount.service.ts
+var import_crypto17 = require("crypto");
+init_esm();
+init_db();
+var accountNumber = () => `AFX-D${Date.now().toString(36).toUpperCase()}${(0, import_crypto17.randomInt)(1e3, 9999)}`;
+var DemoAccountService = class {
+  static async list(userId) {
+    const db = await getDatabaseAsync();
+    return db.query(`SELECT a.*, COUNT(p.id) AS trade_count,
+        COALESCE(SUM(CASE WHEN p.status = 'OPEN' THEN 1 ELSE 0 END), 0) AS open_positions
+      FROM demo_accounts a LEFT JOIN demo_positions p ON p.account_id = a.id
+      WHERE a.user_id = ? GROUP BY a.id ORDER BY a.created_at DESC`, [userId]);
+  }
+  static async getById(userId, accountId) {
+    const db = await getDatabaseAsync();
+    const account = await db.get(`SELECT a.*,
+        COUNT(p.id) AS trade_count,
+        COALESCE(SUM(CASE WHEN p.status = 'OPEN' THEN 1 ELSE 0 END), 0) AS open_positions
+      FROM demo_accounts a LEFT JOIN demo_positions p ON p.account_id = a.id
+      WHERE a.id = ? AND a.user_id = ? GROUP BY a.id`, [accountId, userId]);
+    if (!account) throw new WalletError("Demo account was not found.", 404, "DEMO_ACCOUNT_NOT_FOUND");
+    return account;
+  }
+  static async create(userId, input) {
+    const name = input.name.trim().slice(0, 64);
+    if (!name) throw new WalletError("Enter a name for the demo account.");
+    const currency = validateCurrency(input.currency);
+    const amount = parseAmountMinor(input.startingBalance);
+    const leverage = Math.floor(Number(input.leverage));
+    if (!Number.isInteger(leverage) || leverage < 1 || leverage > 1e3) throw new WalletError("Leverage must be between 1:1 and 1000:1.");
+    const accountType = String(input.accountType || "STANDARD").toUpperCase();
+    if (!["STANDARD", "SCALPING", "SWING", "STRATEGY_TESTING"].includes(accountType)) throw new WalletError("Select a supported demo account type.");
+    const db = await getDatabaseAsync();
+    const id = v4_default();
+    const number = accountNumber();
+    await db.transaction(async (tx) => {
+      const count = Number((await tx.get("SELECT COUNT(*) AS count FROM demo_accounts WHERE user_id = ? AND status = 'ACTIVE'", [userId]))?.count || 0);
+      if (count >= 10) throw new WalletError("You can have up to 10 active demo accounts.", 409, "DEMO_ACCOUNT_LIMIT");
+      await tx.run(`INSERT INTO demo_accounts (id, account_number, user_id, name, account_type, currency, starting_balance_minor, balance_minor, equity_minor, leverage, description)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [id, number, userId, name, accountType, currency, amount, amount, amount, leverage, (input.description || "").trim().slice(0, 500) || null]);
+      await tx.run(`INSERT INTO notifications (id, user_id, title, message, type, category, priority, is_read, link, created_at)
+        VALUES (?, ?, 'Demo account created', ?, 'SYSTEM', 'TRADING', 'NORMAL', 0, '/dashboard', CURRENT_TIMESTAMP)`, [v4_default(), userId, `${name} (${number}) was created with virtual funds.`]);
+    });
+    return { id, accountNumber: number, name, currency, balance: (amount / 100).toFixed(2), leverage };
+  }
+  static async rename(userId, accountId, name) {
+    const label = name.trim().slice(0, 64);
+    if (!label) throw new WalletError("Enter a name for the demo account.");
+    const db = await getDatabaseAsync();
+    const result = await db.run("UPDATE demo_accounts SET name = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'ACTIVE'", [label, accountId, userId]);
+    if (result.changes !== 1) throw new WalletError("Active demo account was not found.", 404, "DEMO_ACCOUNT_NOT_FOUND");
+  }
+  static async reset(userId, accountId) {
+    const db = await getDatabaseAsync();
+    return db.transaction(async (tx) => {
+      const account = await tx.get("SELECT * FROM demo_accounts WHERE id = ? AND user_id = ? AND status = 'ACTIVE'", [accountId, userId]);
+      if (!account) throw new WalletError("Active demo account was not found.", 404, "DEMO_ACCOUNT_NOT_FOUND");
+      await tx.run("DELETE FROM demo_positions WHERE account_id = ?", [accountId]);
+      await tx.run("UPDATE demo_accounts SET balance_minor = starting_balance_minor, equity_minor = starting_balance_minor, updated_at = CURRENT_TIMESTAMP, last_activity_at = CURRENT_TIMESTAMP WHERE id = ?", [accountId]);
+      return { balance: (Number(account.starting_balance_minor) / 100).toFixed(2), currency: account.currency };
+    });
+  }
+  static async close(userId, accountId) {
+    const db = await getDatabaseAsync();
+    const account = await db.get("SELECT id FROM demo_accounts WHERE id = ? AND user_id = ? AND status = 'ACTIVE'", [accountId, userId]);
+    if (!account) throw new WalletError("Active demo account was not found.", 404, "DEMO_ACCOUNT_NOT_FOUND");
+    const open = Number((await db.get("SELECT COUNT(*) AS count FROM demo_positions WHERE account_id = ? AND status = 'OPEN'", [accountId]))?.count || 0);
+    if (open) throw new WalletError("Close all open simulated positions before closing this demo account.", 409, "OPEN_DEMO_POSITIONS");
+    await db.run("UPDATE demo_accounts SET status = 'CLOSED', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ?", [accountId, userId]);
+  }
+};
+
+// src/routes/demoAccounts.routes.ts
+var router28 = (0, import_express28.Router)();
+function fail2(res, error) {
+  const status = error instanceof WalletError ? error.status : 500;
+  res.status(status).json({ success: false, error: { code: error.code || "DEMO_ACCOUNT_REQUEST_FAILED", message: status === 500 ? "Unable to complete the demo account request." : error.message } });
+}
+router28.get("/", requireUserAuth, async (req, res) => {
+  try {
+    res.json({ success: true, accounts: await DemoAccountService.list(req.user.userId) });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+router28.get("/:id", requireUserAuth, async (req, res) => {
+  try {
+    res.json({ success: true, account: await DemoAccountService.getById(req.user.userId, req.params.id) });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+router28.post("/", requireUserAuth, async (req, res) => {
+  try {
+    const account = await DemoAccountService.create(req.user.userId, { name: String(req.body?.name || ""), currency: String(req.body?.currency || ""), startingBalance: req.body?.startingBalance, leverage: Number(req.body?.leverage), accountType: String(req.body?.accountType || "STANDARD"), description: String(req.body?.description || "") });
+    res.status(201).json({ success: true, account });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+router28.patch("/:id", requireUserAuth, async (req, res) => {
+  try {
+    await DemoAccountService.rename(req.user.userId, req.params.id, String(req.body?.name || ""));
+    res.json({ success: true });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+router28.post("/:id/reset", requireUserAuth, async (req, res) => {
+  try {
+    res.json({ success: true, ...await DemoAccountService.reset(req.user.userId, req.params.id) });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+router28.delete("/:id", requireUserAuth, async (req, res) => {
+  try {
+    await DemoAccountService.close(req.user.userId, req.params.id);
+    res.json({ success: true });
+  } catch (e) {
+    fail2(res, e);
+  }
+});
+var demoAccounts_routes_default = router28;
+
 // src/app.ts
 init_db();
 
@@ -111549,7 +113111,7 @@ var LoggerService = class {
 var logger = new LoggerService();
 
 // src/app.ts
-var app = (0, import_express27.default)();
+var app = (0, import_express29.default)();
 app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginEmbedderPolicy: false
@@ -111560,6 +113122,7 @@ var allowedOrigins = [
   "https://alpha-coach.vercel.app",
   "https://www.arcadefx.live",
   "https://arcadefx.live",
+  "https://portal.arcadefx.live",
   process.env.FRONTEND_URL,
   "http://localhost:5173",
   "http://localhost:3000",
@@ -111577,8 +113140,8 @@ app.use((0, import_cors.default)({
   methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization", "x-bridge-token", "x-device-name"]
 }));
-app.use(import_express27.default.json({ limit: "50mb" }));
-app.use(import_express27.default.urlencoded({ extended: true, limit: "50mb" }));
+app.use(import_express29.default.json({ limit: "50mb" }));
+app.use(import_express29.default.urlencoded({ extended: true, limit: "50mb" }));
 if (process.env.NODE_ENV !== "test" && !process.env.VERCEL) {
   app.use((0, import_morgan.default)("dev"));
 }
@@ -111670,12 +113233,14 @@ var routePairs = [
   ["/downloads", downloads_routes_default],
   ["/orderbook", orderbook_routes_default],
   ["/payments/crypto", cryptoPayment_routes_default],
+  ["/financial", financial_routes_default],
+  ["/demo-accounts", demoAccounts_routes_default],
   ["/crypto-payments", cryptoPayment_routes_default]
 ];
-routePairs.forEach(([prefix, router27]) => {
-  app.use(`/api/v1${prefix}`, router27);
-  app.use(`/v1${prefix}`, router27);
-  app.use(`/api${prefix}`, router27);
+routePairs.forEach(([prefix, router29]) => {
+  app.use(`/api/v1${prefix}`, router29);
+  app.use(`/v1${prefix}`, router29);
+  app.use(`/api${prefix}`, router29);
 });
 var bridgeCandidates = [
   process.env.BRIDGE_RELEASE_PATH,
