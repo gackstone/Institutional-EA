@@ -35,7 +35,7 @@ test("protected download endpoint authenticates before issuing short-lived priva
   assert.ok(authCheck >= 0 && signedLink > authCheck);
   assert.match(config, /\[functions\.protected-installer-download\][\s\S]*?verify_jwt\s*=\s*false/);
   assert.ok(source.includes('"Cache-Control": "no-store, private"'));
-  assert.match(source, /\n\s*60,\n/);
+  assert.match(source, /\r?\n\s*60,\r?\n/);
   assert.match(source, /registry\.find\(\(item\) => item\.id === body\.platform\)/);
   assert.doesNotMatch(source, /body\.objectPath|body\.downloadUrl/);
 });

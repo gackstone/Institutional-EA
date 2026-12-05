@@ -273,8 +273,9 @@ class PositionSizingEngine:
         steps_count = math.floor(round(raw_volume / step, 6))
         quantized_volume = round(steps_count * step, step_decimals)
 
-        # 6. Check against minimum lot - Strictly enforce risk budget without upward rounding/overrides
-        min_lot = symbol_info.min_lot if symbol_info.min_lot > 0 else 0.01
+        # 6. Check against minimum lot without upward rounding beyond the hard risk cap
+        broker_min_lot = symbol_info.min_lot if symbol_info.min_lot > 0 else 0.01
+        min_lot = round(math.ceil((broker_min_lot - 1e-9) / step) * step, step_decimals)
         min_lot_loss_native = min_lot * total_loss_per_lot_native
         min_lot_loss_normalized = min_lot_loss_native / denom_factor if is_cent else min_lot_loss_native
         min_lot_risk_pct = (min_lot_loss_native / capital_base) * 100.0
@@ -286,13 +287,12 @@ class PositionSizingEngine:
         if quantized_volume >= min_lot:
             final_volume = min(quantized_volume, effective_max_lot)
         else:
-            # The broker minimum is the smallest executable size. Keep it and
-            # surface the risk exception instead of rejecting the candidate.
+            # The broker minimum is executable only when it remains within the
+            # account's hard risk ceiling. Never force the minimum lot.
             margin_req = (min_lot * symbol_info.margin_required) if getattr(symbol_info, "margin_required", 0) > 0 else 0.0
-            min_loss_str = f"{min_lot_loss_native:,.2f} {native_curr} (${min_lot_loss_normalized:.2f} USD)" if is_cent else f"${min_lot_loss_normalized:.2f}"
             minimum_lot_override = True
             final_volume = min_lot
-            logger.warning("RISK_OVERRIDE min_lot=%.4f risk=%.2f%% target=%.2f%% margin=%.2f %s",
+            logger.warning("MINIMUM_LOT_CHECK min_lot=%.4f risk=%.2f%% target=%.2f%% margin=%.2f %s",
                            min_lot, min_lot_risk_pct, target_pct, margin_req, native_curr)
 
         actual_loss_money_native = final_volume * base_loss_per_lot_native
@@ -303,10 +303,27 @@ class PositionSizingEngine:
         actual_monetary_risk_normalized = actual_monetary_risk_native / denom_factor if is_cent else actual_monetary_risk_native
         actual_monetary_risk = actual_monetary_risk_native
 
-        # Hard Ceiling Guard Check (R9: never exceed 2.0%)
+        # Hard Ceiling Guard Check (R9: never exceed 2.0%), including a broker's
+        # minimum lot and estimated spread/commission costs.
         hard_ceiling = min(self.HARD_MAX_RISK_PCT, ceiling_pct)
-        if actual_risk_pct > hard_ceiling + 1e-9 and not minimum_lot_override:
-            rej = f"Calculated risk {actual_risk_pct:.2f}% exceeds R9 hard risk ceiling {hard_ceiling:.2f}%"
+        risk_pct_with_costs = (actual_monetary_risk_native / capital_base) * 100.0 if capital_base > 0 else float("inf")
+        estimated_margin_required = (
+            final_volume * symbol_info.margin_required
+            if getattr(symbol_info, "margin_required", 0) > 0 else 0.0
+        )
+        if risk_pct_with_costs > hard_ceiling + 1e-9:
+            if minimum_lot_override:
+                rej = (
+                    "MINIMUM_VOLUME_EXCEEDS_RISK_BUDGET: MIN_VOLUME_EXCEEDS_RISK_BUDGET: "
+                    "Broker minimum lot risk "
+                    f"{risk_pct_with_costs:.2f}% exceeding target risk and above "
+                    f"R9 hard risk ceiling {hard_ceiling:.2f}%. "
+                    f"Required margin: {estimated_margin_required:.2f} {native_curr}; "
+                    f"estimated monetary risk: {actual_monetary_risk_normalized:.2f} USD; "
+                    f"Min balance needed: {min_balance_needed:.2f} {native_curr}."
+                )
+            else:
+                rej = f"Calculated risk {risk_pct_with_costs:.2f}% exceeds R9 hard risk ceiling {hard_ceiling:.2f}%"
             log_line = f"[SIZING] REJECTED | Bal: {unit_str} | Tier: {tier_name} | Reason: {rej}"
             logger.warning(log_line)
             return PositionSizeResult(
@@ -319,7 +336,7 @@ class PositionSizingEngine:
                 sl_points=sl_distance / symbol_info.point,
                 sl_pips=sl_distance / (symbol_info.point * 10),
                 loss_per_lot=total_loss_per_lot_native,
-                margin_required=0.0,
+                margin_required=estimated_margin_required,
                 tier_name=tier_name,
                 target_risk_pct=target_pct,
                 ceiling_risk_pct=hard_ceiling,
