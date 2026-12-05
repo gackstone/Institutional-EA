@@ -5,7 +5,6 @@ import { Lock, Mail, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { trackEvent } from '../services/analytics';
 import { AuthLayout } from '../components/auth/AuthLayout';
 import { resolveSubscriptionSelection, subscriptionPath } from '../utils/subscriptionSelection';
-import { REGISTRATION_URL } from '../config/appConfig';
 
 export const RegisterPage: React.FC = () => {
   const { register } = useAuth();
@@ -253,9 +252,9 @@ export const RegisterPage: React.FC = () => {
       {/* Switch to Sign In */}
       <div className="pt-5 text-center text-xs text-content-secondary font-medium">
         Have an account?{' '}
-        <a href={REGISTRATION_URL} className="text-primary hover:text-primary-hover hover:underline font-bold transition">
+        <Link to="/login" className="text-primary hover:text-primary-hover hover:underline font-bold transition">
           Log in
-        </a>
+        </Link>
       </div>
     </AuthLayout>
   );

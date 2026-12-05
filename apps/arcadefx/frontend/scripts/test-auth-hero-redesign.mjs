@@ -84,6 +84,7 @@ assert(loginCode.includes('login('), 'LoginPage preserves login authentication c
 assert(loginCode.includes('Remember session'), 'LoginPage preserves Remember session checkbox');
 assert(loginCode.includes('to="/forgot-password"'), 'LoginPage routes Forgot Password to /forgot-password');
 assert(loginCode.includes('href={REGISTRATION_URL}'), 'LoginPage sign-up CTA routes to portal registration');
+assert(loginCode.includes("return '/dashboard'"), 'Successful sign-in defaults to the authenticated dashboard');
 assert(loginCode.includes('handleOAuth'), 'LoginPage preserves OAuth buttons (Google, Facebook, X)');
 
 const registerPath = path.resolve(root, 'src/pages/RegisterPage.tsx');
@@ -93,7 +94,11 @@ assert(registerCode.includes('useAuth'), 'RegisterPage preserves useAuth hook');
 assert(registerCode.includes('register('), 'RegisterPage preserves register authentication call');
 assert(registerCode.includes('isAgeConfirmed') && registerCode.includes('18 years of age'), 'RegisterPage preserves age gate');
 assert(registerCode.includes('agreedToTerms'), 'RegisterPage preserves terms and disclosures consent');
-assert(registerCode.includes('href={REGISTRATION_URL}'), 'RegisterPage login CTA routes to portal registration');
+assert(registerCode.includes('<Link to="/login"'), 'RegisterPage login CTA routes existing users to sign in');
+
+const publicNavbarPath = path.resolve(root, 'src/components/public/PublicNavbar.tsx');
+const publicNavbarCode = fs.readFileSync(publicNavbarPath, 'utf8');
+assert((publicNavbarCode.match(/to="\/login"/g) || []).length === 2, 'Desktop and mobile navbar login links route to sign in');
 
 // 6. Verify ForgotPassword & ResetPassword Pages & Routes
 console.log('\n[Suite 6: ForgotPassword, ResetPassword & App Routes]');

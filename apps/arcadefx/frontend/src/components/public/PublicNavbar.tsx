@@ -96,7 +96,7 @@ export const PublicNavbar: React.FC = () => {
               </Link>
             ) : (
               <>
-                <a href={REGISTRATION_URL} className="px-2 py-2 text-sm font-semibold text-content-secondary transition hover:text-content-primary">Log in</a>
+                <Link to="/login" className="px-2 py-2 text-sm font-semibold text-content-secondary transition hover:text-content-primary">Log in</Link>
                 <a href={REGISTRATION_URL} className="inline-flex h-10 items-center rounded-xl bg-primary px-5 text-sm font-bold text-white shadow-sm transition hover:bg-primary-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2">Get started</a>
               </>
             )}
@@ -129,7 +129,7 @@ export const PublicNavbar: React.FC = () => {
         </nav>
         <div className="grid grid-cols-2 gap-2 border-t border-border bg-surface-secondary/60 p-4">
           {user ? <Link to="/dashboard" className="col-span-2 flex h-12 items-center justify-center gap-2 rounded-xl bg-primary text-sm font-bold text-white"><LayoutDashboard className="h-4 w-4" />Dashboard</Link> : <>
-            <a href={REGISTRATION_URL} className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold text-content-primary">Log in</a>
+            <Link to="/login" className="flex h-12 items-center justify-center rounded-xl border border-border bg-surface text-sm font-semibold text-content-primary">Log in</Link>
             <a href={REGISTRATION_URL} className="flex h-12 items-center justify-center rounded-xl bg-primary text-sm font-bold text-white">Get started</a>
           </>}
         </div>
