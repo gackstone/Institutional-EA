@@ -52875,8 +52875,8 @@ async function requireUserAuth(req, res, next) {
   let authResult;
   try {
     authResult = await AuthService.verifyTokenDetailed(token);
-  } catch (error) {
-    console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.originalUrl} - Unexpected verification error`, error);
+  } catch {
+    console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.path} - Unexpected verification error`);
     res.status(500).json({
       success: false,
       error: { code: "AUTH_VERIFICATION_FAILED", message: "Unable to verify your session right now." },
@@ -89589,8 +89589,8 @@ var SyncService = class {
 // src/buildInfo.ts
 var BUILD_INFO = {
   version: "1.0.6",
-  gitCommit: "9aca2bab9999e958a087cbcc0111a1a99673f278",
-  buildTimestamp: "2026-12-05T13:32:16.111Z",
+  gitCommit: "5fa00dfbfd60e84e8c4b004605d7f1d9373af21e",
+  buildTimestamp: "2026-12-05T18:19:04.383Z",
   environment: process.env.NODE_ENV || "production",
   sourceOrigin: "backend/src"
 };

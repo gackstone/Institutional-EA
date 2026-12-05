@@ -52,8 +52,8 @@ export async function requireUserAuth(req: AuthenticatedRequest, res: Response, 
   let authResult;
   try {
     authResult = await AuthService.verifyTokenDetailed(token);
-  } catch (error) {
-    console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.originalUrl} - Unexpected verification error`, error);
+  } catch {
+    console.error(`[AUTH 500] reqId=${reqId} ${req.method} ${req.path} - Unexpected verification error`);
     res.status(500).json({
       success: false,
       error: { code: 'AUTH_VERIFICATION_FAILED', message: 'Unable to verify your session right now.' },

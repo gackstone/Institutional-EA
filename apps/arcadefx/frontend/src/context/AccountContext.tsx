@@ -8,6 +8,7 @@ interface AccountContextType {
   selectedAccountId: string; // 'ALL' or specific account id
   selectedAccount: TradingAccount | null;
   isLoadingAccounts: boolean;
+  accountsError: boolean;
   setSelectedAccountId: (id: string) => void;
   refreshAccounts: () => Promise<void>;
 }
@@ -19,11 +20,13 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [accounts, setAccounts] = useState<TradingAccount[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string>('ALL');
   const [isLoadingAccounts, setIsLoadingAccounts] = useState<boolean>(false);
+  const [accountsError, setAccountsError] = useState(false);
 
   const refreshAccounts = async () => {
     if (authLoading) return;
     if (!user) {
       setAccounts([]);
+      setAccountsError(false);
       return;
     }
     // If the session is known-dead, do not fire an authenticated request.
@@ -33,12 +36,13 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
     try {
       setIsLoadingAccounts(true);
+      setAccountsError(false);
       const res = await api.getAccounts();
       if (res && Array.isArray(res.accounts)) {
         setAccounts(res.accounts);
       }
-    } catch (err) {
-      console.warn('Failed to load trading accounts (preserving previous state):', err);
+    } catch {
+      setAccountsError(true);
     } finally {
       setIsLoadingAccounts(false);
     }
@@ -63,6 +67,7 @@ export const AccountProvider: React.FC<{ children: React.ReactNode }> = ({ child
         selectedAccountId,
         selectedAccount,
         isLoadingAccounts,
+        accountsError,
         setSelectedAccountId,
         refreshAccounts,
       }}
