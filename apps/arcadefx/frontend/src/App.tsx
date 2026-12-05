@@ -14,7 +14,6 @@ import { CookiePolicyPage } from './pages/CookiePolicyPage';
 import { DisclaimerPage } from './pages/DisclaimerPage';
 import { FAQPage } from './pages/FAQPage';
 import { LoginPage } from './pages/LoginPage';
-import { RegisterPage } from './pages/RegisterPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { PairDevicePage } from './pages/PairDevicePage';
@@ -89,12 +88,7 @@ const SubscriptionHandoff: React.FC = () => {
   const destination = subscriptionPath(selection, params);
   if (user) return <Navigate to={destination} replace />;
 
-  const registerParams = new URLSearchParams({
-    plan: selection.planSlug,
-    payment_method: selection.paymentMethod,
-    redirect: destination,
-  });
-  return <Navigate to={`/register?${registerParams.toString()}`} replace />;
+  return <RegistrationRedirect />;
 };
 
 // Smart redirect for legacy /intelligence links (preserves symbol queries into /charts)
@@ -131,7 +125,7 @@ export const App: React.FC = () => {
         <Route path="/pricing" element={<RegistrationRedirect />} />
         <Route path="/account/subscription" element={<SubscriptionHandoff />} />
         <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/register" element={<RegistrationRedirect />} />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/welcome" element={<ThankYouPage />} />
