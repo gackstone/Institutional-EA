@@ -10,8 +10,8 @@ export const PrivacyPolicyPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Privacy Policy & Trader Data Sovereignty [DRAFT FOR LEGAL REVIEW] | Arcade Fx"
-        description="Arcade Fx privacy policy: Zero-Password architecture, local read-only MT5 integration, data encryption, and GDPR compliance."
+        title="Privacy Policy & Trader Data Sovereignty [DRAFT FOR LEGAL REVIEW] | ArcadeFX"
+        description="ArcadeFX privacy policy: Zero-Password architecture, local read-only MT5 integration, data encryption, and GDPR compliance."
         canonicalPath="/privacy"
       />
       <PublicNavbar />
@@ -55,7 +55,7 @@ export const PrivacyPolicyPage: React.FC = () => {
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-content-primary">1. Introduction & Scope</h2>
             <p>
-              Arcade Fx values your privacy and trader sovereignty. This Privacy Policy outlines what information is collected, how it is processed, stored, and protected when you use our web platform, APIs, and local MT5 bot agent.
+              ArcadeFX values your privacy and trader sovereignty. This Privacy Policy outlines what information is collected, how it is processed, stored, and protected when you use our web platform, APIs, and local MT5 bot agent.
             </p>
           </section>
 
@@ -67,7 +67,7 @@ export const PrivacyPolicyPage: React.FC = () => {
               <div className="space-y-1">
                 <div className="font-bold text-content-primary">We Never Collect Broker Credentials</div>
                 <p className="text-xs text-content-muted">
-                  Arcade Fx does not ask for, intercept, receive, or store your MT5 master passwords, investor passwords, or broker credentials. All communication with MetaTrader 5 occurs strictly on your local machine using official desktop libraries. The cloud management console never has the capability to log into your brokerage account.
+                  ArcadeFX does not ask for, intercept, receive, or store your MT5 master passwords, investor passwords, or broker credentials. All communication with MetaTrader 5 occurs strictly on your local machine using official desktop libraries. The cloud management console never has the capability to log into your brokerage account.
                 </p>
               </div>
             </div>

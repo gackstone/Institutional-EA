@@ -9,8 +9,8 @@ export const NotFoundPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="404 — Page Not Found | Arcade Fx"
-        description="The requested page could not be found on Arcade Fx. Return to the trading terminal or homepage."
+        title="404 — Page Not Found | ArcadeFX"
+        description="The requested page could not be found on ArcadeFX. Return to the trading dashboard or homepage."
         noIndex={true}
       />
       <PublicNavbar />
@@ -29,7 +29,7 @@ export const NotFoundPage: React.FC = () => {
               Page Not Found
             </h1>
             <p className="text-xs sm:text-sm text-content-muted leading-relaxed">
-              The page you are looking for has been moved, deleted, or does not exist on the Arcade Fx network.
+              This page was moved, deleted, or does not exist on ArcadeFX.
             </p>
           </div>
 

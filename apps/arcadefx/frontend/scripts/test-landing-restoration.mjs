@@ -9,9 +9,11 @@ console.log('='.repeat(75));
 console.log('  INSTITUTIONAL EA — LANDING ILLUSTRATION, CLEANUP & DEDUPLICATION SUITE');
 console.log('='.repeat(75));
 
-// 1. Verify landing illustration assets (hero SVG-wrapped WebP + below-fold alpha WebP assets)
+// 1. Verify landing & brand SVG/WebP assets
 const expectedSvgAssets = [
-  { file: 'trading-workstation-hero.svg', width: 736, height: 597 },
+  { file: 'assets/illustrations/trading-workstation-hero.svg', width: 736, height: 597 },
+  { file: 'assets/arcadefx-logo.svg', width: 1024, height: 702 },
+  { file: 'assets/arcadefx-mark.svg', width: 512, height: 512 },
 ];
 
 const expectedWebpAssets = [
@@ -21,8 +23,8 @@ const expectedWebpAssets = [
 ];
 
 for (const { file, width, height } of expectedSvgAssets) {
-  const fullPath = path.join(root, 'public/assets/illustrations', file);
-  assert.ok(fs.existsSync(fullPath), `Missing SVG illustration: ${file}`);
+  const fullPath = path.join(root, 'public', file);
+  assert.ok(fs.existsSync(fullPath), `Missing SVG asset: ${file}`);
   const svg = fs.readFileSync(fullPath, 'utf8');
   assert.match(svg, new RegExp(`viewBox="0 0 ${width} ${height}"`), `${file} viewBox mismatch`);
   assert.match(svg, new RegExp(`width="${width}"`), `${file} width mismatch`);
@@ -38,6 +40,8 @@ for (const { file, width, height } of expectedSvgAssets) {
   assert.ok((buf[20] & 0x10) !== 0, `${file} embedded WebP VP8X alpha flag must be set`);
   console.log(`  ✓ ${file}: valid SVG + embedded alpha WebP (${width}x${height}, ${(svg.length / 1024).toFixed(1)} KB)`);
 }
+
+assert.ok(fs.existsSync(path.join(root, 'public/favicon.svg')), 'Missing favicon.svg');
 
 assert.ok(
   !fs.existsSync(path.join(root, 'public/assets/illustrations/forex-trading-platform.webp')),
@@ -66,15 +70,20 @@ for (const { file, width, height } of expectedWebpAssets) {
 
 // Confirm no duplicate copies in other asset directories
 const repoRoot = path.resolve(root, '../../..');
-const allAssets = [...expectedSvgAssets, ...expectedWebpAssets];
+const allAssets = [
+  { file: 'trading-workstation-hero.svg', width: 736, height: 597 },
+  ...expectedWebpAssets,
+];
 for (const { file } of allAssets) {
   assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/arcadefx/public/assets/illustrations', file)), `Duplicate asset in apps/arcadefx/public: ${file}`);
   assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/web/public/assets/illustrations', file)), `Duplicate asset in apps/web/public: ${file}`);
 }
 
-// 2. Verify LandingPage asset placement, removed feature grid & deduplication
+// 2. Verify LandingPage asset placement, ArcadeFX rebrand, removed feature grid & deduplication
 const landing = fs.readFileSync(path.join(root, 'src/pages/LandingPage.tsx'), 'utf8');
 assert.ok(!landing.includes('forex-trading-platform'), 'LandingPage must no longer reference replaced forex-trading-platform asset');
+assert.ok(!landing.includes('Institutional EA'), 'LandingPage must be rebranded to ArcadeFX');
+assert.ok(landing.includes('ArcadeFX'), 'LandingPage must render ArcadeFX branding');
 for (const { file, width, height } of allAssets) {
   assert.ok(landing.includes(`/assets/illustrations/${file}`), `LandingPage must reference ${file}`);
   assert.ok(landing.includes(`width={${width}}`) || landing.includes(`width: ${width}`), `LandingPage must declare width ${width} for ${file}`);
@@ -104,8 +113,14 @@ assert.equal((navbar.match(/to="\/methodology"/g) || []).length, 2, 'Methodology
 const footer = fs.readFileSync(path.join(root, 'src/components/public/PublicFooter.tsx'), 'utf8');
 assert.doesNotMatch(footer, /REGISTRATION_URL/, 'PublicFooter Product OS links must use distinct internal routes');
 assert.doesNotMatch(footer, /\[GOVERNING JURISDICTION\]/, 'PublicFooter must not contain raw template placeholders');
+assert.ok(!footer.includes('Institutional EA'), 'PublicFooter must be rebranded to ArcadeFX');
+assert.ok(footer.includes('ArcadeFX'), 'PublicFooter must display ArcadeFX branding');
 assert.equal((footer.match(/to="\/terms"/g) || []).length, 1, 'PublicFooter must link /terms once without duplicate bottom row');
 assert.equal((footer.match(/to="\/privacy"/g) || []).length, 1, 'PublicFooter must link /privacy once without duplicate bottom row');
+
+const indexHtml = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+assert.ok(!indexHtml.includes('Institutional EA'), 'index.html must be rebranded to ArcadeFX');
+assert.ok(indexHtml.includes('ArcadeFX') && indexHtml.includes('/favicon.svg'), 'index.html must reference ArcadeFX and favicon.svg');
 
 // 4. Verify SubscriptionPricing & App route integrity
 const pricing = fs.readFileSync(path.join(root, 'src/components/payments/SubscriptionPricing.tsx'), 'utf8');

@@ -1,34 +1,31 @@
 import React from 'react';
+import { Logo } from './Logo';
 
 interface InstitutionalBrandProps {
   compact?: boolean;
   className?: string;
   imageClassName?: string;
+  size?: number;
 }
 
-export const InstitutionalBrand: React.FC<InstitutionalBrandProps> = ({
+/**
+ * ArcadeFxBrand (exported as InstitutionalBrand for backward compatibility)
+ * Renders the canonical gold ArcadeFX logo with red and blue candlesticks.
+ */
+export const ArcadeFxBrand: React.FC<InstitutionalBrandProps> = ({
   compact = false,
   className = '',
-  imageClassName = '',
+  size,
 }) => (
-  <span className={`inline-flex min-w-0 items-center gap-3 ${className}`}>
-    <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-950 shadow-sm">
-      <img
-        src="/brand/institutional-ea-logo.png"
-        alt=""
-        aria-hidden="true"
-        width={40}
-        height={40}
-        className={`h-9 w-9 object-contain ${imageClassName}`}
-      />
-    </span>
-    {!compact && (
-      <span className="flex min-w-0 flex-col items-start leading-tight">
-        <span className="truncate text-[17px] font-extrabold tracking-tight text-content-primary">Institutional EA</span>
-        <span className="truncate text-xs font-medium text-content-secondary">powered by arcade fx</span>
-      </span>
-    )}
+  <span className={`inline-flex min-w-0 items-center ${className}`}>
+    <Logo
+      variant={compact ? 'mark' : 'full'}
+      size={size ?? (compact ? 28 : 48)}
+      alt="ArcadeFX"
+      priority
+    />
   </span>
 );
 
-export default InstitutionalBrand;
+export const InstitutionalBrand = ArcadeFxBrand;
+export default ArcadeFxBrand;

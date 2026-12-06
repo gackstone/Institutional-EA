@@ -254,7 +254,7 @@ export const PerformancePage: React.FC = () => {
         <Info className="w-4 h-4 text-brand-primary shrink-0 mt-0.5" />
         <div>
           <span className="font-bold text-content-primary">Empirical Performance & Risk Disclosure: </span>
-          All quantitative metrics, expectancy calculations, and drawdown statistics displayed above are reconstructed exclusively from executed MetaTrader 5 deals recorded in your account ledger. Past trading results are not indicative of future performance. Trading foreign exchange, CFDs, and financial derivatives carries substantial risk of capital loss. Arcade Fx does not provide investment or financial advice.
+          All quantitative metrics, expectancy calculations, and drawdown statistics displayed above are reconstructed exclusively from executed MetaTrader 5 deals recorded in your account ledger. Past trading results are not indicative of future performance. Trading foreign exchange, CFDs, and financial derivatives carries substantial risk of capital loss. ArcadeFX does not provide investment or financial advice.
         </div>
       </div>
     </div>

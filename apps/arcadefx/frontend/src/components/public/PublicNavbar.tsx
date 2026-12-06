@@ -62,10 +62,10 @@ export const PublicNavbar: React.FC = () => {
         <div className="mx-auto flex h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link
             to="/"
-            aria-label="Institutional EA home"
+            aria-label="ArcadeFX home"
             className="rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
           >
-            <InstitutionalBrand />
+            <InstitutionalBrand size={52} />
           </Link>
 
           <nav aria-label="Main navigation" className="hidden items-center gap-1 lg:flex">

@@ -10,8 +10,8 @@ export const CookiePolicyPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Cookie & Local Storage Policy [DRAFT FOR LEGAL REVIEW] | Arcade Fx"
-        description="Arcade Fx transparent storage policy: essential session authentication and anonymous telemetry without third-party tracking pixels."
+        title="Cookie & Local Storage Policy [DRAFT FOR LEGAL REVIEW] | ArcadeFX"
+        description="ArcadeFX transparent storage policy: essential session authentication and anonymous telemetry without third-party tracking pixels."
         canonicalPath="/cookies"
       />
       <PublicNavbar />
@@ -54,7 +54,7 @@ export const CookiePolicyPage: React.FC = () => {
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-content-primary">1. Overview</h2>
             <p>
-              Arcade Fx uses strictly essential cookies and browser local storage items required for session authentication, theme preference, and device pairing token handling. We do not use third-party behavioral advertising pixels, cross-site trackers, or data-broker cookies.
+              ArcadeFX uses strictly essential cookies and browser local storage items required for session authentication, theme preference, and device pairing token handling. We do not use third-party behavioral advertising pixels, cross-site trackers, or data-broker cookies.
             </p>
           </section>
 

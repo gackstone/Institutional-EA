@@ -12,7 +12,7 @@ interface MetaHeadProps {
   noIndex?: boolean;
 }
 
-const SITE_URL = 'https://portal.arcadefx.live';
+const SITE_URL = (import.meta.env.VITE_PUBLIC_SITE_URL as string) || 'https://arcadefx.live';
 const DEFAULT_OG_IMAGE = `${SITE_URL}/arcade-fx-og.png`;
 
 export const MetaHead: React.FC<MetaHeadProps> = ({
@@ -27,9 +27,12 @@ export const MetaHead: React.FC<MetaHeadProps> = ({
   const location = useLocation();
   const currentPath = canonicalPath || location.pathname;
   const canonicalUrl = `${SITE_URL}${currentPath === '/' ? '' : currentPath}`;
-  const fullTitle = title.includes("Arcade Fx") || title.includes('Meta Coach')
-    ? (title.includes('Meta Coach') ? title.replace(/Meta Coach/g, "Arcade Fx") : title)
-    : `${title} | Arcade Fx`;
+  const normalizedTitle = title
+    .replace(/Meta Coach/g, 'ArcadeFX')
+    .replace(/Arcade Fx/g, 'ArcadeFX');
+  const fullTitle = normalizedTitle.includes('ArcadeFX')
+    ? normalizedTitle
+    : `${normalizedTitle} | ArcadeFX`;
 
   return (
     <Helmet>
@@ -47,7 +50,7 @@ export const MetaHead: React.FC<MetaHeadProps> = ({
       <meta property="og:title" content={fullTitle} />
       <meta property="og:description" content={description} />
       <meta property="og:image" content={ogImage.startsWith('http') ? ogImage : `${SITE_URL}${ogImage}`} />
-      <meta property="og:site_name" content="Institutional EA · Arcade Fx" />
+      <meta property="og:site_name" content="ArcadeFX" />
 
       {/* Twitter Cards */}
       <meta name="twitter:card" content="summary_large_image" />

@@ -162,7 +162,7 @@ export const PairDevicePage: React.FC = () => {
             Authorize MT5 Desktop Bridge
           </h1>
           <p className="text-xs text-content-muted">
-            Connect your local MetaTrader 5 terminal to your Arcade Fx account
+            Connect your local MetaTrader 5 terminal to your ArcadeFX account
           </p>
         </div>
 
@@ -174,7 +174,7 @@ export const PairDevicePage: React.FC = () => {
               <span>Authentication Required</span>
             </div>
             <p className="text-content-secondary">
-              Please sign in to your Arcade Fx account to authorize this MT5 Bridge device.
+              Sign in to your ArcadeFX account to authorize this MT5 Bridge device.
             </p>
             <Link
               to={`/login?redirect=${encodeURIComponent(`/pair?session=${sessionCode || ''}`)}`}
@@ -245,7 +245,7 @@ export const PairDevicePage: React.FC = () => {
             <div className="space-y-1">
               <h3 className="font-extrabold text-sm text-profit">Device Successfully Connected!</h3>
               <p className="text-content-secondary">
-                Your Arcade Fx MT5 Bridge is now paired and authorized. You can switch back to the desktop application to begin synchronizing your trading activity.
+                Your ArcadeFX MT5 Bridge is now paired. Return to the desktop app to start syncing your trading activity.
               </p>
             </div>
             <div className="pt-2 flex flex-col gap-2">
@@ -303,7 +303,7 @@ export const PairDevicePage: React.FC = () => {
                 <span>Zero Broker Password Exposure</span>
               </div>
               <p className="text-[11px] text-content-secondary leading-relaxed">
-                Authorizing gives the local MT5 Bridge permission to send your read-only orders and deal histories to your private Arcade Fx journal.
+                Authorizing lets the local MT5 Bridge send read-only orders and deal history to your private ArcadeFX journal.
               </p>
             </div>
 

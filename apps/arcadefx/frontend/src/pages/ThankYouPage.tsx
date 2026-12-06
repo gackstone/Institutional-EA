@@ -12,8 +12,8 @@ export const ThankYouPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Welcome to Arcade Fx — Next Steps"
-        description="Your Arcade Fx account has been successfully initialized. Follow these 3 steps to pair your MT5 terminal and reconstruct your trading history."
+        title="Welcome to ArcadeFX — Next Steps"
+        description="Your ArcadeFX account is ready. Follow these 3 steps to pair your MetaTrader 5 terminal and sync your trading history."
         noIndex={true}
       />
       <PublicNavbar />
@@ -25,10 +25,10 @@ export const ThankYouPage: React.FC = () => {
             <CheckCircle2 className="w-8 h-8" aria-hidden="true" />
           </div>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-content-primary">
-            Account Created Successfully!
+            Account Created
           </h1>
           <p className="text-sm sm:text-base text-content-secondary max-w-xl mx-auto leading-relaxed">
-            Welcome to the Arcade Fx institutional trading operating system. Complete the 3 quick steps below to start journaling with mathematical precision.
+            Welcome to ArcadeFX. Complete these 3 quick steps to connect MT5 and sync your trades.
           </p>
         </div>
 
@@ -42,10 +42,10 @@ export const ThankYouPage: React.FC = () => {
             <div className="space-y-1.5 flex-1">
               <div className="flex items-center gap-2">
                 <Mail className="w-4 h-4 text-brand-500" aria-hidden="true" />
-                <h2 className="text-sm font-bold text-content-primary">Verify Your Email Address</h2>
+                <h2 className="text-sm font-bold text-content-primary">Verify Your Email</h2>
               </div>
               <p className="text-xs text-content-muted leading-relaxed">
-                Check your inbox for a verification email from Arcade Fx. Clicking the confirmation link ensures you receive daily performance digests, risk breach warnings, and weekly playbooks.
+                Check your inbox for a confirmation email from ArcadeFX so you can receive trade digests and risk alerts.
               </p>
             </div>
           </div>
@@ -61,7 +61,7 @@ export const ThankYouPage: React.FC = () => {
                 <h2 className="text-sm font-bold text-content-primary">Connect Your MT5 Bridge</h2>
               </div>
               <p className="text-xs text-content-muted leading-relaxed">
-                Download the lightweight Windows Companion app onto the machine where MetaTrader 5 runs. Click authorize in your browser to pair without entering any broker passwords.
+                Install the Windows Companion app on the computer running MetaTrader 5 and authorize pairing with zero broker passwords.
               </p>
               <div className="pt-2">
                 <Link
@@ -83,10 +83,10 @@ export const ThankYouPage: React.FC = () => {
             <div className="space-y-1.5 flex-1">
               <div className="flex items-center gap-2">
                 <RefreshCw className="w-4 h-4 text-emerald-500" aria-hidden="true" />
-                <h2 className="text-sm font-bold text-content-primary">First Sync & Journal Review</h2>
+                <h2 className="text-sm font-bold text-content-primary">Sync &amp; Review Trades</h2>
               </div>
               <p className="text-xs text-content-muted leading-relaxed">
-                Once paired, Arcade Fx imports your historical deal tickets and groups multi-order executions into full position lifecycles. Review your first trade and tag entry confluences!
+                Once paired, ArcadeFX imports your MT5 deals and organizes full trade lifecycles for review.
               </p>
             </div>
           </div>

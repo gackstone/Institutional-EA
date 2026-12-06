@@ -384,9 +384,9 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
               }
             }}
             className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--primary)] rounded-full flex items-center justify-center"
-            aria-label="Institutional EA dashboard"
+            aria-label="ArcadeFX dashboard"
           >
-            <InstitutionalBrand compact imageClassName="h-8 w-8" className="h-11 w-11 justify-center rounded-full bg-[var(--sidebar-bg)] shadow-xs transition-transform duration-200 hover:scale-105" />
+            <InstitutionalBrand compact size={30} className="h-11 w-11 justify-center rounded-full bg-[var(--sidebar-bg)] shadow-xs transition-transform duration-200 hover:scale-105" />
           </NavLink>
         )}
 
@@ -482,12 +482,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen, onClose }) => {
             to="/dashboard"
             onClick={handleNavClick}
             className="flex items-center min-w-0 h-full w-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg group"
-            aria-label="Institutional EA dashboard"
+            aria-label="ArcadeFX dashboard"
           >
-            <div className="w-[48px] h-full flex items-center justify-center shrink-0"><InstitutionalBrand compact imageClassName="h-7 w-7" className="h-9 w-9 justify-center rounded-lg bg-surface-secondary transition-transform duration-150 group-hover:scale-105" /></div>
+            <div className="w-[48px] h-full flex items-center justify-center shrink-0"><InstitutionalBrand compact size={28} className="h-9 w-9 justify-center rounded-lg bg-surface-secondary transition-transform duration-150 group-hover:scale-105" /></div>
             <span className="sidebar-label font-heading font-extrabold text-[15px] tracking-tight text-content-primary whitespace-nowrap overflow-hidden truncate pl-1">
-              <span className="block">Institutional EA</span>
-              <span className="block text-[10px] font-semibold text-content-muted">powered by arcade fx</span>
+              <span className="block">ArcadeFX</span>
+              <span className="block text-[10px] font-semibold text-content-muted">MT5 Companion</span>
             </span>
           </NavLink>
         </div>

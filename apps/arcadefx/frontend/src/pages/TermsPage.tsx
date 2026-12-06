@@ -10,8 +10,8 @@ export const TermsPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Terms of Service & Conditions [DRAFT FOR LEGAL REVIEW] | Arcade Fx"
-        description="Terms of service, software license, local MT5 Bot management boundaries, user responsibilities, and legal disclaimers for Arcade Fx."
+        title="Terms of Service & Conditions [DRAFT FOR LEGAL REVIEW] | ArcadeFX"
+        description="Terms of service, software license, local MT5 Bot management boundaries, user responsibilities, and legal disclaimers for ArcadeFX."
         canonicalPath="/terms"
       />
       <PublicNavbar />
@@ -58,7 +58,7 @@ export const TermsPage: React.FC = () => {
               <span>1. Acceptance of Terms & Eligibility (18+ Age Gate)</span>
             </h2>
             <p>
-              By accessing, browsing, registering an account, or downloading the local daemon for Arcade Fx (the "Platform" or "Service"), you agree to be bound by these Terms of Service. You affirm that you are at least eighteen (18) years of age (or the legal age of majority in your jurisdiction) and possess full legal capacity to enter into these terms. If you are under 18 or reside in a blocked/sanctioned jurisdiction, you are strictly prohibited from using the Platform.
+              By accessing, browsing, registering an account, or downloading the local daemon for ArcadeFX (the "Platform" or "Service"), you agree to be bound by these Terms of Service. You affirm that you are at least eighteen (18) years of age (or the legal age of majority in your jurisdiction) and possess full legal capacity to enter into these terms. If you are under 18 or reside in a blocked/sanctioned jurisdiction, you are strictly prohibited from using the Platform.
             </p>
           </section>
 
@@ -73,7 +73,7 @@ export const TermsPage: React.FC = () => {
                 NON-FINANCIAL ADVICE NOTICE:
               </p>
               <p className="text-xs text-content-muted leading-relaxed">
-                Arcade Fx is strictly a software technology application providing analytical tools, historical trade reconstruction, and cloud management companion interfaces for MetaTrader 5 terminals. Arcade Fx does not offer financial advice, investment recommendations, commodity trading advice, signal services, managed accounts, or brokerage execution. All trades executed on your MT5 terminal are solely your responsibility.
+                ArcadeFX is strictly a software technology application providing analytical tools, historical trade reconstruction, and cloud management companion interfaces for MetaTrader 5 terminals. ArcadeFX does not offer financial advice, investment recommendations, commodity trading advice, signal services, managed accounts, or brokerage execution. All trades executed on your MT5 terminal are solely your responsibility.
               </p>
             </div>
             <p>
@@ -116,7 +116,7 @@ export const TermsPage: React.FC = () => {
               <span>4. Proprietary Trading Firm (Prop Firm) & Broker Rules Compliance</span>
             </h2>
             <p>
-              Subscribers utilizing Arcade Fx with proprietary trading firm evaluation or funded accounts are exclusively responsible for verifying compliance with their respective firm&apos;s rules, including but not limited to:
+              Subscribers utilizing ArcadeFX with proprietary trading firm evaluation or funded accounts are exclusively responsible for verifying compliance with their respective firm&apos;s rules, including but not limited to:
             </p>
             <ul className="list-disc pl-5 space-y-1 text-content-muted text-xs">
               <li>Prohibitions against specific automated strategies, martingale, grid, or high-frequency trading.</li>
@@ -125,7 +125,7 @@ export const TermsPage: React.FC = () => {
               <li>Daily and maximum overall drawdown calculation methodologies.</li>
             </ul>
             <p className="text-xs text-content-muted">
-              Arcade Fx accepts zero liability for account disqualifications, breaches, slippage, margin calls, or liquidation resulting from prop firm policy enforcement.
+              ArcadeFX accepts zero liability for account disqualifications, breaches, slippage, margin calls, or liquidation resulting from prop firm policy enforcement.
             </p>
           </section>
 
@@ -155,7 +155,7 @@ export const TermsPage: React.FC = () => {
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-content-primary">6. Prohibited Jurisdictions</h2>
             <p>
-              Arcade Fx is not offered to residents or citizens of countries subject to comprehensive international sanctions (including North Korea, Iran, Cuba, Syria, Russia, Belarus) or jurisdictions where automated trading software marketing requires local financial regulatory licensing.
+              ArcadeFX is not offered to residents or citizens of countries subject to comprehensive international sanctions (including North Korea, Iran, Cuba, Syria, Russia, Belarus) or jurisdictions where automated trading software marketing requires local financial regulatory licensing.
             </p>
           </section>
 
@@ -171,7 +171,7 @@ export const TermsPage: React.FC = () => {
           <section className="space-y-3">
             <h2 className="text-base sm:text-lg font-bold text-content-primary">8. Limitation of Liability</h2>
             <p>
-              Under no circumstances shall Arcade Fx, its creators, engineers, or operators be liable for trading losses, slippage, connectivity interruptions, VPS outages, broker execution errors, or missed market opportunities arising from the use of this software.
+              Under no circumstances shall ArcadeFX, its creators, engineers, or operators be liable for trading losses, slippage, connectivity interruptions, VPS outages, broker execution errors, or missed market opportunities arising from the use of this software.
             </p>
           </section>
         </div>

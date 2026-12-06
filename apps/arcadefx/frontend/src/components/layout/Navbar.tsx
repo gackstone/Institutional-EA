@@ -478,7 +478,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             {/* Modal Footer Shortcut Tip */}
             <div className="px-3.5 py-2 bg-surface border-t border-border flex items-center justify-between text-[11px] text-content-secondary">
               <span>Press <kbd className="px-1.5 py-0.5 rounded bg-surface-secondary border border-border font-mono text-[10px]">Esc</kbd> to exit</span>
-              <span>Arcade Fx Instant Navigation</span>
+              <span>ArcadeFX Quick Navigation</span>
             </div>
           </div>
         </div>

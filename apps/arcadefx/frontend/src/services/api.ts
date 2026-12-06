@@ -312,9 +312,9 @@ class ApiClient {
       const isHtml = text.includes('<html') || text.includes('<!DOCTYPE') || text.includes('DEPLOYMENT_NOT_FOUND');
       const isDeploymentNotFound = text.includes('DEPLOYMENT_NOT_FOUND');
       const cleanMessage = isDeploymentNotFound
-        ? 'The Arcade Fx backend service is temporarily deploying or updating. Please try again shortly.'
+        ? 'The ArcadeFX backend service is temporarily deploying or updating. Please try again shortly.'
         : isHtml
-          ? 'Unable to reach the Arcade Fx backend service. Please check your connection or try again shortly.'
+          ? 'Unable to reach the ArcadeFX backend service. Please check your connection or try again shortly.'
           : (text || response.statusText || 'Unable to communicate with the server.');
 
       data = {

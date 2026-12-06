@@ -446,14 +446,14 @@ The repository contains two Vite + React + TypeScript web workspaces:
 - **`apps/web/`**: Standalone `@institutional-ea/web` account, pricing, and protected-installer download SPA.
 
 ### Landing-Page Structure (`apps/arcadefx/frontend/src/pages/LandingPage.tsx`)
-1. **Header (`PublicNavbar.tsx`)**: Single brand lockup (`InstitutionalBrand`), primary navigation (`Features`, `Platforms`, `Methodology`, `Security`, `Pricing`, `FAQ`), shared dark/light theme toggle, auth actions, and responsive mobile drawer.
-2. **Hero**: Institutional EA & MT5 Performance OS overview, auth-aware primary CTA, and local companion architecture summary.
+1. **Header (`PublicNavbar.tsx`)**: Canonical gold **ArcadeFX** SVG logo (`arcadefx-logo.svg`), primary navigation (`Features`, `Platforms`, `Methodology`, `Security`, `Pricing`, `FAQ`), shared dark/light theme toggle, auth actions, and responsive mobile drawer.
+2. **Hero**: ArcadeFX MT5 trading companion overview, auth-aware primary CTA, and local companion architecture summary.
 3. **Product & Market Visual Showcases (`#features`)**: Three responsive text-and-illustration showcases for Forex/MT5 execution, Prop Firm & multi-account risk controls, and multi-device equities/market disclosures.
 4. **Subscription & Digital Asset Checkout (`#pricing`)**: Cryptocurrency wallet visual alongside `SubscriptionPricing` (`$50 USD` monthly / `$300 USD` annual via TRON `TRC20` USDT) with inline `CloudSubscriptionCheckout` for authenticated users and package-preserving `/register` handoff for guests.
 5. **Transparency Policy, FAQ (`#faq`) & Footer (`PublicFooter.tsx`)**: Empirical track-record policy, accessible FAQ accordion, internal product/resource/legal routes, and financial risk disclosure.
 
-### Canonical Landing-Page Illustration Assets
-All four landing-page illustrations live in one canonical directory at `apps/arcadefx/frontend/public/assets/illustrations/`:
+### Canonical Landing-Page Illustration & Brand Assets
+All four landing-page illustrations live in one canonical directory at `apps/arcadefx/frontend/public/assets/illustrations/` alongside the optimized ArcadeFX logo SVGs (`public/assets/arcadefx-logo.svg`, `public/assets/arcadefx-mark.svg`, `public/favicon.svg`):
 - `trading-workstation-hero.svg` (`736×597`) — Lightweight transparent SVG wrapper embedding an alpha-matted WebP trading workstation photograph (`#forex-trading-showcase`)
 - `funded-trading-platform.webp` (`735×578`) — Funded, prop-firm & multi-account showcase (`#funded-trading-showcase`)
 - `cryptocurrency-wallet.webp` (`736×736`) — Direct USDT (`TRC20`) digital-asset settlement (`#pricing`)

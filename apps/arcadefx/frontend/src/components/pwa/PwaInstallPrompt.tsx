@@ -48,7 +48,7 @@ export const PwaInstallPrompt: React.FC = () => {
 
   return (
     <aside
-      aria-label="Install Institutional EA application prompt"
+      aria-label="Install ArcadeFX application prompt"
       className="fixed z-50 bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:bottom-6 max-w-sm w-full framer-card p-4 rounded-2xl bg-surface border border-border-strong shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300 text-xs"
       style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom, 0px))' }}
     >
@@ -56,11 +56,11 @@ export const PwaInstallPrompt: React.FC = () => {
         {/* Brand Icon */}
         <div className="flex items-center gap-3">
           <div className="p-1 rounded-xl bg-surface-secondary border border-border-subtle shrink-0">
-            <InstitutionalBrand compact imageClassName="h-7 w-7" className="h-9 w-9 justify-center rounded-lg bg-slate-950" />
+            <InstitutionalBrand compact size={28} className="h-9 w-9 justify-center rounded-lg bg-slate-950" />
           </div>
           <div>
-            <h3 className="font-bold text-content-primary text-xs">Install Institutional EA</h3>
-            <p className="text-[11px] text-content-muted">Add the companion portal to your device</p>
+            <h3 className="font-bold text-content-primary text-xs">Install ArcadeFX</h3>
+            <p className="text-[11px] text-content-muted">Add ArcadeFX to your device</p>
           </div>
         </div>
 

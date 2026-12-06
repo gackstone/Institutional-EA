@@ -21,7 +21,7 @@ import {
 const SOFTWARE_APPLICATION_SCHEMA = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
-  name: 'Institutional EA',
+  name: 'ArcadeFX',
   operatingSystem: 'Windows, Web, Android, iOS',
   applicationCategory: 'FinanceApplication',
   offers: {
@@ -30,7 +30,7 @@ const SOFTWARE_APPLICATION_SCHEMA = {
     priceCurrency: 'USD',
   },
   description:
-    'Automated MetaTrader 5 trading intelligence, deal lifecycle reconstruction, multi-account risk management, and companion monitoring powered by Arcade Fx.',
+    'Automated MetaTrader 5 trading companion for trade reconstruction, multi-account risk controls, and live chart monitoring.',
   softwareVersion: '1.0.6',
 };
 
@@ -52,16 +52,16 @@ interface PlatformShowcaseItem {
 const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
   {
     id: 'forex-trading-showcase',
-    eyebrow: 'Forex & Commodities Execution',
+    eyebrow: 'Forex & Commodities',
     title: 'Multi-Timeframe MetaTrader 5 Trading Intelligence',
     description:
-      'Synchronize your local MetaTrader 5 terminal to analyze currency pairs, gold, and global commodities with deterministic trade reconstruction and live momentum matrices.',
+      'Sync your local MetaTrader 5 terminal to track currency pairs, gold, and commodities with clean trade math and live currency strength.',
     bullets: [
-      'Sub-second local IPC deal synchronization with zero broker password storage',
-      '8-currency relative strength matrix and session liquidity tracking',
-      'Weighted entry, scale-in, partial close, swap, and commission math',
+      'Fast local MT5 deal sync with zero broker passwords stored',
+      '8-currency strength matrix and session liquidity tracking',
+      'Accurate entry, scale-in, partial close, swap, and fee math',
     ],
-    ctaLabel: 'Explore 7-Stage Engine',
+    ctaLabel: 'See How It Works',
     ctaTo: '/methodology',
     illustrationSrc: '/assets/illustrations/trading-workstation-hero.svg',
     illustrationAlt:
@@ -72,40 +72,40 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
   },
   {
     id: 'funded-trading-showcase',
-    eyebrow: 'Prop Firm & Multi-Account Operations',
-    title: 'Unified Risk Controls for Live, Demo, and Funded Accounts',
+    eyebrow: 'Prop Firm & Multi-Account',
+    title: 'Risk Controls for Live, Demo, and Funded Accounts',
     description:
-      'Manage live brokerage, practice demo, and prop-firm evaluation accounts side by side with pre-trade sizing checks, daily-loss guardrails, and synchronized desktop and mobile visibility.',
+      'Track live, demo, and funded accounts side by side with lot-size checks, daily-loss alerts, and desktop-to-mobile visibility.',
     bullets: [
-      'Separate Real, Demo, and external MT5 account tracking without mixing balances',
-      'Risk Guardian position sizing, stop-loss discipline, and drawdown threshold alerts',
-      'Coordinated desktop workstation controls with read-only mobile monitoring',
+      'Separate Real, Demo, and external MT5 balances cleanly',
+      'Risk Guardian sizing checks and drawdown alerts',
+      'Desktop workstation controls with read-only mobile monitoring',
     ],
-    ctaLabel: 'Review Zero-Password Security',
+    ctaLabel: 'Review Security',
     ctaTo: '/security',
     illustrationSrc: '/assets/illustrations/funded-trading-platform.webp',
     illustrationAlt:
-      'Desktop laptop and mobile trading terminals displaying synchronized candlestick execution charts for funded and multi-account traders',
+      'Laptop and mobile trading screens showing synchronized candlestick charts for multi-account traders',
     width: 735,
     height: 578,
     reverseOnDesktop: true,
   },
   {
     id: 'stock-markets-showcase',
-    eyebrow: 'Multi-Market & Institutional Disclosures',
-    title: 'Cross-Device Charting and Equities Flow Intelligence',
+    eyebrow: 'Multi-Market & SEC Filings',
+    title: 'Cross-Device Charts and Market Disclosures',
     description:
-      'Review interactive candlestick workspaces, order-book depth, macroeconomic releases, and institutional SEC equity disclosures across desktop, tablet, and mobile screens.',
+      'Review candlestick charts, order-book depth, economic events, and SEC filings across desktop, tablet, and mobile.',
     bullets: [
-      'Institutional insider filings and SEC equity disclosure monitoring',
-      'Interactive multi-timeframe charts with session overlays and trade markers',
-      'Responsive companion workspace engineered for desktop, tablet, and mobile',
+      'Insider filings and SEC equity disclosure tracking',
+      'Multi-timeframe charts with trade markers and session overlays',
+      'Responsive workspace built for desktop, tablet, and mobile',
     ],
-    ctaLabel: 'View Institutional Disclosures',
+    ctaLabel: 'View SEC Disclosures',
     ctaTo: '/sec-tracker',
     illustrationSrc: '/assets/illustrations/stock-trading-platform.webp',
     illustrationAlt:
-      'Laptop, tablet, and smartphone terminals displaying multi-market equity and financial charts',
+      'Laptop, tablet, and smartphone displays showing multi-market financial charts',
     width: 768,
     height: 786,
     reverseOnDesktop: false,
@@ -119,8 +119,8 @@ export const LandingPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-background text-content-primary flex flex-col antialiased transition-colors duration-200">
       <MetaHead
-        title="Institutional EA — Automated MT5 Trading Companion & Performance OS"
-        description="Run Institutional EA with MetaTrader 5 to automate trade reconstruction, enforce disciplined risk parameters, and monitor multi-account performance."
+        title="ArcadeFX — Automated MT5 Trading Companion"
+        description="Connect ArcadeFX with MetaTrader 5 for automated trade tracking, risk controls, and multi-account monitoring."
         canonicalPath="/"
         structuredData={[SOFTWARE_APPLICATION_SCHEMA, getFAQSchema()]}
       />
@@ -128,24 +128,23 @@ export const LandingPage: React.FC = () => {
 
       <main className="flex-1 space-y-16 sm:space-y-24 pb-20">
         {/* ========================================================================= */}
-        {/* 1. HERO SECTION (Restored Original Experience)                            */}
+        {/* 1. HERO SECTION                                                           */}
         {/* ========================================================================= */}
         <section className="relative w-full border-b border-border bg-background overflow-hidden">
-          <div className="pointer-events-none absolute -top-24 right-0 h-96 w-96 rounded-full bg-primary/10 blur-3xl" aria-hidden="true" />
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16 lg:py-24">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
               <div className="lg:col-span-7 space-y-6 text-left">
                 <div className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1.5 text-xs font-bold text-content-secondary shadow-2xs">
                   <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden="true" />
-                  MetaTrader 5 Companion · Powered by Arcade Fx
+                  ArcadeFX · MetaTrader 5 Companion
                 </div>
 
                 <div className="space-y-4">
                   <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-content-primary tracking-tight leading-[1.08]">
-                    Forex Intelligence &amp; <span className="text-primary">MT5 Performance OS</span>
+                    Automated MT5 Trading &amp; <span className="text-primary">Analytics Platform</span>
                   </h1>
                   <p className="text-sm sm:text-base lg:text-lg text-content-secondary leading-relaxed max-w-xl">
-                    Connect your local MetaTrader 5 terminal to monitor automated bot activity, reconstruct complete trade lifecycles, and enforce disciplined risk rules without sharing broker credentials.
+                    Connect your local MetaTrader 5 terminal to monitor bot activity, track complete trade lifecycles, and enforce risk rules without sharing broker passwords.
                   </p>
                 </div>
 
@@ -178,7 +177,7 @@ export const LandingPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Right Column: Restored Companion Architecture Card */}
+              {/* Right Column: Companion Architecture Card */}
               <div className="lg:col-span-5">
                 <div className="rounded-3xl border border-border bg-surface p-6 sm:p-8 shadow-card space-y-5">
                   <div className="flex items-center justify-between pb-4 border-b border-border">
@@ -188,7 +187,7 @@ export const LandingPage: React.FC = () => {
                       <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
                     </div>
                     <span className="text-[11px] font-mono text-content-muted uppercase tracking-widest font-semibold">
-                      Institutional EA · OS v1.0.6
+                      ArcadeFX · v1.0.6
                     </span>
                   </div>
 
@@ -200,7 +199,7 @@ export const LandingPage: React.FC = () => {
                       <div>
                         <div className="text-xs font-bold text-content-primary">Local MT5 Deal &amp; Chart Sync</div>
                         <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Deterministic execution reconstruction directly via the official local Python bridge.
+                          Automatic trade reconstruction through the local Python bridge.
                         </div>
                       </div>
                     </div>
@@ -210,9 +209,9 @@ export const LandingPage: React.FC = () => {
                         <Bot className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-content-primary">Quantitative Discipline Engine</div>
+                        <div className="text-xs font-bold text-content-primary">Risk &amp; Expectancy Metrics</div>
                         <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Automated expectancy, drawdown, and rule compliance tracking across every session.
+                          Live tracking for expectancy, drawdown, and risk rule compliance.
                         </div>
                       </div>
                     </div>
@@ -222,9 +221,9 @@ export const LandingPage: React.FC = () => {
                         <Shield className="w-4 h-4" aria-hidden="true" />
                       </div>
                       <div>
-                        <div className="text-xs font-bold text-content-primary">Zero Broker Credentials Stored</div>
+                        <div className="text-xs font-bold text-content-primary">Zero Passwords Stored</div>
                         <div className="text-[11px] text-content-muted leading-normal mt-0.5">
-                          Your MetaTrader 5 login and investor passwords never leave your local machine.
+                          Your MetaTrader 5 login credentials never leave your computer.
                         </div>
                       </div>
                     </div>
@@ -282,12 +281,6 @@ export const LandingPage: React.FC = () => {
                     }`}
                   >
                     <div className="relative flex w-full items-center justify-center py-2">
-                      {index > 0 && (
-                        <div
-                          className="pointer-events-none absolute inset-4 rounded-full bg-primary/[0.06] dark:bg-primary/[0.12] blur-3xl transition-colors duration-300"
-                          aria-hidden="true"
-                        />
-                      )}
                       <img
                         src={item.illustrationSrc}
                         alt={item.illustrationAlt}
@@ -297,10 +290,10 @@ export const LandingPage: React.FC = () => {
                         fetchPriority={index === 0 ? 'high' : 'auto'}
                         decoding="async"
                         style={{ aspectRatio: `${item.width} / ${item.height}` }}
-                        className={`relative z-10 w-full h-auto object-contain object-center select-none transition-[transform,filter] duration-300 ease-out hover:scale-[1.01] ${
+                        className={`relative z-10 w-full h-auto object-contain object-center select-none transition-[transform,filter] duration-300 ease-out hover:scale-[1.01] drop-shadow-[0_10px_18px_rgba(15,23,42,0.10)] dark:drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)] ${
                           index === 0
-                            ? 'max-w-[340px] sm:max-w-[460px] lg:max-w-[540px] drop-shadow-[0_10px_18px_rgba(15,23,42,0.10)] dark:drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)]'
-                            : 'max-w-[300px] sm:max-w-[380px] lg:max-w-[460px] drop-shadow-[0_18px_28px_rgba(15,23,42,0.14)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)]'
+                            ? 'max-w-[340px] sm:max-w-[460px] lg:max-w-[540px]'
+                            : 'max-w-[300px] sm:max-w-[380px] lg:max-w-[460px]'
                         }`}
                       />
                     </div>
@@ -319,13 +312,13 @@ export const LandingPage: React.FC = () => {
             <div className="text-center max-w-3xl mx-auto space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
                 <CreditCard className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Choose Your Bot Package</span>
+                <span>Simple Pricing</span>
               </div>
               <h2 className="text-2xl sm:text-4xl font-extrabold text-content-primary tracking-tight">
-                Straightforward Subscription &amp; Digital Asset Checkout
+                Choose Your ArcadeFX Plan
               </h2>
               <p className="text-sm sm:text-base text-content-secondary">
-                Select monthly or annual Institutional EA access and settle invoices directly with USDT on the TRON (TRC20) network.
+                Pick monthly or annual access and pay directly with USDT on the TRON (TRC20) network.
               </p>
             </div>
 
@@ -333,29 +326,25 @@ export const LandingPage: React.FC = () => {
               {/* Cryptocurrency Wallet Visual & Settlement Details */}
               <div className="lg:col-span-5 space-y-6">
                 <div className="relative flex w-full items-center justify-center py-2">
-                  <div
-                    className="pointer-events-none absolute inset-6 rounded-full bg-primary/[0.08] dark:bg-primary/[0.14] blur-3xl transition-colors duration-300"
-                    aria-hidden="true"
-                  />
                   <img
                     src="/assets/illustrations/cryptocurrency-wallet.webp"
-                    alt="Digital asset cryptocurrency wallet interface showing USD balance and Receive, Send, and Transfer controls"
+                    alt="Digital cryptocurrency wallet showing USD balance and Receive, Send, and Transfer options"
                     width={736}
                     height={736}
                     loading="lazy"
                     decoding="async"
                     style={{ aspectRatio: '1 / 1' }}
-                    className="relative z-10 w-full max-w-[280px] sm:max-w-[360px] lg:max-w-[420px] h-auto object-contain object-center select-none drop-shadow-[0_16px_26px_rgba(37,99,235,0.14)] dark:drop-shadow-[0_20px_32px_rgba(0,0,0,0.6)] transition-[transform,filter] duration-300 ease-out hover:scale-[1.01]"
+                    className="relative z-10 w-full max-w-[280px] sm:max-w-[360px] lg:max-w-[420px] h-auto object-contain object-center select-none drop-shadow-[0_10px_18px_rgba(15,23,42,0.10)] dark:drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)] transition-[transform,filter] duration-300 ease-out hover:scale-[1.01]"
                   />
                 </div>
 
                 <div className="rounded-2xl border border-border bg-surface p-5 space-y-3 shadow-2xs">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
                     <Wallet className="w-4 h-4" aria-hidden="true" />
-                    <span>Direct Blockchain Settlement</span>
+                    <span>Direct USDT (TRC20) Settlement</span>
                   </div>
                   <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
-                    Every subscription invoice generates a dedicated USDT (TRC20) payment instruction tied to your authenticated account, verified on-chain prior to entitlement activation.
+                    Each invoice generates a unique USDT (TRC20) payment instruction tied to your account and verified on-chain before activation.
                   </p>
                 </div>
               </div>
@@ -375,10 +364,10 @@ export const LandingPage: React.FC = () => {
           <div className="p-6 sm:p-8 rounded-2xl bg-surface border border-border space-y-3 shadow-xs">
             <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-primary">
               <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-              <span>Verified Track Record &amp; Empirical Transparency Policy</span>
+              <span>Verified Data &amp; Transparency Policy</span>
             </div>
             <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
-              In accordance with strict transparency standards, Institutional EA and Arcade Fx never publish hypothetical, unverified, or cherry-picked marketing track records. Any performance figures shown in product documentation derive exclusively from verified MetaTrader 5 deal histories explicitly labelled with account mode (LIVE or DEMO), verification period, maximum peak-to-trough drawdown, and closed deal count.
+              ArcadeFX never publishes hypothetical or cherry-picked marketing results. All performance metrics come strictly from verified MetaTrader 5 deal histories labelled with account mode (LIVE or DEMO), date range, maximum drawdown, and closed deal count.
             </p>
           </div>
         </section>
@@ -392,7 +381,7 @@ export const LandingPage: React.FC = () => {
               Frequently Asked Questions
             </h2>
             <p className="text-xs sm:text-sm text-content-muted">
-              Key details on companion security, MetaTrader 5 synchronization, and account access.
+              Quick answers about security, MetaTrader 5 sync, and account access.
             </p>
           </div>
 

@@ -24,102 +24,102 @@ export const MethodologyPage: React.FC = () => {
       icon: Cpu,
       color: 'text-blue-500',
       description:
-        "The Arcade Fx Local Bridge establishes an official IPC link directly to your locally installed MetaTrader 5 desktop client using `mt5.initialize()`. It verifies terminal communication without requiring or handling broker passwords.",
+        "The ArcadeFX local bridge connects directly to your MetaTrader 5 terminal using `mt5.initialize()` without handling broker passwords.",
       details: [
-        'Deterministic local socket communication',
-        'Direct connection to MT5 terminal deal database',
-        'Zero intermediate cloud proxies for credentials',
-        'Read-only querying of closed orders and executed deals'
+        'Local IPC communication on your machine',
+        'Direct link to MT5 deal history',
+        'No cloud proxies for broker logins',
+        'Read-only access to closed deals and orders'
       ]
     },
     {
       step: '02',
       title: 'SYNCHRONIZE',
-      subtitle: 'Incremental 3-Month Deal Synchronization',
+      subtitle: 'Incremental 90-Day Deal Sync',
       icon: RefreshCw,
       color: 'text-indigo-500',
       description:
-        'The bridge pulls up to 90 days of executed historical deals via `mt5.history_deals_get()`. Each synchronization transmits only newly executed deals via encrypted HTTPS TLS, eliminating duplicate ingestion with idempotent unique deal IDs.',
+        'The bridge fetches up to 90 days of executed deals via `mt5.history_deals_get()` and sends only new deals over encrypted HTTPS.',
       details: [
-        'Idempotent ingestion using MT5 Ticket and Position IDs',
-        'Encrypted transmission with rotating device pairing tokens',
-        'Automatic incremental batching for high-frequency traders',
-        'Full historical depth covering multiple market regimes'
+        'Deduplicated via MT5 Ticket and Position IDs',
+        'Encrypted HTTPS with rotatable pairing tokens',
+        'Incremental batching for active traders',
+        'Full 90-day historical depth'
       ]
     },
     {
       step: '03',
       title: 'RECONSTRUCT',
-      subtitle: 'Position Lifecycle & Complex Order Math',
+      subtitle: 'Full Position Lifecycle Math',
       icon: Layers,
       color: 'text-sky-500',
       description:
-        "Raw MT5 deals do not reflect true trading intent. The Arcade Fx Reconstruction Engine groups multiple tickets into complete position lifecycles: tracking entry deals, scale-in additions, partial closes, final exits, commissions, and overnight swaps.",
+        "The ArcadeFX reconstruction engine groups raw MT5 deals into full positions, tracking entries, scale-ins, partial closes, commissions, and swaps.",
       details: [
-        'Weighted average entry and exit price calculations',
-        'Accurate gross P/L, commissions, and swap fee accounting',
-        'Exit reason classification (SL_HIT, TP_HIT, MANUAL, SO_HIT)',
-        'Initial risk and R-Multiple realization math'
+        'Weighted average entry and exit prices',
+        'Net P/L with commissions and swap fees',
+        'Exit labels (SL_HIT, TP_HIT, MANUAL, SO_HIT)',
+        'Initial risk and R-Multiple calculations'
       ]
     },
     {
       step: '04',
       title: 'ANALYZE',
-      subtitle: 'Quantitative Risk & Expectancy Calculations',
+      subtitle: 'Risk & Expectancy Analytics',
       icon: LineChart,
       color: 'text-emerald-500',
       description:
-        'Reconstructed positions feed into mathematical performance algorithms. The engine computes mathematical expectancy, profit factor, win/loss rate distributions, peak-to-trough drawdowns, and holding time efficiency.',
+        'Completed positions feed into core performance metrics including expectancy, profit factor, win rate, and peak-to-trough drawdown.',
       details: [
-        'Mathematical Expectancy: E = (Win% × AvgWin) - (Loss% × AvgLoss)',
+        'Expectancy: E = (Win% × AvgWin) - (Loss% × AvgLoss)',
         'Profit Factor & Recovery Factor tracking',
-        'Peak-to-trough high-water mark drawdown curves',
-        'Long vs Short execution asymmetry analysis'
+        'High-water mark drawdown curves',
+        'Long vs. short execution breakdown'
       ]
     },
     {
       step: '05',
       title: 'JOURNAL',
-      subtitle: 'Objective Facts vs Subjective Emotional State',
+      subtitle: 'Verified Facts & Trader Notes',
       icon: BookOpen,
       color: 'text-amber-500',
       description:
-        'Every reconstructed trade becomes an immutable journal entry. Traders record setup confluence tags, market bias, and psychological states (FOMO, Revenge, Impatience, Disciplined) with clear separation between objective data and human reflections.',
+        'Each position becomes a structured journal entry where you can tag setups, bias, and mistakes without altering verified MT5 facts.',
       details: [
-        'Strict separation between MT5 immutable facts and subjective notes',
-        'Voice Journal with NLP extraction requiring trader confirmation',
-        'Mistake taxonomy tracking (Moved SL, Chased, Oversized, Early Exit)',
-        'Detailed trade lifecycle with volume, entry/exit, and net P/L breakdown'
+        'Objective MT5 data separated from personal notes',
+        'Voice notes with confirmation before saving',
+        'Mistake tags (Moved SL, Chased, Oversized, Early Exit)',
+        'Complete entry, exit, volume, and net P/L view'
       ]
     },
     {
       step: '06',
       title: 'PROTECT & OPTIMIZE',
-      subtitle: 'Smart Risk Guardian & Setup Analytics',
+      subtitle: 'Risk Guardian & Setup Lab',
       icon: ShieldCheck,
       color: 'text-cyan-500',
       description:
-        'Computes dynamic position sizing, pip value across asset classes, and pre-execution compliance checks against daily loss limits and drawdown rules, while isolating edge per setup confluence in Strategy Lab.',
+        'Calculates lot sizes, pip values, and daily-loss limits before entry while measuring edge across each setup confluence.',
       details: [
-        'Multi-asset position & lot size calculator (Forex, Gold, JPY, Indices)',
-        'Real-time account balance & drawdown threshold tracking',
-        'Confluence Matrix: Win rate & expectancy per setup combination',
-        'Pre-execution risk evaluation (Safe, Caution, Danger alerts)'
+        'Position size calculator (Forex, Gold, Indices)',
+        'Live balance and drawdown threshold alerts',
+        'Win rate and expectancy by setup combination',
+        'Pre-trade risk status (Safe, Caution, Danger)'
       ]
     },
     {
       step: '07',
       title: 'REVIEW',
-      subtitle: 'Grounded AI Trading Coach Inquiries',
+      subtitle: 'Data-Grounded AI Coach',
       icon: Bot,
       color: 'text-rose-500',
       description:
-        'The Grounded AI Trading Coach acts as a mirror to your own historical records. It answers analytical questions grounded strictly in your verified MT5 database without offering speculative market forecasts or financial advice.',
+        'The AI Coach reviews your verified MT5 trade history to answer performance questions without speculative market forecasts or financial advice.',
       details: [
-        'Grounded exclusively in empirical user journal records',
-        'Highlights recurring psychological pitfalls during drawdown',
-        'Identifies statistical differences between winning & losing setups',
-        'Objective, unclouded post-session performance reviews'
+        'Based strictly on your recorded trade data',
+        'Spots recurring habits during drawdowns',
+        'Compares winning and losing setup patterns',
+        'Clear post-session performance summaries'
       ]
     }
   ];
@@ -127,8 +127,8 @@ export const MethodologyPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Methodology — 7-Stage Quantitative Engine | Arcade Fx"
-        description="Discover the 7-stage quantitative pipeline behind Arcade Fx: local IPC connection, deal synchronization, lifecycle trade reconstruction, and psychological journaling."
+        title="Methodology — 7-Stage Engine | ArcadeFX"
+        description="See how ArcadeFX connects to MetaTrader 5, syncs deals, reconstructs trade lifecycles, and powers data-backed analytics."
         canonicalPath="/methodology"
       />
       <PublicNavbar />
@@ -138,13 +138,13 @@ export const MethodologyPage: React.FC = () => {
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-500/10 border border-brand-500/20 text-brand-600 dark:text-brand-400 text-xs font-bold uppercase tracking-wider">
             <Layers className="w-3.5 h-3.5" />
-            <span>The Quantitative Framework</span>
+            <span>7-Stage Pipeline</span>
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-content-primary tracking-tight">
-            How Arcade Fx Works
+            How ArcadeFX Works
           </h1>
           <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
-            A deterministic 7-stage pipeline that transforms raw MetaTrader 5 deal tickets into structured trade lifecycles, rigorous mathematical analytics, and data-grounded performance insights.
+            A 7-stage pipeline that turns raw MetaTrader 5 deal tickets into clean trade lifecycles, risk metrics, and actionable review.
           </p>
         </div>
 

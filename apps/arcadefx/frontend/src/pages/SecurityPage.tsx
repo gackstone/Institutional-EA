@@ -21,48 +21,48 @@ export const SecurityPage: React.FC = () => {
       icon: Lock,
       title: 'Zero-Password Security Model',
       description:
-        "Arcade Fx strictly never requests, receives, transmits, or stores your broker login passwords or MT5 trading credentials.",
+        "ArcadeFX never asks for, receives, or stores your broker login passwords or MT5 trading credentials.",
       points: [
-        'No broker login or investor passwords stored on any server',
-        'Direct local Inter-Process Communication (IPC) via desktop MT5 API',
-        'Cannot place orders, execute trades, or modify account balance',
-        'Eliminates credential leakage vectors entirely'
+        'No broker or investor passwords stored on any server',
+        'Local communication directly with your desktop MT5 terminal',
+        'Cannot place orders or modify account balances',
+        'Eliminates remote credential exposure'
       ]
     },
     {
       icon: Cpu,
       title: 'Official MetaTrader 5 Python API',
       description:
-        'The bridge connects to your locally running MT5 terminal instance on your desktop through official MetaQuotes software interfaces.',
+        'The bridge connects to your local MT5 terminal using official MetaQuotes interfaces.',
       points: [
-        'Uses standard MetaTrader5 Python package (`mt5.initialize()`)',
-        'Queries only historical deals (`mt5.history_deals_get()`)',
-        'Runs completely on your local operating system as a background process',
-        'Full transparency: inspectable Python bridge script (`bridge/alpha_coach_bridge.py`)'
+        'Uses the standard MetaTrader5 Python package (`mt5.initialize()`)',
+        'Reads historical deal records (`mt5.history_deals_get()`)',
+        'Runs locally on your own Windows machine',
+        'Inspectable Python bridge script (`bridge/alpha_coach_bridge.py`)'
       ]
     },
     {
       icon: KeyRound,
-      title: 'Device Authentication & Pairing Tokens',
+      title: 'Device Pairing Tokens',
       description:
-        'Every bridge instance authenticates to the cloud performance engine using unique, rotatable device pairing tokens.',
+        'Each bridge signs in to your cloud workspace using a unique, rotatable device token.',
       points: [
-        'Bridge synchronization verified via `x-bridge-token` headers',
-        'Tokens can be instantly revoked and re-generated from the Settings page',
-        'No long-lived master keys stored in plaintext on disk',
-        'Isolated synchronization per trading account'
+        'Authenticated via `x-bridge-token` headers',
+        'Tokens can be revoked or rotated anytime in Settings',
+        'No master keys stored in plaintext on disk',
+        'Isolated sync per linked trading account'
       ]
     },
     {
       icon: Server,
-      title: 'Encrypted TLS Transmission & Cloud RLS',
+      title: 'TLS Encryption & Row-Level Security',
       description:
-        'All analytical payloads and trade reconstructions travel over strict TLS HTTPS encryption with Row-Level Security isolation.',
+        'All synced trades and analytics travel over TLS HTTPS and stay isolated per user account.',
       points: [
-        'End-to-end TLS 1.3 encryption for all network requests',
-        'Supabase Row-Level Security (RLS) guarantees complete tenant isolation',
-        'Users can only query and mutate their own trading journal records',
-        'Strict database foreign-key cascade integrity'
+        'TLS 1.3 encryption for every network request',
+        'Supabase Row-Level Security (RLS) isolates user records',
+        'You can only access your own trade journal data',
+        'Strict database integrity across accounts and deals'
       ]
     }
   ];
@@ -70,8 +70,8 @@ export const SecurityPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Security & Zero-Password Architecture | Arcade Fx"
-        description="Comprehensive technical overview of Arcade Fx Zero-Password security architecture, local Python IPC bridge, TLS encryption, and Row-Level Security isolation."
+        title="Security & Zero-Password Architecture | ArcadeFX"
+        description="Learn how ArcadeFX protects your trading account with Zero-Password local MT5 sync, TLS encryption, and Row-Level Security."
         canonicalPath="/security"
       />
       <PublicNavbar />
@@ -81,13 +81,13 @@ export const SecurityPage: React.FC = () => {
         <div className="text-center max-w-3xl mx-auto space-y-4">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-bold uppercase tracking-wider">
             <Shield className="w-3.5 h-3.5" />
-            <span>Institutional-Grade Security</span>
+            <span>Zero-Password Security</span>
           </div>
           <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-content-primary tracking-tight">
-            Security & Trust Architecture
+            Security &amp; Trust Architecture
           </h1>
           <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
-            Built from the ground up on zero-password principles. We engineer software to analyze your trade data without ever exposing your financial credentials.
+            Built on zero-password principles so you can analyze trades without exposing your broker credentials.
           </p>
         </div>
 
@@ -102,12 +102,12 @@ export const SecurityPage: React.FC = () => {
                 Important Security Guarantee
               </h3>
               <p className="text-xs text-content-muted">
-                How Arcade Fx differs fundamentally from other trading platforms
+                How ArcadeFX keeps your broker login private
               </p>
             </div>
           </div>
           <p className="text-xs sm:text-sm text-content-secondary leading-relaxed">
-            Traditional online trading software often asks for your broker login ID and master password to fetch trade data on their remote servers. <strong>Arcade Fx never does this.</strong> All connection to MetaTrader 5 happens locally on your own computer using the official MetaQuotes API. The Arcade Fx bridge only reads historical closed deal tickets and pushes the mathematical reconstruction to your private cloud journal.
+            Many trading tools ask for your broker ID and password to pull data on remote servers. <strong>ArcadeFX never does this.</strong> Your MT5 connection stays on your own computer through the official local API, sending only closed deal summaries to your private cloud journal.
           </p>
         </div>
 
@@ -155,7 +155,7 @@ export const SecurityPage: React.FC = () => {
           <ul className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-content-secondary">
             <li className="p-3 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-brand-500 shrink-0 mt-0.5" />
-              <span>Use strong, unique passwords for your Arcade Fx account.</span>
+              <span>Use strong, unique passwords for your ArcadeFX account.</span>
             </li>
             <li className="p-3 rounded-xl bg-surface-secondary border border-border-subtle flex items-start gap-2">
               <CheckCircle2 className="w-4 h-4 text-brand-500 shrink-0 mt-0.5" />

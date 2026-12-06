@@ -52,9 +52,9 @@ export const Logo: React.FC<LogoProps> = ({
   const height = isNumeric ? size : preset?.height ?? 44;
   const isMarkOnly = variant === 'mark' || variant === 'badge' || (!showWordmark && variant === 'auto');
 
-  // Compute aspect-ratio dimensions (1024 x 702 native)
+  // Compute aspect-ratio dimensions (512 x 512 mark, 1024 x 702 full logo)
   const calculatedWidth = isMarkOnly
-    ? Math.round((height * 460) / 631)
+    ? height
     : Math.round((height * 1024) / 702);
 
   // Mark-only badge view
@@ -66,7 +66,7 @@ export const Logo: React.FC<LogoProps> = ({
         aria-label={alt}
       >
         <img
-          src="/assets/arcadefx-logo.svg"
+          src="/assets/arcadefx-mark.svg"
           alt={alt}
           width={calculatedWidth}
           height={height}
@@ -75,10 +75,9 @@ export const Logo: React.FC<LogoProps> = ({
           className="h-full w-auto object-contain transition-transform duration-300"
           style={{ height: `${height}px`, width: 'auto' }}
           onError={(e) => {
-            // Graceful fallback to transparent PNG
             const target = e.currentTarget;
             if (target.src.indexOf('.svg') !== -1) {
-              target.src = '/assets/arcadefx-logo.png';
+              target.src = '/brand/arcade-fx-mark.png';
             }
           }}
         />

@@ -16,9 +16,9 @@ export const AuthHeroPanel: React.FC<AuthHeroPanelProps> = ({ className = '' }) 
   <div className={`relative flex h-full w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-primary/5 via-background to-surface-secondary p-8 text-content-primary select-none sm:p-12 lg:p-16 ${className}`}>
     <div className="pointer-events-none absolute -right-28 -top-28 h-96 w-96 rounded-full bg-primary/10 blur-3xl" />
     <div className="relative z-10 w-full max-w-lg space-y-9">
-      <div className="flex justify-center"><InstitutionalBrand /></div>
+      <div className="flex justify-center"><InstitutionalBrand size={64} /></div>
       <div className="space-y-3 text-center">
-        <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">Your trading companion</p>
+        <p className="text-xs font-bold uppercase tracking-[.16em] text-primary">ArcadeFX Companion</p>
         <h2 className="text-3xl font-extrabold leading-tight tracking-tight text-content-primary lg:text-4xl">A clearer view of your bot.</h2>
         <p className="mx-auto max-w-md text-sm leading-6 text-content-secondary">Connect your MT5 workflow and keep the tools you need close at hand.</p>
       </div>

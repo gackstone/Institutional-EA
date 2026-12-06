@@ -17,8 +17,8 @@ export const FAQPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-canvas text-content-primary flex flex-col antialiased ambient-glow-bg">
       <MetaHead
-        title="Frequently Asked Questions (FAQ) | Arcade Fx"
-        description="Clear answers about MetaTrader 5 integration, Windows/Mac support, Zero-Password security architecture, pricing, and automated synchronization."
+        title="Frequently Asked Questions (FAQ) | ArcadeFX"
+        description="Answers about MetaTrader 5 setup, Windows and Mac support, Zero-Password security, pricing, and trade sync on ArcadeFX."
         canonicalPath="/faq"
         structuredData={getFAQSchema()}
       />
@@ -36,7 +36,7 @@ export const FAQPage: React.FC = () => {
             Frequently Asked Questions
           </h1>
           <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
-            Everything you need to know about connecting MetaTrader 5, privacy guarantees, trade reconstruction, and our quantitative trading OS.
+            Clear answers on MetaTrader 5 setup, privacy, trade math, and ArcadeFX plans.
           </p>
         </div>
 

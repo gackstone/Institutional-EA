@@ -57,9 +57,9 @@ export const LoginPage: React.FC = () => {
   return (
     <AuthLayout
       title="LOG IN"
-      subtitle="Access your quantitative MT5 trade journal & analytics"
-      metaTitle="Sign In — Arcade Fx Trading OS"
-      metaDescription="Sign in to your Arcade Fx trading account to review automated MT5 trade journals, edge metrics, and AI Coach analysis."
+      subtitle="Access your MT5 trade journal and analytics"
+      metaTitle="Sign In — ArcadeFX"
+      metaDescription="Sign in to your ArcadeFX account to review MT5 trades, performance metrics, and AI Coach insights."
       canonicalPath="/login"
     >
       {/* MT5 Bridge Redirect Alert */}
@@ -70,7 +70,7 @@ export const LoginPage: React.FC = () => {
             <span>Authorize MT5 Bridge</span>
           </div>
           <p className="text-[11px] leading-relaxed text-content-muted">
-            Log in to link your MetaTrader 5 terminal with Arcade Fx.
+            Log in to link your MetaTrader 5 terminal with ArcadeFX.
           </p>
         </div>
       )}

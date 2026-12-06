@@ -47,9 +47,9 @@ export const ResetPasswordPage: React.FC = () => {
   return (
     <AuthLayout
       title="SET NEW PASSWORD"
-      subtitle="Choose a secure password for your trading account"
-      metaTitle="Set New Password — Arcade Fx Trading OS"
-      metaDescription="Update your Arcade Fx trading account password."
+      subtitle="Choose a secure password for your account"
+      metaTitle="Set New Password — ArcadeFX"
+      metaDescription="Update your ArcadeFX account password."
       canonicalPath="/reset-password"
     >
       {/* Success Notification Card */}

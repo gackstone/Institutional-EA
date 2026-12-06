@@ -12,7 +12,7 @@ export default defineConfig({
       includeAssets: [
         'favicon.ico',
         'favicon.png',
-        'logo.svg',
+        'favicon.svg',
         'apple-touch-icon.png',
         'pwa-192x192.png',
         'pwa-512x512.png',
@@ -21,9 +21,9 @@ export default defineConfig({
       ],
       manifest: {
         id: '/',
-        name: "Institutional EA — MetaTrader 5 Companion",
-        short_name: "Institutional EA",
-        description: 'MetaTrader 5 companion portal for bot activity and charts, powered by Arcade Fx.',
+        name: "ArcadeFX — MetaTrader 5 Companion",
+        short_name: "ArcadeFX",
+        description: 'Automated MetaTrader 5 trading companion, trade journal, and analytics portal.',
         theme_color: '#F0F6FF',
         background_color: '#F0F6FF',
         display: 'standalone',
