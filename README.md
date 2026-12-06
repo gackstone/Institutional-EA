@@ -452,9 +452,9 @@ The repository contains two Vite + React + TypeScript web workspaces:
 4. **Subscription & Digital Asset Checkout (`#pricing`)**: Cryptocurrency wallet visual alongside `SubscriptionPricing` (`$50 USD` monthly / `$300 USD` annual via TRON `TRC20` USDT) with inline `CloudSubscriptionCheckout` for authenticated users and package-preserving `/register` handoff for guests.
 5. **Transparency Policy, FAQ (`#faq`) & Footer (`PublicFooter.tsx`)**: Empirical track-record policy, accessible FAQ accordion, internal product/resource/legal routes, and financial risk disclosure.
 
-### Canonical Alpha-Transparent WebP Assets
+### Canonical Landing-Page Illustration Assets
 All four landing-page illustrations live in one canonical directory at `apps/arcadefx/frontend/public/assets/illustrations/`:
-- `forex-trading-platform.webp` (`599×600`) — Forex & commodities MT5 showcase (`#forex-trading-showcase`)
+- `trading-workstation-hero.svg` (`736×597`) — Lightweight transparent SVG wrapper embedding an alpha-matted WebP trading workstation photograph (`#forex-trading-showcase`)
 - `funded-trading-platform.webp` (`735×578`) — Funded, prop-firm & multi-account showcase (`#funded-trading-showcase`)
 - `cryptocurrency-wallet.webp` (`736×736`) — Direct USDT (`TRC20`) digital-asset settlement (`#pricing`)
 - `stock-trading-platform.webp` (`768×786`) — Multi-device charting & institutional equity disclosures (`#stock-markets-showcase`)

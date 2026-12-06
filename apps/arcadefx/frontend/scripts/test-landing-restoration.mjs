@@ -9,15 +9,42 @@ console.log('='.repeat(75));
 console.log('  INSTITUTIONAL EA — LANDING ILLUSTRATION, CLEANUP & DEDUPLICATION SUITE');
 console.log('='.repeat(75));
 
-// 1. Verify all 4 alpha-transparent WebP illustrations exist, have valid VP8X+alpha headers, and no bloated SVG wrappers remain
-const expectedIllustrations = [
-  { file: 'forex-trading-platform.webp', width: 599, height: 600 },
+// 1. Verify landing illustration assets (hero SVG-wrapped WebP + below-fold alpha WebP assets)
+const expectedSvgAssets = [
+  { file: 'trading-workstation-hero.svg', width: 736, height: 597 },
+];
+
+const expectedWebpAssets = [
   { file: 'funded-trading-platform.webp', width: 735, height: 578 },
   { file: 'cryptocurrency-wallet.webp', width: 736, height: 736 },
   { file: 'stock-trading-platform.webp', width: 768, height: 786 },
 ];
 
-for (const { file, width, height } of expectedIllustrations) {
+for (const { file, width, height } of expectedSvgAssets) {
+  const fullPath = path.join(root, 'public/assets/illustrations', file);
+  assert.ok(fs.existsSync(fullPath), `Missing SVG illustration: ${file}`);
+  const svg = fs.readFileSync(fullPath, 'utf8');
+  assert.match(svg, new RegExp(`viewBox="0 0 ${width} ${height}"`), `${file} viewBox mismatch`);
+  assert.match(svg, new RegExp(`width="${width}"`), `${file} width mismatch`);
+  assert.match(svg, new RegExp(`height="${height}"`), `${file} height mismatch`);
+  assert.match(svg, /href="data:image\/webp;base64,[A-Za-z0-9+/=]+"/, `${file} must embed base64 WebP data URI`);
+  assert.doesNotMatch(svg.replace('xmlns="http://www.w3.org/2000/svg"', ''), /https?:\/\//i, `${file} must not depend on external URLs`);
+  const b64Match = svg.match(/data:image\/webp;base64,([A-Za-z0-9+/=]+)/);
+  assert.ok(b64Match, `${file} missing WebP payload`);
+  const buf = Buffer.from(b64Match[1], 'base64');
+  assert.equal(buf.subarray(0, 4).toString('ascii'), 'RIFF', `${file} invalid RIFF header`);
+  assert.equal(buf.subarray(8, 12).toString('ascii'), 'WEBP', `${file} invalid WEBP header`);
+  assert.equal(buf.subarray(12, 16).toString('ascii'), 'VP8X', `${file} embedded WebP must use VP8X alpha`);
+  assert.ok((buf[20] & 0x10) !== 0, `${file} embedded WebP VP8X alpha flag must be set`);
+  console.log(`  ✓ ${file}: valid SVG + embedded alpha WebP (${width}x${height}, ${(svg.length / 1024).toFixed(1)} KB)`);
+}
+
+assert.ok(
+  !fs.existsSync(path.join(root, 'public/assets/illustrations/forex-trading-platform.webp')),
+  'Old forex-trading-platform.webp hero illustration should be removed after replacement'
+);
+
+for (const { file, width, height } of expectedWebpAssets) {
   const fullPath = path.join(root, 'public/assets/illustrations', file);
   assert.ok(fs.existsSync(fullPath), `Missing WebP illustration: ${file}`);
   const legacySvg = fullPath.replace(/\.webp$/, '.svg');
@@ -39,14 +66,16 @@ for (const { file, width, height } of expectedIllustrations) {
 
 // Confirm no duplicate copies in other asset directories
 const repoRoot = path.resolve(root, '../../..');
-for (const { file } of expectedIllustrations) {
-  assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/arcadefx/public/assets/illustrations', file)), `Duplicate WebP in apps/arcadefx/public: ${file}`);
-  assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/web/public/assets/illustrations', file)), `Duplicate WebP in apps/web/public: ${file}`);
+const allAssets = [...expectedSvgAssets, ...expectedWebpAssets];
+for (const { file } of allAssets) {
+  assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/arcadefx/public/assets/illustrations', file)), `Duplicate asset in apps/arcadefx/public: ${file}`);
+  assert.ok(!fs.existsSync(path.join(repoRoot, 'apps/web/public/assets/illustrations', file)), `Duplicate asset in apps/web/public: ${file}`);
 }
 
-// 2. Verify LandingPage WebP placement, removed feature grid & deduplication
+// 2. Verify LandingPage asset placement, removed feature grid & deduplication
 const landing = fs.readFileSync(path.join(root, 'src/pages/LandingPage.tsx'), 'utf8');
-for (const { file, width, height } of expectedIllustrations) {
+assert.ok(!landing.includes('forex-trading-platform'), 'LandingPage must no longer reference replaced forex-trading-platform asset');
+for (const { file, width, height } of allAssets) {
   assert.ok(landing.includes(`/assets/illustrations/${file}`), `LandingPage must reference ${file}`);
   assert.ok(landing.includes(`width={${width}}`) || landing.includes(`width: ${width}`), `LandingPage must declare width ${width} for ${file}`);
   assert.ok(landing.includes(`height={${height}}`) || landing.includes(`height: ${height}`), `LandingPage must declare height ${height} for ${file}`);

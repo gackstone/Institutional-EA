@@ -63,11 +63,11 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
     ],
     ctaLabel: 'Explore 7-Stage Engine',
     ctaTo: '/methodology',
-    illustrationSrc: '/assets/illustrations/forex-trading-platform.webp',
+    illustrationSrc: '/assets/illustrations/trading-workstation-hero.svg',
     illustrationAlt:
-      'Forex trading platform smartphone interface displaying candlestick charts, currency strength cards, and gold instruments',
-    width: 599,
-    height: 600,
+      'Trader seated at a wooden desk using a curved ultrawide trading monitor displaying candlestick charts alongside a smartphone and Bitcoin coins',
+    width: 736,
+    height: 597,
     reverseOnDesktop: false,
   },
   {
@@ -282,10 +282,12 @@ export const LandingPage: React.FC = () => {
                     }`}
                   >
                     <div className="relative flex w-full items-center justify-center py-2">
-                      <div
-                        className="pointer-events-none absolute inset-4 rounded-full bg-primary/[0.06] dark:bg-primary/[0.12] blur-3xl transition-colors duration-300"
-                        aria-hidden="true"
-                      />
+                      {index > 0 && (
+                        <div
+                          className="pointer-events-none absolute inset-4 rounded-full bg-primary/[0.06] dark:bg-primary/[0.12] blur-3xl transition-colors duration-300"
+                          aria-hidden="true"
+                        />
+                      )}
                       <img
                         src={item.illustrationSrc}
                         alt={item.illustrationAlt}
@@ -295,7 +297,11 @@ export const LandingPage: React.FC = () => {
                         fetchPriority={index === 0 ? 'high' : 'auto'}
                         decoding="async"
                         style={{ aspectRatio: `${item.width} / ${item.height}` }}
-                        className="relative z-10 w-full max-w-[300px] sm:max-w-[380px] lg:max-w-[460px] h-auto object-contain object-center select-none drop-shadow-[0_18px_28px_rgba(15,23,42,0.14)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)] transition-[transform,filter] duration-300 ease-out hover:scale-[1.01]"
+                        className={`relative z-10 w-full h-auto object-contain object-center select-none transition-[transform,filter] duration-300 ease-out hover:scale-[1.01] ${
+                          index === 0
+                            ? 'max-w-[340px] sm:max-w-[460px] lg:max-w-[540px] drop-shadow-[0_10px_18px_rgba(15,23,42,0.10)] dark:drop-shadow-[0_12px_22px_rgba(0,0,0,0.45)]'
+                            : 'max-w-[300px] sm:max-w-[380px] lg:max-w-[460px] drop-shadow-[0_18px_28px_rgba(15,23,42,0.14)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)]'
+                        }`}
                       />
                     </div>
                   </div>
