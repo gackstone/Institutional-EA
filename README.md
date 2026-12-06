@@ -439,7 +439,7 @@ Trading schedules can limit new entries by instrument and time window. Existing-
 
 ---
 
-## 12. Web Portal, Landing Page & Embedded SVG Illustrations
+## 12. Web Portal, Landing Page & Optimized WebP Illustrations
 
 The repository contains two Vite + React + TypeScript web workspaces:
 - **`apps/arcadefx/`**: Full Institutional EA / Arcade Fx companion web portal (`apps/arcadefx/frontend/`, React 18 + Tailwind CSS + VitePWA) paired with the Express/TypeScript API (`apps/arcadefx/backend/`).
@@ -448,18 +448,18 @@ The repository contains two Vite + React + TypeScript web workspaces:
 ### Landing-Page Structure (`apps/arcadefx/frontend/src/pages/LandingPage.tsx`)
 1. **Header (`PublicNavbar.tsx`)**: Single brand lockup (`InstitutionalBrand`), primary navigation (`Features`, `Platforms`, `Methodology`, `Security`, `Pricing`, `FAQ`), shared dark/light theme toggle, auth actions, and responsive mobile drawer.
 2. **Hero**: Institutional EA & MT5 Performance OS overview, auth-aware primary CTA, and local companion architecture summary.
-3. **Trading Operating System & Product Showcases (`#features`)**: 12-module capability grid followed by three responsive text-and-illustration showcases for Forex/MT5 execution, Prop Firm & multi-account risk controls, and multi-device equities/market disclosures.
+3. **Product & Market Visual Showcases (`#features`)**: Three responsive text-and-illustration showcases for Forex/MT5 execution, Prop Firm & multi-account risk controls, and multi-device equities/market disclosures.
 4. **Subscription & Digital Asset Checkout (`#pricing`)**: Cryptocurrency wallet visual alongside `SubscriptionPricing` (`$50 USD` monthly / `$300 USD` annual via TRON `TRC20` USDT) with inline `CloudSubscriptionCheckout` for authenticated users and package-preserving `/register` handoff for guests.
 5. **Transparency Policy, FAQ (`#faq`) & Footer (`PublicFooter.tsx`)**: Empirical track-record policy, accessible FAQ accordion, internal product/resource/legal routes, and financial risk disclosure.
 
-### Canonical Embedded-Raster SVG Assets
+### Canonical Alpha-Transparent WebP Assets
 All four landing-page illustrations live in one canonical directory at `apps/arcadefx/frontend/public/assets/illustrations/`:
-- `forex-trading-platform.svg` (`599×600`) — Forex & commodities MT5 showcase (`#forex-trading-showcase`)
-- `funded-trading-platform.svg` (`735×578`) — Funded, prop-firm & multi-account showcase (`#funded-trading-showcase`)
-- `cryptocurrency-wallet.svg` (`736×736`) — Direct USDT (`TRC20`) digital-asset settlement (`#pricing`)
-- `stock-trading-platform.svg` (`736×754`) — Multi-device charting & institutional equity disclosures (`#stock-markets-showcase`)
+- `forex-trading-platform.webp` (`599×600`) — Forex & commodities MT5 showcase (`#forex-trading-showcase`)
+- `funded-trading-platform.webp` (`735×578`) — Funded, prop-firm & multi-account showcase (`#funded-trading-showcase`)
+- `cryptocurrency-wallet.webp` (`736×736`) — Direct USDT (`TRC20`) digital-asset settlement (`#pricing`)
+- `stock-trading-platform.webp` (`768×786`) — Multi-device charting & institutional equity disclosures (`#stock-markets-showcase`)
 
-Each `.svg` wraps a lossless, alpha-matted 32-bit RGBA PNG as an inline `data:image/png;base64,...` URI inside `<svg viewBox="0 0 WIDTH HEIGHT">` with zero external URL dependencies, preserving native aspect ratios across dark and light themes.
+Each asset is a matte-cleaned, 32-bit RGBA alpha-transparent WebP image preserving native aspect ratios with theme-aware ambient glow and shadows across dark and light modes.
 
 ### Web Installation, Build & Verification Commands
 ```bash

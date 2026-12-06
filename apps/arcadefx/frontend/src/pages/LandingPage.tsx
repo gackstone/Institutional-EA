@@ -1,4 +1,3 @@
-import { BOT_ASSISTANT_NAME } from '../config/appConfig';
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MetaHead } from '../components/common/MetaHead';
@@ -9,23 +8,13 @@ import { useAuth } from '../context/AuthContext';
 import { FAQ_ITEMS, getFAQSchema } from '../data/faqData';
 import {
   ArrowRight,
-  BookOpen,
   Bot,
-  Calendar,
   CheckCircle2,
   ChevronDown,
-  Cpu,
   CreditCard,
-  FileText,
-  Layers,
   LineChart,
-  Scale,
-  Scan,
   Shield,
-  ShieldAlert,
   ShieldCheck,
-  TrendingUp,
-  Trophy,
   Wallet,
 } from 'lucide-react';
 
@@ -74,7 +63,7 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
     ],
     ctaLabel: 'Explore 7-Stage Engine',
     ctaTo: '/methodology',
-    illustrationSrc: '/assets/illustrations/forex-trading-platform.svg',
+    illustrationSrc: '/assets/illustrations/forex-trading-platform.webp',
     illustrationAlt:
       'Forex trading platform smartphone interface displaying candlestick charts, currency strength cards, and gold instruments',
     width: 599,
@@ -94,7 +83,7 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
     ],
     ctaLabel: 'Review Zero-Password Security',
     ctaTo: '/security',
-    illustrationSrc: '/assets/illustrations/funded-trading-platform.svg',
+    illustrationSrc: '/assets/illustrations/funded-trading-platform.webp',
     illustrationAlt:
       'Desktop laptop and mobile trading terminals displaying synchronized candlestick execution charts for funded and multi-account traders',
     width: 735,
@@ -114,11 +103,11 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
     ],
     ctaLabel: 'View Institutional Disclosures',
     ctaTo: '/sec-tracker',
-    illustrationSrc: '/assets/illustrations/stock-trading-platform.svg',
+    illustrationSrc: '/assets/illustrations/stock-trading-platform.webp',
     illustrationAlt:
       'Laptop, tablet, and smartphone terminals displaying multi-market equity and financial charts',
-    width: 736,
-    height: 754,
+    width: 768,
+    height: 786,
     reverseOnDesktop: false,
   },
 ];
@@ -126,81 +115,6 @@ const PLATFORM_SHOWCASES: PlatformShowcaseItem[] = [
 export const LandingPage: React.FC = () => {
   const { user } = useAuth();
   const [openFaqId, setOpenFaqId] = useState<string | null>(FAQ_ITEMS[0].id);
-
-  const coreFeatures = [
-    {
-      icon: LineChart,
-      title: 'Edge Analytics',
-      description: 'Track equity curves, win rates, profit factor, and drawdown.',
-      badge: 'Analytics',
-    },
-    {
-      icon: Layers,
-      title: 'Trade Reconstruction',
-      description: 'Reconstruct MT5 deals, partial closes, commissions, and swaps.',
-      badge: 'Engine',
-    },
-    {
-      icon: BookOpen,
-      title: 'Trade Journal',
-      description: 'Log confluences, timeframe bias, and execution discipline.',
-      badge: 'Journal',
-    },
-    {
-      icon: TrendingUp,
-      title: 'Live Charts',
-      description: 'Candlestick charts with trade markers and session overlays.',
-      badge: 'Charts',
-    },
-    {
-      icon: Scan,
-      title: 'Market Intelligence',
-      description: 'Scan liquidity sweeps, gaps, and breakouts across pairs.',
-      badge: 'Scanner',
-    },
-    {
-      icon: Calendar,
-      title: 'Economic Calendar',
-      description: 'Track central bank decisions, rate changes, and volatility.',
-      badge: 'Macro',
-    },
-    {
-      icon: Scale,
-      title: 'Currency Matrix',
-      description: 'Compare strength across 8 currencies to spot momentum.',
-      badge: 'Matrix',
-    },
-    {
-      icon: FileText,
-      title: 'Institutional Flows',
-      description: 'Monitor insider transactions and institutional disclosures.',
-      badge: 'Flows',
-    },
-    {
-      icon: ShieldAlert,
-      title: 'Risk Guardian',
-      description: 'Set stop-loss rules, position limits, and drawdown alerts.',
-      badge: 'Risk',
-    },
-    {
-      icon: Bot,
-      title: BOT_ASSISTANT_NAME,
-      description: 'Get empirical feedback based on verified MT5 metrics.',
-      badge: 'Assistant',
-    },
-    {
-      icon: Trophy,
-      title: 'Discipline Rewards',
-      description: 'Earn XP for following risk rules and journaling.',
-      badge: 'Rewards',
-    },
-    {
-      icon: Cpu,
-      title: 'Multi-Account Hub',
-      description: 'Manage live, demo, and prop firm accounts together.',
-      badge: 'Accounts',
-    },
-  ];
 
   return (
     <div className="min-h-screen bg-background text-content-primary flex flex-col antialiased transition-colors duration-200">
@@ -322,71 +236,24 @@ export const LandingPage: React.FC = () => {
         </section>
 
         {/* ========================================================================= */}
-        {/* 2. CORE FEATURES & PLATFORM SHOWCASES                                     */}
+        {/* 2. PRODUCT & MARKET VISUAL SHOWCASES                                      */}
         {/* ========================================================================= */}
-        <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-16 sm:space-y-20 scroll-mt-20">
-          <div className="space-y-10">
-            <div className="text-center max-w-3xl mx-auto space-y-3">
-              <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                Engineered For Modern Traders
-              </span>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-content-primary tracking-tight">
-                Trading Operating System
-              </h2>
-              <p className="text-sm sm:text-base text-content-secondary">
-                Unified MetaTrader 5 analytics, interactive charting, and multi-account risk tracking.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-              {coreFeatures.map((feat) => {
-                const Icon = feat.icon;
-                return (
-                  <div
-                    key={feat.title}
-                    className="bg-surface rounded-2xl p-6 sm:p-7 border border-border hover:border-primary/40 hover:-translate-y-0.5 hover:shadow-md transition-all duration-200 flex flex-col justify-between group"
-                  >
-                    <div className="space-y-4">
-                      <div className="flex items-center justify-between">
-                        <div className="w-10 h-10 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary">
-                          <Icon className="w-5 h-5" aria-hidden="true" />
-                        </div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-surface-secondary border border-border text-content-muted">
-                          {feat.badge}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="text-base font-extrabold text-content-primary group-hover:text-primary transition-colors tracking-tight">
-                          {feat.title}
-                        </h3>
-                        <p className="mt-1.5 text-xs sm:text-sm text-content-secondary leading-relaxed">
-                          {feat.description}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Product & Market Visual Showcases (Assets 01, 02, 04) */}
-          <div className="space-y-12 sm:space-y-16 pt-4">
-            {PLATFORM_SHOWCASES.map((item) => (
+        <section id="features" className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 scroll-mt-20">
+          <div className="space-y-12 sm:space-y-16">
+            {PLATFORM_SHOWCASES.map((item, index) => (
               <div
                 key={item.id}
                 id={item.id}
-                className="rounded-3xl border border-border bg-surface p-6 sm:p-10 lg:p-12 shadow-xs"
+                className="rounded-3xl border border-border bg-surface p-6 sm:p-10 lg:p-12 shadow-xs overflow-hidden"
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
                   <div className={`lg:col-span-6 space-y-5 ${item.reverseOnDesktop ? 'lg:order-2' : 'lg:order-1'}`}>
                     <span className="inline-block text-xs font-bold uppercase tracking-wider text-primary">
                       {item.eyebrow}
                     </span>
-                    <h3 className="text-2xl sm:text-3xl font-extrabold text-content-primary tracking-tight leading-tight">
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-content-primary tracking-tight leading-tight">
                       {item.title}
-                    </h3>
+                    </h2>
                     <p className="text-sm sm:text-base text-content-secondary leading-relaxed">
                       {item.description}
                     </p>
@@ -414,15 +281,23 @@ export const LandingPage: React.FC = () => {
                       item.reverseOnDesktop ? 'lg:order-1' : 'lg:order-2'
                     }`}
                   >
-                    <img
-                      src={item.illustrationSrc}
-                      alt={item.illustrationAlt}
-                      width={item.width}
-                      height={item.height}
-                      loading="lazy"
-                      decoding="async"
-                      className="w-full max-w-[460px] h-auto object-contain select-none transition-transform duration-300 hover:scale-[1.01]"
-                    />
+                    <div className="relative flex w-full items-center justify-center py-2">
+                      <div
+                        className="pointer-events-none absolute inset-4 rounded-full bg-primary/[0.06] dark:bg-primary/[0.12] blur-3xl transition-colors duration-300"
+                        aria-hidden="true"
+                      />
+                      <img
+                        src={item.illustrationSrc}
+                        alt={item.illustrationAlt}
+                        width={item.width}
+                        height={item.height}
+                        loading={index === 0 ? 'eager' : 'lazy'}
+                        fetchPriority={index === 0 ? 'high' : 'auto'}
+                        decoding="async"
+                        style={{ aspectRatio: `${item.width} / ${item.height}` }}
+                        className="relative z-10 w-full max-w-[300px] sm:max-w-[380px] lg:max-w-[460px] h-auto object-contain object-center select-none drop-shadow-[0_18px_28px_rgba(15,23,42,0.14)] dark:drop-shadow-[0_22px_34px_rgba(0,0,0,0.65)] transition-[transform,filter] duration-300 ease-out hover:scale-[1.01]"
+                      />
+                    </div>
                   </div>
                 </div>
               </div>
@@ -431,9 +306,9 @@ export const LandingPage: React.FC = () => {
         </section>
 
         {/* ========================================================================= */}
-        {/* 3. SUBSCRIPTION PRICING & DIGITAL ASSET SETTLEMENT (Asset 03)             */}
+        {/* 3. SUBSCRIPTION PRICING & DIGITAL ASSET SETTLEMENT                        */}
         {/* ========================================================================= */}
-        <section id="pricing" className="py-16 md:py-24 bg-surface-secondary/40 border-y border-border scroll-mt-20">
+        <section id="pricing" className="py-16 md:py-24 bg-surface-secondary/40 border-y border-border scroll-mt-20 overflow-hidden">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
             <div className="text-center max-w-3xl mx-auto space-y-3">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
@@ -451,15 +326,20 @@ export const LandingPage: React.FC = () => {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-center">
               {/* Cryptocurrency Wallet Visual & Settlement Details */}
               <div className="lg:col-span-5 space-y-6">
-                <div className="flex items-center justify-center">
+                <div className="relative flex w-full items-center justify-center py-2">
+                  <div
+                    className="pointer-events-none absolute inset-6 rounded-full bg-primary/[0.08] dark:bg-primary/[0.14] blur-3xl transition-colors duration-300"
+                    aria-hidden="true"
+                  />
                   <img
-                    src="/assets/illustrations/cryptocurrency-wallet.svg"
+                    src="/assets/illustrations/cryptocurrency-wallet.webp"
                     alt="Digital asset cryptocurrency wallet interface showing USD balance and Receive, Send, and Transfer controls"
                     width={736}
                     height={736}
                     loading="lazy"
                     decoding="async"
-                    className="w-full max-w-[380px] sm:max-w-[420px] h-auto object-contain select-none transition-transform duration-300 hover:scale-[1.01]"
+                    style={{ aspectRatio: '1 / 1' }}
+                    className="relative z-10 w-full max-w-[280px] sm:max-w-[360px] lg:max-w-[420px] h-auto object-contain object-center select-none drop-shadow-[0_16px_26px_rgba(37,99,235,0.14)] dark:drop-shadow-[0_20px_32px_rgba(0,0,0,0.6)] transition-[transform,filter] duration-300 ease-out hover:scale-[1.01]"
                   />
                 </div>
 
